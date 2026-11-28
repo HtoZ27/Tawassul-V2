@@ -309,22 +309,24 @@ function announceOnce(): void {
   }
 }
 
-export function armDbMaintenanceTrigger(projectDir: string): void {
+export function armDbMaintenanceTrigger(projectDir: string): ReturnType<typeof setInterval> | undefined {
   const state = dbMaintenanceState();
   if (state === "unavailable") {
     logger.debug("[tawassul] db maintenance is unavailable on Windows");
-    return;
+    return undefined;
   }
   if (state === "disabled") {
     logger.debug("[tawassul] db maintenance is disabled by TAWASSUL_DB_MAINTENANCE");
-    return;
+    return undefined;
   }
   announceOnce();
   try {
     attemptRun(projectDir, "boot");
     const timer = setInterval(() => attemptRun(projectDir, "interval"), RUN_INTERVAL_MS);
     timer.unref();
+    return timer;
   } catch (error) {
     logger.debug("[tawassul] db maintenance trigger skipped:", (error as Error)?.message ?? error);
+    return undefined;
   }
 }

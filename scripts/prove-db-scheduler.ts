@@ -535,6 +535,9 @@ async function triggerCases(): Promise<void> {
   );
   const leftovers = readdirSync(STAMP_DIR).filter((name) => name.startsWith("trigger.lock"));
   assert(leftovers.length === 0, "a clean lock directory remains after every trigger run");
+  const disposable = armDbMaintenanceTrigger(proofDir);
+  assert(disposable !== undefined, "an enabled trigger returns its interval handle");
+  if (disposable) clearInterval(disposable);
   delete process.env.TAWASSUL_DB_SCRIPT;
 }
 
