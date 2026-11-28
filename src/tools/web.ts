@@ -57,7 +57,9 @@ async function evictIfOverCap(): Promise<void> {
 
 const _firecrawlBreaker = new CircuitBreaker(3, 60_000);
 
-const _tempOutputs = new Set<string>();
+const TEMP_OUTPUTS_KEY = Symbol.for("tawassul.v2.tempOutputs");
+const GLOBAL_TEMP_OUTPUTS = globalThis as unknown as Record<symbol, Set<string>>;
+const _tempOutputs: Set<string> = GLOBAL_TEMP_OUTPUTS[TEMP_OUTPUTS_KEY] ?? (GLOBAL_TEMP_OUTPUTS[TEMP_OUTPUTS_KEY] = new Set<string>());
 
 export function registerTempFile(filePath: string): void {
   _tempOutputs.add(filePath);
@@ -96,9 +98,10 @@ export function __resetTempOutputsForTest(): void {
   _tempOutputs.clear();
 }
 
-if (typeof process !== "undefined") {
-  
-  
+const EXIT_CLEANUP_KEY = Symbol.for("tawassul.v2.tempOutputsExitCleanup");
+const GLOBAL_EXIT_FLAGS = globalThis as unknown as Record<symbol, boolean>;
+if (typeof process !== "undefined" && !GLOBAL_EXIT_FLAGS[EXIT_CLEANUP_KEY]) {
+  GLOBAL_EXIT_FLAGS[EXIT_CLEANUP_KEY] = true;
   process.once("exit", () => {
     for (const file of _tempOutputs) {
       try {

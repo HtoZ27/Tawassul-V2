@@ -46,7 +46,8 @@ function lockDirFor(lockName: string): string {
 
 
 const acquiredFSLocks: Map<string, string> = new Map();
-let exitCleanupRegistered = false;
+const EXIT_CLEANUP_KEY = Symbol.for("tawassul.v2.fileLockExitCleanup");
+const GLOBAL_EXIT_CLEANUP = globalThis as unknown as Record<symbol, (() => void) | undefined>;
 const _signalHandlers: Array<{ signal: string; handler: () => void }> = [];
 
 export function unregisterExitCleanup(): void {
@@ -54,13 +55,14 @@ export function unregisterExitCleanup(): void {
     process.removeListener(signal as NodeJS.Signals, handler);
   }
   _signalHandlers.length = 0;
-  exitCleanupRegistered = false;
+  const cleanup = GLOBAL_EXIT_CLEANUP[EXIT_CLEANUP_KEY];
+  if (cleanup) process.removeListener("exit", cleanup);
+  GLOBAL_EXIT_CLEANUP[EXIT_CLEANUP_KEY] = undefined;
 }
 
 
 function registerExitCleanup(): void {
-  if (exitCleanupRegistered) return;
-  exitCleanupRegistered = true;
+  if (GLOBAL_EXIT_CLEANUP[EXIT_CLEANUP_KEY]) return;
 
   const cleanup = () => {
     for (const [lockName, ownerId] of acquiredFSLocks) {
@@ -103,7 +105,7 @@ function registerExitCleanup(): void {
   };
 
   process.on("exit", cleanup);
-  
+  GLOBAL_EXIT_CLEANUP[EXIT_CLEANUP_KEY] = cleanup;
   
   
   
