@@ -241,6 +241,26 @@ function gateCases(): void {
     "the lane keeps a recent start inside the gap despite an old mtime",
   );
 
+  const boundarySeconds = Math.floor((Date.now() - 24 * 60 * 60 * 1000 + 30 * 1000) / 1000);
+  writeFileSync(stamp, `rc=0\nat=2026-11-29 00:00:00\nstarted=${boundarySeconds}\n`);
+  const beforeBoundary = laneLogText().length;
+  const boundary = runScheduled(["--run"], env);
+  assert(boundary.code === 0, "a run 30s inside the gap exits cleanly");
+  assert(
+    laneLogText().slice(beforeBoundary).includes("scheduled run"),
+    "the lane treats a start 30s inside the gap as due inside the tolerance",
+  );
+
+  const tooFreshSeconds = Math.floor((Date.now() - 24 * 60 * 60 * 1000 + 20 * 60 * 1000) / 1000);
+  writeFileSync(stamp, `rc=0\nat=2026-11-29 00:00:00\nstarted=${tooFreshSeconds}\n`);
+  const beforeTooFresh = laneLogText().length;
+  const tooFresh = runScheduled(["--run"], env);
+  assert(tooFresh.code === 0, "a run 20m inside the gap exits cleanly");
+  assert(
+    laneLogText().slice(beforeTooFresh).includes("skipping:"),
+    "the lane keeps a start 20m inside the gap",
+  );
+
   rmSync(stamp, { force: true });
   const lock = join(STAMP_DIR, "trigger.lock");
   mkdirSync(lock, { recursive: true });
@@ -508,6 +528,21 @@ async function triggerCases(): Promise<void> {
   utimesSync(STAMP, oldMtime, oldMtime);
   const startFresh = await arm("trigger-start-fresh");
   assert(!startFresh, "a recent run start keeps the trigger inside the gap even with an old mtime");
+
+  const boundarySeconds = Math.floor((Date.now() - 24 * 60 * 60 * 1000 + 30 * 1000) / 1000);
+  writeFileSync(STAMP, `rc=0\nat=2026-11-29 00:00:00\nstarted=${boundarySeconds}\n`);
+  const boundaryMtime = new Date();
+  utimesSync(STAMP, boundaryMtime, boundaryMtime);
+  const startBoundary = await arm("trigger-start-boundary");
+  assert(startBoundary, "the trigger treats a start 30s inside the gap as due inside the tolerance");
+  assert(await waitForGone(LOCK, 5000), "the boundary trigger releases the lock after the run");
+
+  const tooFreshSeconds = Math.floor((Date.now() - 24 * 60 * 60 * 1000 + 20 * 60 * 1000) / 1000);
+  writeFileSync(STAMP, `rc=0\nat=2026-11-29 00:00:00\nstarted=${tooFreshSeconds}\n`);
+  const tooFreshMtime = new Date();
+  utimesSync(STAMP, tooFreshMtime, tooFreshMtime);
+  const startTooFresh = await arm("trigger-start-too-fresh");
+  assert(!startTooFresh, "the trigger keeps a start 20m inside the gap");
 
   process.env.TAWASSUL_DB_GAP_SECONDS = "0";
   const envWins = await arm("trigger-gap-env");

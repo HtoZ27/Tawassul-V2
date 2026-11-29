@@ -37,6 +37,12 @@ GAP_SECONDS="${GAP_SECONDS:-86400}"
 case "$GAP_SECONDS" in
   ''|*[!0-9]*) GAP_SECONDS=86400 ;;
 esac
+GAP_SLACK_SECONDS=0
+if [ "$GAP_SECONDS" -gt 0 ]; then
+  GAP_SLACK_SECONDS=$(( GAP_SECONDS / 10 ))
+  if [ "$GAP_SLACK_SECONDS" -gt 900 ]; then GAP_SLACK_SECONDS=900; fi
+fi
+EFFECTIVE_GAP=$(( GAP_SECONDS - GAP_SLACK_SECONDS ))
 
 LOG_DIR="$(tawassul_backup_dir)"
 mkdir -p "$LOG_DIR" 2>/dev/null || true
@@ -216,18 +222,18 @@ if [ "$MODE" = "run" ]; then
   if [ -f "$FAILURE_FILE" ] && [ "$GAP_SECONDS" -gt 0 ]; then
     FAIL_AT="$(tawassul_mtime_epoch "$FAILURE_FILE" 2>/dev/null || printf '0')"
     NOW="$(date +%s)"
-    if [ $(( NOW - FAIL_AT )) -lt "$GAP_SECONDS" ]; then
+    if [ $(( NOW - FAIL_AT )) -lt "$EFFECTIVE_GAP" ]; then
       SKIPPED=1
-      log "skipping: the last failed run is inside the ${GAP_SECONDS}s retry backoff"
+      log "skipping: the last failed run is inside the ${GAP_SECONDS}s retry backoff (${GAP_SLACK_SECONDS}s tolerance)"
       exit 0
     fi
   fi
   if [ -f "$STAMP_FILE" ] && [ "$GAP_SECONDS" -gt 0 ]; then
     STAMP_AT="$(stamp_start_epoch "$STAMP_FILE")"
     NOW="$(date +%s)"
-    if [ $(( NOW - STAMP_AT )) -lt "$GAP_SECONDS" ]; then
+    if [ $(( NOW - STAMP_AT )) -lt "$EFFECTIVE_GAP" ]; then
       SKIPPED=1
-      log "skipping: the last successful run is inside the ${GAP_SECONDS}s gap"
+      log "skipping: the last successful run is inside the ${GAP_SECONDS}s gap (${GAP_SLACK_SECONDS}s tolerance)"
       exit 0
     fi
   fi

@@ -8,6 +8,7 @@ import { logger } from "../utils/logger.ts";
 
 const RUN_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const STALE_LOCK_MS = 3 * 60 * 60 * 1000;
+const GAP_SLACK_MS = 15 * 60 * 1000;
 let gapEnvWarned = false;
 
 function dbMaintenanceRoot(): string {
@@ -89,7 +90,9 @@ function stampStartMs(): number | undefined {
 function stampFresh(projectDir: string): boolean {
   const start = stampStartMs();
   if (start === undefined) return false;
-  return Date.now() - start < gapSeconds(projectDir) * 1000;
+  const gapMs = gapSeconds(projectDir) * 1000;
+  const slackMs = Math.min(GAP_SLACK_MS, Math.floor(gapMs / 10));
+  return Date.now() - start < gapMs - slackMs;
 }
 
 function readPid(file: string): number | undefined {

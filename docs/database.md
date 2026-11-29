@@ -176,7 +176,9 @@ schedule's owner; a forced `systemd` or `cron` fails loudly. `--force` takes
 the schedule over and re-stamps it.
 
 `TAWASSUL_DB_GAP_SECONDS` sets the minimum interval between runs, the marker's
-`gapSeconds` is the fallback, and 86400 seconds is the default.
+`gapSeconds` is the fallback, and 86400 seconds is the default. The gap and the
+retry backoff allow a scheduling tolerance of up to 15 minutes (at most 10% of
+the gap), so a daily timer that fires a few minutes early still runs.
 `TAWASSUL_DB_MAINTENANCE=off` installs the scripts without a schedule, removes a
 schedule this lane owns, and records `"trigger": "off"`.
 
@@ -209,8 +211,11 @@ On a POSIX host the plugin arms a trigger at init. It checks once every 24
 hours, runs at most once per 24 hours, and considers itself stale after three
 hours (the lock is released and the next run may proceed). The gap is measured
 from the previous run's start, so a pass that finishes a few minutes after it
-begins does not push the next daily check past the gap. It does nothing when the
-database file is absent or when the lane script cannot be found.
+begins does not push the next daily check past the gap. Both the trigger and the
+lane allow a scheduling tolerance of up to 15 minutes (at most 10% of the gap),
+so a daily timer that fires a few minutes early still runs instead of skipping
+to the next day. It does nothing when the database file is absent or when the
+lane script cannot be found.
 
 Resolution order for the script:
 
