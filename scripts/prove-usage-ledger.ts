@@ -717,7 +717,7 @@ try {
   assert(setup.includes("installUsageLedger"), "the v2 setup installs the ledger");
   assert(setup.includes("usageLedger.handleEvent(raw)"), "the v2 event relay feeds the ledger");
   assert(
-    setup.includes("listSessions: (input) => ctx.session.list(input)"),
+    setup.includes("ctx.session.list(input)"),
     "the v2 setup forwards the host-shaped page request",
   );
   assert(setup.includes("clearUsageLedger(usageLedger)"), "the v2 cleanup disposes its own ledger");

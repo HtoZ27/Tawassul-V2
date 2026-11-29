@@ -121,6 +121,7 @@ export interface UsageLedgerOptions {
   weights?: Partial<UsageWeights>;
   getSession?: (sessionID: string) => Promise<UsageSessionSnapshot | undefined | null>;
   listSessions?: (input?: UsageSessionListInput) => Promise<UsageSessionList | UsageSessionSnapshot[] | undefined | null>;
+  isOwned?: (sessionID: string) => boolean;
   now?: () => number;
   maxBytes?: number;
   pageTimeoutMs?: number;
@@ -167,7 +168,9 @@ interface SessionState {
   raw: UsageRawCounters;
   turn: number;
   seenAt: number;
+  lastTs: number;
   backfilled: boolean;
+  lineageChecked: boolean;
 }
 
 const EMPTY_COUNTERS: UsageCounters = { input: 0, output: 0, reasoning: 0, cacheRead: 0, cacheWrite: 0 };
@@ -307,6 +310,7 @@ export class UsageLedger {
   private readonly weights: UsageWeights;
   private readonly getSession?: UsageLedgerOptions["getSession"];
   private readonly listSessions?: UsageLedgerOptions["listSessions"];
+  private readonly isOwned?: UsageLedgerOptions["isOwned"];
   private readonly now: () => number;
   private readonly maxBytes: number;
   private readonly pageTimeoutMs: number;
@@ -339,6 +343,7 @@ export class UsageLedger {
     this.weights = normalizeWeights(options.weights);
     this.getSession = options.getSession;
     this.listSessions = options.listSessions;
+    this.isOwned = options.isOwned;
     this.now = options.now ?? Date.now;
     this.maxBytes = options.maxBytes ?? USAGE_LEDGER_MAX_BYTES;
     this.pageTimeoutMs = options.pageTimeoutMs ?? USAGE_LEDGER_PAGE_TIMEOUT_MS;
@@ -433,20 +438,42 @@ export class UsageLedger {
     const turn = finite(row.turn);
     const ts = typeof row.ts === "string" ? row.ts : null;
     const existing = this.states.get(sessionID);
-    this.states.set(sessionID, {
-      id: sessionID,
-      parentID: parentID ?? existing?.parentID ?? null,
-      agent: agent ?? existing?.agent ?? null,
-      depth: depth ?? existing?.depth ?? null,
-      raw: { ...counters, cost },
-      turn: turn ?? existing?.turn ?? 0,
-      seenAt: ts ? Date.parse(ts) || this.now() : this.now(),
-      backfilled: row.source === "session.list" || existing?.backfilled === true,
-    });
+    const at = ts ? Date.parse(ts) || this.now() : this.now();
+    const forwardTokens = existing ? compareCounters(counters, existing.raw) : true;
+    const forwardCost = existing ? cost >= existing.raw.cost : true;
+    const identical = existing
+      ? forwardTokens && forwardCost
+        && counters.input === existing.raw.input
+        && counters.output === existing.raw.output
+        && counters.reasoning === existing.raw.reasoning
+        && counters.cacheRead === existing.raw.cacheRead
+        && counters.cacheWrite === existing.raw.cacheWrite
+        && cost === existing.raw.cost
+      : false;
+    const accept = !existing
+      || (at < existing.lastTs
+        ? false
+        : forwardTokens && forwardCost
+          ? !(identical && at === existing.lastTs)
+          : row.resync === true && at > existing.lastTs);
+    if (accept) {
+      this.states.set(sessionID, {
+        id: sessionID,
+        parentID: parentID ?? existing?.parentID ?? null,
+        agent: agent ?? existing?.agent ?? null,
+        depth: depth ?? existing?.depth ?? null,
+        raw: { ...counters, cost },
+        turn: Math.max(turn ?? 0, existing?.turn ?? 0),
+        seenAt: Math.max(at, existing?.seenAt ?? 0),
+        lastTs: Math.max(at, existing?.lastTs ?? 0),
+        backfilled: row.source === "session.list" || existing?.backfilled === true,
+        lineageChecked: false,
+      });
+      if (ts && (!this.lastEventAt || at >= (Date.parse(this.lastEventAt) || 0))) this.lastEventAt = ts;
+    }
     this.rows += 1;
     this.usageRows += 1;
     if (row.unobserved === true) this.unobservedRows += 1;
-    if (ts) this.lastEventAt = ts;
   }
 
   reconcile(): Promise<void> {
@@ -683,6 +710,7 @@ export class UsageLedger {
       resync: input.resync,
     };
     if (this.disposed) return row;
+    const previous = this.states.get(input.sessionID);
     this.states.set(input.sessionID, {
       id: input.sessionID,
       parentID: input.parentID,
@@ -691,12 +719,14 @@ export class UsageLedger {
       raw: { ...input.raw },
       turn: input.turn,
       seenAt: this.now(),
+      lastTs: Date.parse(ts) || this.now(),
       backfilled: input.backfilled ?? input.source === "session.list",
+      lineageChecked: previous?.lineageChecked ?? false,
     });
     this.rows += 1;
     this.usageRows += 1;
     this.lastEventAt = ts;
-    this.enqueue(JSON.stringify(row));
+    if (!this.isOwned || this.isOwned(input.sessionID)) this.enqueue(JSON.stringify(row));
     return row;
   }
 
@@ -892,7 +922,7 @@ export class UsageLedger {
     if (!this.getSession || seen.has(sessionID) || this.disposed) return;
     seen.add(sessionID);
     const existing = this.states.get(sessionID);
-    if (existing && existing.depth !== null) return;
+    if (existing && existing.lineageChecked) return;
     let snapshot: UsageSessionSnapshot | undefined | null;
     try {
       snapshot = await this.getSession(sessionID);
@@ -921,7 +951,9 @@ export class UsageLedger {
       raw,
       turn: state?.turn ?? 0,
       seenAt: state?.seenAt ?? this.now(),
+      lastTs: state?.lastTs ?? 0,
       backfilled: state?.backfilled ?? false,
+      lineageChecked: depth !== null,
     });
   }
 

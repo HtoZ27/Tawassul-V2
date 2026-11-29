@@ -19,6 +19,16 @@ import { startSchemaRefresh } from "./schema-refresh.ts";
 import { installHostGoalMirror, uninstallHostGoalMirror } from "./host-goal.ts";
 import { applyV1AfterOutput, jsonSafeMetadata, metadataChanged, resultText, titleFromMetadata, withTitleMetadata } from "./result-bridge.ts";
 import { clearSessionBridge, installSessionBridge, type SessionBridge } from "./session-bridge.ts";
+import {
+  canonicalLocation,
+  eventLocationDirectory,
+  eventSessionID,
+  isOwnerLocation,
+  registerOwnLocation,
+  resolveEventLocation,
+  unregisterOwnLocation,
+  withForkParent,
+} from "./event-ownership.ts";
 import { clearUsageLedger, installUsageLedger } from "../services/usage-ledger.ts";
 import { clearUsageShadow, installUsageShadow } from "../services/usage-shadow.ts";
 import {
@@ -664,9 +674,25 @@ export function createV2Setup(deps: V2SetupDeps = {}) {
       }
     };
     const sessionBridge = installSessionBridge(ctx);
+    const ownLocation = canonicalLocation(input.directory);
+    registerOwnLocation(ownLocation);
+    const sessionLocations = new Map<string, string>();
+    const isOwnedSession = (sessionID: string): boolean =>
+      isOwnerLocation(sessionLocations.get(sessionID), ownLocation);
     const usageLedger = installUsageLedger({
-      getSession: (sessionID) => ctx.session.get({ sessionID }),
-      listSessions: (input) => ctx.session.list(input),
+      getSession: async (sessionID) => withForkParent(await ctx.session.get({ sessionID })),
+      listSessions: async (input) => {
+        const result = await ctx.session.list(input);
+        if (!result) return result;
+        const entries = Array.isArray(result) ? result : Array.isArray(result.data) ? result.data : undefined;
+        if (!entries) return result;
+        const mapped = entries.flatMap((entry) => {
+          const session = withForkParent(entry);
+          return session ? [session] : [];
+        });
+        return Array.isArray(result) ? mapped : { ...result, data: mapped };
+      },
+      isOwned: isOwnedSession,
     });
     const usageShadow = installUsageShadow({
       emit: (observation) => {
@@ -1026,10 +1052,16 @@ export function createV2Setup(deps: V2SetupDeps = {}) {
               } catch (e) {
                 logger.debug("[tawassul] v2 dispatch lifecycle skipped:", e);
               }
-              try {
-                await handlePackEvent(raw, input.directory, sessionBridge);
-              } catch (e) {
-                logger.debug("[tawassul] v2 context pack event failed:", e);
+              const eventLocation = eventLocationDirectory(raw);
+              const eventSession = eventSessionID(raw);
+              if (eventLocation && eventSession) sessionLocations.set(eventSession, eventLocation);
+              const owned = isOwnerLocation(resolveEventLocation(eventLocation, eventSession, sessionLocations), ownLocation);
+              if (owned) {
+                try {
+                  await handlePackEvent(raw, input.directory, sessionBridge);
+                } catch (e) {
+                  logger.debug("[tawassul] v2 context pack event failed:", e);
+                }
               }
               try {
                 await usageLedger.handleEvent(raw);
@@ -1066,6 +1098,7 @@ export function createV2Setup(deps: V2SetupDeps = {}) {
         logger.info(`[tawassul] v2 cleanup ${genTag(generation)} start`);
         disposed = true;
         closeToolSlots(toolSlotState);
+        unregisterOwnLocation(ownLocation);
         relayAbort.abort();
         await boundCleanupStep("refresh stop", async () => {
           if (refreshStop) await refreshStop();

@@ -1201,6 +1201,13 @@
       ]
     },
     {
+      "name": "event-ownership",
+      "cmd": [
+        "bun",
+        "scripts/prove-event-ownership.ts"
+      ]
+    },
+    {
       "name": "usage-shadow",
       "cmd": [
         "bun",
