@@ -1,6 +1,6 @@
 # Tawassul V2 — Crontab Ownership Fix Plan
 
-Status: implemented and verified in the working tree on 2026-11-26; no commit
+Status: implemented, verified, and committed in 6514d38 (2026-11-28); not pushed.
 Date: 2026-11-26
 Scope: the two `prove-global-install` uninstall failures (A and B) under an
 unreadable or unavailable crontab, without weakening the fail-closed refusal
@@ -484,7 +484,7 @@ Reviewed against the tree at HEAD on 2026-11-26.
 
 ## 16. Implementation record
 
-Implemented on 2026-11-26 in the working tree; no commit or push was made.
+Implemented on 2026-11-26; committed in 6514d38; not pushed.
 
 Red baseline, executed with HEAD copies of the two production files beside the
 new tests and the same unreadable-crontab shim:

@@ -1,6 +1,6 @@
 # Tawassul V2 — Memory Retention Fix Plan
 
-Status: implemented; isolated proofs green, live slope measurement pending
+Status: implemented; deterministic proofs green; live Desktop block proof green (2026-11-29); the §8 seven-workspace diagnostic is not rerun; G-010 (cleanup-timeout A/B) remains blocked.
 Date: 2026-11-25
 Scope: two independent retention paths in the OpenCode 2.4.1 host and in Tawassul V2
 
