@@ -3,7 +3,9 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { getInitReady, initPlugin } from "../src/bootstrap/plugin-init.ts";
+import { claimCoexistence, detectInstallScope, isCoexistenceOwner, releaseCoexistence } from "../src/core/install-scope.ts";
 import { TOOL_COUNT, TOOL_NAME_SET_HASH } from "../src/generated/tool-tripwire.ts";
 import { toolNameSetHash } from "../src/services/tool-tripwire.ts";
 import type { ToolDefinition } from "../src/tool.ts";
@@ -240,8 +242,106 @@ try {
     await cleanupPromise;
     assert(transforms.length === 0, "cleanup disposes every registration");
     assert(registry.size === 0, "cleanup empties the rebuilt registry");
+
+    const disposeHooks = (hooks as { dispose?: () => Promise<void> }).dispose;
+    if (disposeHooks) await disposeHooks.call(hooks);
+    const baselineUncaught = process.listenerCount("uncaughtException");
+    const baselineRejection = process.listenerCount("unhandledRejection");
+    const moduleUrl = new URL("../src/bootstrap/plugin-init.ts", import.meta.url).href;
+    const scope = detectInstallScope(moduleUrl);
+    const token = fileURLToPath(moduleUrl);
+    type FakeTimer = { unref: () => void; ref: () => void };
+    const createdTimers: FakeTimer[] = [];
+    const clearedTimers: FakeTimer[] = [];
+    const realSetInterval = globalThis.setInterval;
+    const realClearInterval = globalThis.clearInterval;
+    const patchTimers = (): void => {
+      createdTimers.length = 0;
+      clearedTimers.length = 0;
+      (globalThis as unknown as { setInterval: unknown }).setInterval = (() => {
+        const timer: FakeTimer = { unref: () => undefined, ref: () => undefined };
+        createdTimers.push(timer);
+        return timer;
+      }) as unknown;
+      (globalThis as unknown as { clearInterval: unknown }).clearInterval = ((timer: FakeTimer) => {
+        clearedTimers.push(timer);
+      }) as unknown;
+    };
+    const restoreTimers = (): void => {
+      (globalThis as unknown as { setInterval: unknown }).setInterval = realSetInterval;
+      (globalThis as unknown as { clearInterval: unknown }).clearInterval = realClearInterval;
+    };
+    const assertClean = (label: string): void => {
+      assert(createdTimers.length === 1, `${label} arms one maintenance timer`);
+      assert(clearedTimers.length === 1, `${label} clears the maintenance timer`);
+      assert(
+        process.listenerCount("uncaughtException") === baselineUncaught,
+        `${label} restores the uncaught listener count`,
+      );
+      assert(
+        process.listenerCount("unhandledRejection") === baselineRejection,
+        `${label} restores the rejection listener count`,
+      );
+    };
+
+    try {
+      patchTimers();
+      process.env.TAWASSUL_DISABLED = "1";
+      initPlugin({ client: {}, directory: work, worktree: work } as never);
+      delete process.env.TAWASSUL_DISABLED;
+      assertClean("env-disabled early return");
+      assert(!isCoexistenceOwner(scope, token, work), "env-disabled early return holds no coexistence claim");
+      restoreTimers();
+
+      patchTimers();
+      class ThrowingContext {
+        constructor() {
+          throw new Error("probe context failure");
+        }
+      }
+      initPlugin(
+        { client: {}, directory: work, worktree: work } as never,
+        { TawassulContext: ThrowingContext } as never,
+      );
+      assertClean("context-failure early return");
+      assert(!isCoexistenceOwner(scope, token, work), "context-failure early return releases its coexistence claim");
+      restoreTimers();
+
+      patchTimers();
+      class DisabledContext {
+        projectIdentity = "";
+        stateManager = { detach: () => undefined, releaseLock: async () => undefined };
+        isConfigDisabled(): boolean {
+          return true;
+        }
+      }
+      initPlugin(
+        { client: {}, directory: work, worktree: work } as never,
+        { TawassulContext: DisabledContext } as never,
+      );
+      assertClean("config-disabled early return");
+      assert(!isCoexistenceOwner(scope, token, work), "config-disabled early return releases its coexistence claim");
+      restoreTimers();
+
+      patchTimers();
+      claimCoexistence(scope, "probe-other-token", work);
+      initPlugin({ client: {}, directory: work, worktree: work } as never);
+      assertClean("coexistence-loser early return");
+      assert(
+        isCoexistenceOwner(scope, "probe-other-token", work),
+        "coexistence-loser early return leaves the other claim intact",
+      );
+      releaseCoexistence(scope, "probe-other-token", work);
+      restoreTimers();
+    } finally {
+      restoreTimers();
+      delete process.env.TAWASSUL_DISABLED;
+      releaseCoexistence(scope, token, work);
+      releaseCoexistence(scope, "probe-other-token", work);
+    }
+
     console.log(
-      `PROOF PASS: the live reload keeps ${before} tools, adds one callable tool, fails stale calls closed, and duplicates nothing (${passed} assertions)`,
+      `PROOF PASS: the live reload keeps ${before} tools, adds one callable tool, fails stale calls closed, duplicates nothing, and releases early-init timers, listeners, and claims (${passed} assertions)`,
     );
   } finally {
     await cleanup();

@@ -506,6 +506,10 @@ export function initPlugin(ctx: PluginInput, deps?: { TawassulContext?: typeof T
   
   void passiveSelfCheck(ctx.directory, resolve(ctx.directory, ".opencode/plugins/tawassul"));
   const dbMaintenanceTimer = armDbMaintenanceTrigger(ctx.directory);
+  const releaseEarly = (): void => {
+    if (dbMaintenanceTimer) clearInterval(dbMaintenanceTimer);
+    disposeGlobalErrorHandlers();
+  };
 
   clearQuietModeForce();
   if (!_homeProjectWarned) {
@@ -541,6 +545,7 @@ export function initPlugin(ctx: PluginInput, deps?: { TawassulContext?: typeof T
   const envDisabled = process?.env?.TAWASSUL_DISABLED === "1" || process?.env?.TAWASSUL_DISABLED === "true";
   if (envDisabled) {
     logger.warn("Plugin disabled via TAWASSUL_DISABLED env var");
+    releaseEarly();
     return {};
   }
 
@@ -566,6 +571,7 @@ export function initPlugin(ctx: PluginInput, deps?: { TawassulContext?: typeof T
   const coexistence = claimCoexistence(coexistenceScope, coexistenceToken, ctx.directory);
   if (!coexistence.shouldRegister) {
     logger.debug(`[tawassul] v2 setup yielded to another copy: ${coexistence.reason}`);
+    releaseEarly();
     return {};
   }
   
@@ -574,6 +580,13 @@ export function initPlugin(ctx: PluginInput, deps?: { TawassulContext?: typeof T
   
   const isActiveOwner = (): boolean => isCoexistenceOwner(coexistenceScope, coexistenceToken, ctx.directory);
   let coexistenceReleased = false;
+  const releaseClaimEarly = (): void => {
+    releaseEarly();
+    if (!coexistenceReleased) {
+      coexistenceReleased = true;
+      releaseCoexistence(coexistenceScope, coexistenceToken, ctx.directory);
+    }
+  };
 
   
   
@@ -606,6 +619,7 @@ export function initPlugin(ctx: PluginInput, deps?: { TawassulContext?: typeof T
   } catch (e) {
     logger.error("Failed to create context:", e);
     logger.warn("Returning empty hooks — no tools or hooks registered");
+    releaseClaimEarly();
     return {};
   }
   tawaCtx.projectIdentity = ctx.projectIdentity ?? resolveProjectIdentity(undefined, ctx.directory);
@@ -617,6 +631,7 @@ export function initPlugin(ctx: PluginInput, deps?: { TawassulContext?: typeof T
     logger.warn("Plugin disabled via config.disabled");
     tawaCtx.stateManager.detach();
     void tawaCtx.stateManager.releaseLock();
+    releaseClaimEarly();
     return {};
   }
   if (_homeProjectCountPending && _homeProjectCountDirectory !== ctx.directory) {
