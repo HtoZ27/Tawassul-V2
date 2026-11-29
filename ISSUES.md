@@ -3295,6 +3295,23 @@ MB) had no canary, no clean restart baseline, and sampled process-wide heap, so
 it is not admissible as acceptance evidence. E-66 remains open; no further code
 change is made without in-repo proof.
 
+**§8 live slope (2026-11-29).** The three-reload diagnostic now passes on the
+live Desktop host (PID 1489001, `opencode-cli` 2.4.2, global bundle
+`af4eb632`, 2,847,238 bytes). The probe was appended to the `lazys` module only
+and removed afterwards; it forces `Bun.gc(true)` 30 s after module evaluation
+with a strict `WeakRef` canary and logs `process.memoryUsage()`. Each cycle
+issued one `POST /api/location/reload`, which re-evaluated all nine loaded
+entries exactly once (this tree's live entry plus eight workspaces on the
+global bundle; verified from the per-entry `v2 bundle sha256=` lines). Samples:
+`heapUsed` 557.01 -> 558.04 -> 565.37 MiB, so `(sample3 - sample1) / 2` =
+`+4.18` MiB per reload cycle against the 5 MiB bar, and the 3/3 canaries
+cleared on the first GC pass. RSS read externally was 1196 MiB at start and
+1247, 1259, 1283 MiB at the three samples, below the 1460 MiB guard and the
+1500 MiB cap. Caveats: the wave rebuilt nine instances, a superset of the
+seven-workspace bar, and the third interval alone was `+7.33` MiB, so the
+series is not flat even though the pre-registered three-point metric passes.
+The deterministic `WeakRef` proof remains the primary acceptance gate.
+
 Upstream matches (searched 2026-11-24): the same retention family is already
 tracked. #54140 reports plugin instances that accumulate across config reloads
 and are never torn down (open, assigned); #54631 reports that every `/reload`
