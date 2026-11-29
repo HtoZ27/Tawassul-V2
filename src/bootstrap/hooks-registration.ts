@@ -244,7 +244,7 @@ export function createHooks(
       });
     },
     recordContextSnapshot: (snapshot) => {
-      if (tawaCtx.records.length >= tawaCtx.getMaxRecords()) return;
+      if (tawaCtx.records.length > tawaCtx.getMaxRecords()) return;
       tawaCtx.recSeq += 1;
       tawaCtx.records.push(buildContextSnapshotRecord(snapshot, `R-${String(tawaCtx.recSeq).padStart(3, "0")}`));
       tawaCtx.recordRecordCreated("@tawa");

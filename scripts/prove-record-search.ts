@@ -5,8 +5,9 @@ import { join } from "node:path";
 import type { TawassulContext } from "../src/context.ts";
 import type { Checkpoint, RecordEntry } from "../src/context/types.ts";
 import type { ToolContext } from "../src/tool.ts";
-import { StateManager } from "../src/context/managers/StateManager.ts";
+import { StateManager, type StateData } from "../src/context/managers/StateManager.ts";
 import { buildRecordTool } from "../src/tools/record.ts";
+import { mergeFullScope } from "../src/services/state-persistence.ts";
 import { CHECKPOINT_UNVERIFIED_MAX, asCheckpoint, buildHandoffTool } from "../src/tools/handoff.ts";
 import { CheckpointSchema } from "../src/validation.ts";
 import { resetContinuity } from "../src/services/continuity/detect.ts";
@@ -175,6 +176,157 @@ async function main(): Promise<void> {
     mkdirSync(schemaDir, { recursive: true });
     const schemaPath = join(schemaDir, "state.json");
     const manager = new StateManager(schemaDir, () => schemaPath);
+    const trim = (records: RecordEntry[], max: number): (() => void) =>
+      manager.enforceStateLimits(
+        {
+          records,
+          handoffs: [],
+          recSeq: 0,
+          hoffSeq: 0,
+          agentErrors: {},
+          agentRatings: {},
+          dynamicAgents: [],
+          agentModelMap: {},
+        },
+        5,
+        max,
+        50,
+        50,
+        50,
+        10,
+        50,
+      );
+
+    const rotationRecords: RecordEntry[] = [
+      record("R-301", undefined, "2026-04-01T00:00:00.000Z", "rotation one", "first"),
+      record("R-302", undefined, "2026-04-02T00:00:00.000Z", "rotation two", "second"),
+      record("R-303", undefined, "2026-04-03T00:00:00.000Z", "rotation three", "third"),
+    ];
+    const rotationCtx = {
+      records: rotationRecords,
+      recSeq: 303,
+      getMaxRecords: () => 3,
+      saveState: async () => {
+        trim(rotationRecords, 3);
+      },
+      recordRecordCreated: () => undefined,
+      getSaveHealth: () => ({ stale: false, failureCount: 0, backingOff: false }),
+    } as unknown as TawassulContext;
+    const rotationTool = buildRecordTool(rotationCtx);
+    const fourth = (await rotationTool.execute(
+      { type: "note", title: "rotation four", detail: "fourth" },
+      agent,
+    )) as { metadata?: { record?: RecordEntry } };
+    eq(fourth.metadata?.record?.id, "R-304", "the writer admits a record at the cap");
+    eq(rotationRecords.map((r) => r.id), ["R-302", "R-303", "R-304"], "the save trims the oldest record");
+    const fifth = (await rotationTool.execute(
+      { type: "note", title: "rotation five", detail: "fifth" },
+      agent,
+    )) as { metadata?: { record?: RecordEntry } };
+    eq(fifth.metadata?.record?.id, "R-305", "rotation continues at the cap");
+    eq(rotationRecords.map((r) => r.id), ["R-303", "R-304", "R-305"], "each save keeps the list at the cap");
+
+    const overflowRecords: RecordEntry[] = [
+      record("R-401", undefined, "2026-05-01T00:00:00.000Z", "overflow one", "first"),
+      record("R-402", undefined, "2026-05-02T00:00:00.000Z", "overflow two", "second"),
+      record("R-403", undefined, "2026-05-03T00:00:00.000Z", "overflow three", "third"),
+      record("R-404", undefined, "2026-05-04T00:00:00.000Z", "overflow four", "fourth"),
+    ];
+    const overflowCtx = {
+      records: overflowRecords,
+      recSeq: 4,
+      getMaxRecords: () => 3,
+      saveState: async () => undefined,
+      recordRecordCreated: () => undefined,
+    } as unknown as TawassulContext;
+    const blocked = (await buildRecordTool(overflowCtx).execute(
+      { type: "note", title: "overflow five", detail: "fifth" },
+      agent,
+    )) as { output: string };
+    eq(blocked.output, t("recordMaxReached", { max: "3" }), "the guard still refuses beyond the cap");
+    eq(overflowRecords.length, 4, "a refused write leaves the list unchanged");
+
+    const dedupeRecords: RecordEntry[] = [
+      record("R-501", undefined, "2026-06-01T00:00:00.000Z", "same title", "same detail"),
+    ];
+    const dedupeCtx = {
+      records: dedupeRecords,
+      recSeq: 501,
+      getMaxRecords: () => 5000,
+      saveState: async () => undefined,
+      recordRecordCreated: () => undefined,
+      getSaveHealth: () => ({ stale: false, failureCount: 0, backingOff: false }),
+    } as unknown as TawassulContext;
+    const dedupeTool = buildRecordTool(dedupeCtx);
+    const duplicate = (await dedupeTool.execute(
+      { type: "note", title: "same title", detail: "same detail" },
+      agent,
+    )) as { output: string };
+    eq(
+      duplicate.output,
+      t("recordDuplicate", { id: "R-501", title: "same title" }),
+      "an identical record is refused with the existing id",
+    );
+    eq(dedupeRecords.length, 1, "a duplicate writes nothing");
+    eq(dedupeCtx.recSeq, 501, "a duplicate consumes no sequence number");
+    const variant = (await dedupeTool.execute(
+      { type: "note", title: "same title", detail: "different detail" },
+      agent,
+    )) as { metadata?: { record?: RecordEntry } };
+    eq(variant.metadata?.record?.id, "R-502", "a different detail is a new record");
+
+    const mergeRecord = (id: string, title: string, detail: string, ts = "2026-10-28T05:31:17.376Z"): RecordEntry => ({
+      id,
+      type: "fix",
+      timestamp: ts,
+      agent: "@tester",
+      title,
+      detail,
+    });
+    const mergeState = (records: RecordEntry[]): StateData =>
+      ({
+        records,
+        handoffs: [],
+        recSeq: 400,
+        hoffSeq: 0,
+        agentErrors: {},
+        agentRatings: {},
+        capabilities: [],
+        dynamicAgents: [],
+        agentModelMap: {},
+        discussions: [],
+        evidencedDiscussions: [],
+        sharedMemory: {},
+        sessionData: {},
+      }) as unknown as StateData;
+    const block: RecordEntry[] = [];
+    for (let i = 1; i <= 34; i += 1) {
+      block.push(mergeRecord(`R-${String(i).padStart(3, "0")}`, `merge record ${i}`, `merge detail ${i}`));
+    }
+    const mergedOnce = mergeFullScope(mergeState(block), mergeState(block), "ses_merge");
+    eq(mergedOnce.merged.records.length, 34, "a rebase with equal timestamps and content keeps 34 rows");
+    eq(mergedOnce.renamed.size, 0, "an identical rebase rekeys nothing");
+    const mergedTwice = mergeFullScope(mergedOnce.merged, mergeState(block), "ses_merge");
+    eq(mergedTwice.merged.records.length, 34, "a second identical rebase still keeps 34 rows");
+    const mergedThrice = mergeFullScope(mergedTwice.merged, mergeState(block), "ses_merge");
+    eq(mergedThrice.merged.records.length, 34, "a third identical rebase still keeps 34 rows");
+
+    const editedLive = mergeState([mergeRecord("R-001", "live title", "live detail")]);
+    const editedDisk = mergeState([mergeRecord("R-001", "disk title", "disk detail")]);
+    const edited = mergeFullScope(editedLive, editedDisk, "ses_merge");
+    eq(edited.merged.records.length, 2, "equal timestamps with different content keep both rows");
+    eq(edited.renamed.size, 1, "the loser of a content conflict is rekeyed");
+    const liveNewer = mergeState([mergeRecord("R-001", "live title", "live detail", "2026-10-29T00:00:00.000Z")]);
+    const diskOlder = mergeState([mergeRecord("R-001", "disk title", "disk detail", "2026-10-28T00:00:00.000Z")]);
+    const newer = mergeFullScope(liveNewer, diskOlder, "ses_merge");
+    eq(newer.merged.records.length, 2, "a newer live edit keeps both rows");
+    assert(newer.merged.records.some((r) => r.title === "live title"), "the newer live content survives");
+    const liveOlder = mergeState([mergeRecord("R-001", "live title", "live detail", "2026-10-28T00:00:00.000Z")]);
+    const diskNewer = mergeState([mergeRecord("R-001", "disk title", "disk detail", "2026-10-29T00:00:00.000Z")]);
+    const older = mergeFullScope(liveOlder, diskNewer, "ses_merge");
+    eq(older.merged.records.length, 2, "a newer disk edit keeps both rows");
+    assert(older.merged.records.some((r) => r.title === "disk title"), "the newer disk content survives");
+
     const seed = {
       id: "H-900",
       from: "@tawa",

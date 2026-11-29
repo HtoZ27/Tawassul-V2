@@ -280,6 +280,20 @@ function unionById<T extends Mergeable>(live: T[], disk: T[], pickTime: (e: T) =
 }
 
 
+function sameRecordContent(a: Mergeable, b: Mergeable): boolean {
+  const ra = a as RecordEntry;
+  const rb = b as RecordEntry;
+  return (
+    ra.type === rb.type &&
+    ra.agent === rb.agent &&
+    ra.title === rb.title &&
+    ra.detail === rb.detail &&
+    ra.severity === rb.severity &&
+    ra.provenance === rb.provenance
+  );
+}
+
+
 function rekeyLosers<T extends Mergeable>(
   liveArr: T[],
   diskArr: T[],
@@ -304,7 +318,10 @@ function rekeyLosers<T extends Mergeable>(
   const diskById = new Map(diskArr.map((h) => [h.id, h]));
   for (const lv of liveArr) {
     const dk = diskById.get(lv.id);
-    if (dk && pickTime(lv) <= pickTime(dk)) arr.push(rekey(lv) as never); 
+    const identicalRecord = prefix === "R" && dk !== undefined && sameRecordContent(lv, dk);
+    if (dk && (pickTime(lv) < pickTime(dk) || (pickTime(lv) === pickTime(dk) && !identicalRecord))) {
+      arr.push(rekey(lv) as never);
+    }
   }
   const liveById = new Map(liveArr.map((h) => [h.id, h]));
   for (const dk of diskArr) {
@@ -345,7 +362,7 @@ function rekeyDiscussions(
   }
 }
 
-function mergeFullScope(
+export function mergeFullScope(
   live: StateData,
   disk: StateData,
   currentSessionId: string,

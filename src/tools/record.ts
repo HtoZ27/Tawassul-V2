@@ -154,7 +154,13 @@ export function buildRecordTool(ctx: TawassulContext): ToolDefinition {
           output: t("recordInvalidSeverity", { severity: String(args.severity), allowed: VALID_SEVERITIES.join(", ") }),
         };
       }
-      if (ctx.records.length >= ctx.getMaxRecords()) {
+      const duplicate = ctx.records.find(
+        (r: RecordEntry) => r.type === args.type && r.title === args.title && r.detail === args.detail,
+      );
+      if (duplicate) {
+        return { output: t("recordDuplicate", { id: duplicate.id, title: duplicate.title }) };
+      }
+      if (ctx.records.length > ctx.getMaxRecords()) {
         return { output: t("recordMaxReached", { max: String(ctx.getMaxRecords()) }) };
       }
       ctx.recSeq++;
