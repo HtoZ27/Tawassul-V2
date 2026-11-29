@@ -205,9 +205,11 @@ exact, owner-matched cleanup command; it never edits a schedule it does not own.
 
 ## The in-process trigger
 
-On a POSIX host the plugin arms a trigger at init. It checks every six hours,
-runs at most once per 24 hours, and considers itself stale after three hours
-(the lock is released and the next run may proceed). It does nothing when the
+On a POSIX host the plugin arms a trigger at init. It checks once every 24
+hours, runs at most once per 24 hours, and considers itself stale after three
+hours (the lock is released and the next run may proceed). The gap is measured
+from the previous run's start, so a pass that finishes a few minutes after it
+begins does not push the next daily check past the gap. It does nothing when the
 database file is absent or when the lane script cannot be found.
 
 Resolution order for the script:

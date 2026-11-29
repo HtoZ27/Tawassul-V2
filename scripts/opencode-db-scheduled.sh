@@ -23,6 +23,7 @@ esac
 SKIPPED=0
 LOCK_OWNED=0
 RUN_RC=0
+STARTED_AT=""
 GAP_SECONDS="${TAWASSUL_DB_GAP_SECONDS:-}"
 if [ -n "$GAP_SECONDS" ]; then
   case "$GAP_SECONDS" in
@@ -56,6 +57,19 @@ log() {
 STAMP_DIR="$(printf '%s/tawassul-v2/db-maintenance' "$(xdg_data_home)")"
 STAMP_FILE="$STAMP_DIR/last-run.stamp"
 FAILURE_FILE="$STAMP_DIR/last-failure.stamp"
+
+stamp_start_epoch() {
+  stamp_file="$1"
+  stamp_started=""
+  if [ -f "$stamp_file" ]; then
+    stamp_started="$(sed -n 's/^started=\([0-9][0-9]*\)$/\1/p' "$stamp_file" 2>/dev/null | head -n 1 || true)"
+  fi
+  if [ -n "$stamp_started" ]; then
+    printf '%s' "$stamp_started"
+    return 0
+  fi
+  tawassul_mtime_epoch "$stamp_file" 2>/dev/null || printf '0'
+}
 
 lock_pid_alive() {
   pid_file="$1/pid"
@@ -182,7 +196,10 @@ stamp_last_run() {
   failure="$stamp_dir/last-failure.stamp"
   case "$rc" in ''|*[!0-9]*) rc=1 ;; esac
   if [ "$rc" -eq 0 ]; then
-    if printf 'rc=0\nat=%s\n' "$(date '+%F %T')" > "$stamp" 2>/dev/null; then
+    if {
+      printf 'rc=0\nat=%s\n' "$(date '+%F %T')"
+      [ -z "$STARTED_AT" ] || printf 'started=%s\n' "$STARTED_AT"
+    } > "$stamp" 2>/dev/null; then
       log "stamp written: $stamp"
     fi
     rm -f "$failure" 2>/dev/null || true
@@ -206,7 +223,7 @@ if [ "$MODE" = "run" ]; then
     fi
   fi
   if [ -f "$STAMP_FILE" ] && [ "$GAP_SECONDS" -gt 0 ]; then
-    STAMP_AT="$(tawassul_mtime_epoch "$STAMP_FILE" 2>/dev/null || printf '0')"
+    STAMP_AT="$(stamp_start_epoch "$STAMP_FILE")"
     NOW="$(date +%s)"
     if [ $(( NOW - STAMP_AT )) -lt "$GAP_SECONDS" ]; then
       SKIPPED=1
@@ -226,6 +243,7 @@ if [ "$MODE" = "run" ]; then
       exit 0
     fi
   fi
+  STARTED_AT="$(date +%s)"
 fi
 
 log "scheduled run: mode=$MODE"

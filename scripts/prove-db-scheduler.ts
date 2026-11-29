@@ -95,6 +95,7 @@ function schedulerStamps(): void {
   );
   assert(existsSync(okStamp), "a successful run writes the last-run stamp");
   assert(readFileSync(okStamp, "utf-8").includes("rc=0"), "the last-run stamp records rc=0");
+  assert(/^started=\d+$/m.test(readFileSync(okStamp, "utf-8")), "the last-run stamp records the run start");
   assert(!existsSync(failureStamp), "a successful run leaves no failure stamp");
   const okBefore = readFileSync(okStamp, "utf-8");
 
@@ -200,6 +201,7 @@ function gateCases(): void {
   assert(first.code === 0, "the default gap still allows the first scheduled run");
   assert(existsSync(stamp), "the default gap still writes the stamp");
 
+  writeFileSync(stamp, "rc=0\nat=2026-11-29 00:00:00\n");
   const recent = new Date(Date.now() - 2 * 60 * 60 * 1000);
   utimesSync(stamp, recent, recent);
   const beforeGap = laneLogText().length;
@@ -213,6 +215,31 @@ function gateCases(): void {
   const due = runScheduled(["--run"], env);
   assert(due.code === 0, "a run past the 24h gap executes");
   assert(statSync(stamp).mtimeMs > old.getTime(), "a due run refreshes the stamp");
+
+  const startOldSeconds = Math.floor((Date.now() - 25 * 60 * 60 * 1000) / 1000);
+  writeFileSync(stamp, `rc=0\nat=2026-11-29 00:00:00\nstarted=${startOldSeconds}\n`);
+  const freshMtime = new Date();
+  utimesSync(stamp, freshMtime, freshMtime);
+  const beforeStartOld = laneLogText().length;
+  const startOld = runScheduled(["--run"], env);
+  assert(startOld.code === 0, "a stamp with an old start and a fresh mtime exits cleanly");
+  assert(
+    laneLogText().slice(beforeStartOld).includes("scheduled run"),
+    "the lane measures the gap from the run start, not the stamp mtime",
+  );
+
+  const startFreshSeconds = Math.floor(Date.now() / 1000);
+  writeFileSync(stamp, `rc=0\nat=2026-11-29 00:00:00\nstarted=${startFreshSeconds}\n`);
+  const oldMtime = new Date(Date.now() - 25 * 60 * 60 * 1000);
+  utimesSync(stamp, oldMtime, oldMtime);
+  const beforeStartFresh = laneLogText().length;
+  const startFresh = runScheduled(["--run"], env);
+  assert(startFresh.code === 0, "a stamp with a fresh start and an old mtime exits cleanly");
+  assert(
+    laneLogText().slice(beforeStartFresh).includes("skipping:") &&
+      laneLogText().slice(beforeStartFresh).includes("gap"),
+    "the lane keeps a recent start inside the gap despite an old mtime",
+  );
 
   rmSync(stamp, { force: true });
   const lock = join(STAMP_DIR, "trigger.lock");
@@ -466,6 +493,22 @@ async function triggerCases(): Promise<void> {
   assert(!gapped, "the trigger honours a marker gap");
   assert(statSync(STAMP).mtimeMs === gappedMtime, "a gapped trigger leaves the stamp untouched");
 
+  writeFileSync(markerFile, `${JSON.stringify({ gapSeconds: 86400 })}\n`);
+  const startOldSeconds = Math.floor((Date.now() - 25 * 60 * 60 * 1000) / 1000);
+  writeFileSync(STAMP, `rc=0\nat=2026-11-29 00:00:00\nstarted=${startOldSeconds}\n`);
+  const freshMtime = new Date();
+  utimesSync(STAMP, freshMtime, freshMtime);
+  const startOld = await arm("trigger-start-old");
+  assert(startOld, "the trigger measures the gap from the run start, not the stamp mtime");
+  assert(await waitForGone(LOCK, 5000), "the start-anchored trigger releases the lock after the run");
+
+  const startFreshSeconds = Math.floor(Date.now() / 1000);
+  writeFileSync(STAMP, `rc=0\nat=2026-11-29 00:00:00\nstarted=${startFreshSeconds}\n`);
+  const oldMtime = new Date(Date.now() - 25 * 60 * 60 * 1000);
+  utimesSync(STAMP, oldMtime, oldMtime);
+  const startFresh = await arm("trigger-start-fresh");
+  assert(!startFresh, "a recent run start keeps the trigger inside the gap even with an old mtime");
+
   process.env.TAWASSUL_DB_GAP_SECONDS = "0";
   const envWins = await arm("trigger-gap-env");
   assert(envWins, "the trigger lets the environment gap win over the marker");
@@ -538,6 +581,23 @@ async function triggerCases(): Promise<void> {
   const disposable = armDbMaintenanceTrigger(proofDir);
   assert(disposable !== undefined, "an enabled trigger returns its interval handle");
   if (disposable) clearInterval(disposable);
+
+  const realSetInterval = globalThis.setInterval;
+  let pollDelay = -1;
+  writeFileSync(markerFile, `${JSON.stringify({ gapSeconds: 86400 })}\n`);
+  freshStamp();
+  (globalThis as unknown as { setInterval: unknown }).setInterval = ((_fn: unknown, delay: number) => {
+    pollDelay = delay;
+    return { unref: () => undefined, ref: () => undefined };
+  }) as unknown;
+  try {
+    const fakeTimer = armDbMaintenanceTrigger(proofDir);
+    assert(fakeTimer !== undefined, "the enabled trigger returns a handle under the fake clock");
+    assert(pollDelay === 24 * 60 * 60 * 1000, "the maintenance poll runs once every 24 hours");
+  } finally {
+    (globalThis as unknown as { setInterval: unknown }).setInterval = realSetInterval;
+  }
+  rmSync(markerFile, { force: true });
   delete process.env.TAWASSUL_DB_SCRIPT;
 }
 

@@ -6,7 +6,7 @@ import { dataRoot } from "../bootstrap/db-isolation.ts";
 import { bundleFingerprint } from "../utils/bundle-fingerprint.ts";
 import { logger } from "../utils/logger.ts";
 
-const RUN_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const RUN_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const STALE_LOCK_MS = 3 * 60 * 60 * 1000;
 let gapEnvWarned = false;
 
@@ -72,12 +72,24 @@ function gapSeconds(projectDir: string): number {
   return 86400;
 }
 
-function stampFresh(projectDir: string): boolean {
+function stampStartMs(): number | undefined {
   try {
-    return Date.now() - statSync(stampPath()).mtimeMs < gapSeconds(projectDir) * 1000;
+    const raw = readFileSync(stampPath(), "utf-8");
+    const match = /^started=(\d+)$/m.exec(raw);
+    if (match) {
+      const seconds = Number(match[1]);
+      if (Number.isInteger(seconds) && seconds > 0) return seconds * 1000;
+    }
+    return statSync(stampPath()).mtimeMs;
   } catch {
-    return false;
+    return undefined;
   }
+}
+
+function stampFresh(projectDir: string): boolean {
+  const start = stampStartMs();
+  if (start === undefined) return false;
+  return Date.now() - start < gapSeconds(projectDir) * 1000;
 }
 
 function readPid(file: string): number | undefined {
