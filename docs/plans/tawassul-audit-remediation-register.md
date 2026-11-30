@@ -958,7 +958,7 @@ multi-workspace re-measurement is still pending.
 | R-21 | `AGENTS.md` | Legacy state-import clause removed from the ownership boundary |
 | R-23 | `ISSUES.md` | E-66 marked pre-remediation; trial note states the pending live measurement |
 | R-24 | `scripts/prove-agent-add-default.ts`, manifest, catalog, shards | Executed proof across 7 templates; the `deny` to `allow` mutation fails |
-| R-25 | Four workspace agent files | Missing `browser: deny` added only; models and bash grants preserved |
+| R-25 | Four workspace agent files | Initial landing added `browser: deny`; G.6 withdraws it and sets `browser: allow` for every agent |
 
 ### G.3 Verification
 
@@ -974,7 +974,7 @@ multi-workspace re-measurement is still pending.
   entries and 72 requirements.
 - Trial-only evidence not re-executed in the main tree: phase-3 targeted
   checks and the host roster inspection (43 agents with an effective browser
-  deny).
+  deny; historical, because G.6 replaces the deny contract).
 - The four workspace agent files are gitignored, so R-25 is a live workspace
   change rather than tracked commit content.
 
@@ -987,6 +987,8 @@ multi-workspace re-measurement is still pending.
 - R-19 still lacks reproducible class counts and seeded-failure assertions for
   persistence, consent, cron ownership, teardown and upstream compatibility.
 - R-23 still lacks a live multi-workspace measurement.
+- The R-25 deny contract is withdrawn by G.6; the host reload and the live
+  allow verification are pending.
 - Independent verification remains unavailable: `H-2547` is pending to
   `@tester`, which is unhealthy.
 
@@ -995,3 +997,33 @@ multi-workspace re-measurement is still pending.
 The endpoint verdict remains **NOT SAFE / NOT APPROVED at `e97dd20`**. The safe
 subset is applied in the landing commit on top of it and is green in the main
 tree; a fresh audit at that commit is required before the verdict can change.
+
+### G.6 Owner correction — browser access for every agent (2026-11-30)
+
+The owner rejected the browser-deny contract after the safe subset landed:
+depriving every agent of the browser is a defect, not a hardening measure,
+because evaluation and research tasks need the browser. This section withdraws
+the F-17/R-25 deny acceptance and replaces it with an allow contract.
+
+The correction is global:
+
+- `src/core/agent-data.ts` renders `browser: allow` for every base role.
+- `src/scripts/gen-opencode-config.ts` fills a missing browser key with
+  `allow` on base, model-overridden and role-prefixed agents; `tawa` and
+  `addagent` carry `allow`.
+- `src/tools/agent-add-helpers.ts` uses `allow` as the fallback for a template
+  without a browser key.
+- The generated `.opencode/agents/*.md` files and `opencode.json` carry
+  `browser: allow` for all 36 configured agents.
+- `prove-first-boot-seed`, `prove-agent-add-default` and
+  `prove-gen-merge-guards` now assert the allow default and the allow fallback.
+
+This supersedes R-25's acceptance line "the host reports browser deny for every
+agent". The key contract is now: every base role, `tawa`, `addagent` and every
+derived variant allow the browser; a template without the key falls back to
+allow.
+
+Evidence: `check:config` OK, `check:agents` OK (8 bases, 0 drifted), the three
+agent proofs pass, and the full `ci` on the correction tree is green. The
+workspace `*.md` files and `opencode.json` are gitignored; the host must be
+reloaded before the allow takes effect in a live session.

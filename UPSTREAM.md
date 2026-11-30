@@ -100,7 +100,7 @@ still running), or `blocked` (a host defect prevents the work).
 | v2.4.3 | 2026-11-29 | 2026-11-30 | 2.4.3 | aligned | 13 recorded changes: two candidates, five aligned, six ignored |
 | v2.4.2 | 2026-11-26 | 2026-11-30 | 2.4.3 | aligned | 9 recorded changes: one candidate, six aligned, two ignored |
 | v2.4.1 | 2026-11-23 | 2026-11-24 | 2.4.1 | aligned | 5 recorded changes: three aligned, one candidate, one ignored |
-| v2.4.0 | 2026-11-23 | 2026-11-24 | 2.4.1 | partial | 8 recorded changes: three guarded (`E-62` browser deny, `E-63` storage path, `E-58` background load), one adoption (`E-64` background kinds), four ignored |
+| v2.4.0 | 2026-11-23 | 2026-11-24 | 2.4.1 | partial | 8 recorded changes: three guarded (`E-62` browser permission, `E-63` storage path, `E-58` background load), one adoption (`E-64` background kinds), four ignored |
 | v2.3.0 | 2026-11-13 | 2026-11-13 | 2.3.0 | partial | 23 recorded changes: two adoptions (background subagents and the still-running idle, `E-57`), two aligned, nineteen ignored |
 | v2.2.7 | 2026-11-10 | 2026-11-13 | 2.2.1 | partial | 16 recorded changes: one guard (`E-58`, endpoints skip the plugin wait), one aligned, fourteen ignored |
 | v2.2.6 | 2026-11-06 | 2026-11-13 | 2.2.1 | partial | 15 recorded changes: one tracked (`E-59`, `opencode run` waits for background jobs), one candidate, two aligned, eleven ignored |
@@ -278,7 +278,7 @@ background snapshot sanitizer. Typecheck passes on 2.4.1.
 
 | PR | Change | Verdict | Issue | Action |
 | --- | --- | --- | --- | --- |
-| #63002 | Built-in desktop browser with a `browser` permission key | guarded | `E-62` | Every base role, `tawa`, and `addagent` deny `browser`; the generator accepts the key |
+| #63002 | Built-in desktop browser with a `browser` permission key | guarded | `E-62` | Every base role, `tawa`, and `addagent` allow `browser`; the generator accepts the key |
 | #65039 | Assistant parts are stored as their own rows | guarded | `E-63` | The live config and both seeds pin `experimental.part_rows: false` to keep the whole-message path |
 | #63666 | Background video jobs and the `video` idle kind | adopted | `E-64` | Background snapshots sanitize `codemode` and `video`; `task-control` lists them and clips by kind |
 | #63814 | Plugins load in the background again; endpoints may start empty | guarded | `E-58` | The health line can report `applied=0`, or `tools=0` before registration, and the host-goal mirror degrades and recovers |
@@ -353,8 +353,8 @@ MCP server.
 
 ### From v2.4.0
 
-1. `E-62`: confirm on the live 2.4.1 host that a `browser` deny refuses every
-   agent browser call and that no role receives an ask prompt.
+1. `E-62`: confirm on the live host that `browser: allow` reaches every agent
+   and that no role falls back to an ask prompt.
 2. `E-63`: confirm the live database keeps the whole-message assistant row
    while `experimental.part_rows: false` is set, then remove the flag only
    with a paired storage check.

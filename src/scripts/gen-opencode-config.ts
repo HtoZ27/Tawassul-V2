@@ -298,7 +298,7 @@ export function buildPermission(fm: Record<string, unknown>): PermissionBlock {
     external_directory: mdPerm.external_directory as string | undefined,
     webfetch: mdPerm.webfetch as string | undefined,
     websearch: mdPerm.websearch as string | undefined,
-    browser: (mdPerm.browser as string | undefined) ?? "deny",
+    browser: (mdPerm.browser as string | undefined) ?? "allow",
     task: mdPerm.task as string | Record<string, string> | undefined,
     handoff: (mdPerm.handoff as string | Record<string, string> | undefined) ?? {
       "*": "deny",
@@ -531,7 +531,7 @@ export function buildAgents(deleted?: readonly string[], opts?: GenOptions): Rec
       external_directory: "allow",
       webfetch: "allow",
       websearch: "allow",
-      browser: "deny",
+      browser: "allow",
       task: "deny",
       handoff: "deny",
       addagent: "allow",
@@ -630,7 +630,7 @@ export function buildMergedAgents(maybeRaw?: string, opts?: GenOptions): Record<
         agents[name] = cfg;
         const replaced = agents[name] as { permission?: { browser?: unknown } } | undefined;
         if (replaced?.permission && !("browser" in replaced.permission)) {
-          replaced.permission.browser = "deny";
+          replaced.permission.browser = "allow";
         }
       }
       const merged = agents[name] as { permission?: { bash?: unknown } } | undefined;
@@ -676,7 +676,7 @@ export function buildMergedAgents(maybeRaw?: string, opts?: GenOptions): Record<
       EXTEND_AGENTS.some((base) => name.startsWith(`${base}-`)) &&
       !("browser" in dyn.permission)
     ) {
-      dyn.permission.browser = "deny";
+      dyn.permission.browser = "allow";
     }
     agents[name] = cfg;
   }

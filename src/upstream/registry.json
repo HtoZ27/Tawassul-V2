@@ -208,7 +208,7 @@
           "topic": "desktop-browser-permission",
           "verdict": "guarded",
           "issue": "E-62",
-          "note": "The built-in browser adds a browser permission key; every base role, tawa, and addagent deny it."
+          "note": "The built-in browser adds a browser permission key; every base role, tawa, and addagent allow it."
         },
         {
           "pr": 65039,

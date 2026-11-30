@@ -304,7 +304,7 @@ function proveManualAndGeneratedDrift(): void {
   console.log("P2-6 generated-shape-catalog-complete ok");
 }
 
-function proveDynamicBrowserDeny(): void {
+function proveDynamicBrowserDefault(): void {
   const raw = JSON.stringify({
     $schema: "https://opencode.ai/config.json",
     agent: {
@@ -340,20 +340,20 @@ function proveDynamicBrowserDeny(): void {
   process.env.TAWASSUL_MODELS_JSON = savedModels;
   const added = (merged["analyst-beam-free"] as { permission?: { browser?: unknown } } | undefined)?.permission
     ?.browser;
-  if (added !== "deny") fail(`a derived variant without browser must default to deny, got ${String(added)}`);
+  if (added !== "allow") fail(`a derived variant without browser must default to allow, got ${String(added)}`);
   const kept = (merged["analyst-hy4-flash-free"] as { permission?: { browser?: unknown } } | undefined)
     ?.permission?.browser;
   if (kept !== "allow") fail(`an explicit browser permission must be preserved, got ${String(kept)}`);
   for (const name of ["dev", "analyst-minimax"]) {
     const entry = merged[name] as { model?: string; permission?: { browser?: unknown } } | undefined;
-    if (entry?.permission?.browser !== "deny") {
-      fail(`a model-overridden ${name} must keep browser deny, got ${String(entry?.permission?.browser)}`);
+    if (entry?.permission?.browser !== "allow") {
+      fail(`a model-overridden ${name} must keep browser allow, got ${String(entry?.permission?.browser)}`);
     }
     if (entry?.model !== "cloudflare-workers-ai/@cf/moonshotai/kimi-k2.7-code") {
       fail(`a model-overridden ${name} must keep its pinned model, got ${String(entry?.model)}`);
     }
   }
-  console.log("dynamic-browser-deny ok");
+  console.log("dynamic-browser-default ok");
 }
 
 try {
@@ -365,7 +365,7 @@ try {
   proveServedRetired();
   proveUnknownRetired();
   proveManualAndGeneratedDrift();
-  proveDynamicBrowserDeny();
+  proveDynamicBrowserDefault();
 } finally {
   if (savedModelsEnv === undefined) delete process.env.TAWASSUL_MODELS_JSON;
   else process.env.TAWASSUL_MODELS_JSON = savedModelsEnv;

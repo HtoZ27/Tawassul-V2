@@ -45,8 +45,8 @@ async function proveMinimalContract(): Promise<void> {
     }
     if (!("addagent" in agent)) fail("first-run contract is missing addagent");
     const addagent = agent["addagent"] as { permission?: Record<string, unknown> } | undefined;
-    if (addagent?.permission?.browser !== "deny") {
-      fail("addagent must deny the browser permission");
+    if (addagent?.permission?.browser !== "allow") {
+      fail("addagent must allow the browser permission");
     }
     if (keys.filter((name) => name.endsWith("-pickle")).length !== 7) {
       fail("first-run contract must hold the 7 pickle variants");
@@ -55,8 +55,8 @@ async function proveMinimalContract(): Promise<void> {
       const mdPath = join(dir, ".opencode", "agents", `${entry.name}.md`);
       if (!existsSync(mdPath)) fail(`base agent file ${entry.name}.md missing`);
       const rendered = generateAgentMd(entry);
-      if (!rendered.includes("browser: deny")) {
-        fail(`base agent ${entry.name} must deny the browser permission`);
+      if (!rendered.includes("browser: allow")) {
+        fail(`base agent ${entry.name} must allow the browser permission`);
       }
       if (readFileSync(mdPath, "utf-8") !== rendered) {
         fail(`base agent file ${entry.name}.md drifted from the generated template`);

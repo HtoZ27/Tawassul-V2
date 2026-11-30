@@ -3157,11 +3157,11 @@ update.
 OpenCode 2.4.0 ships a built-in desktop browser and a matching `browser`
 permission surface (`#63002`). A missing entry leaves agent browser calls on
 the host default. The generator's official-key list now accepts `browser`,
-every base role template emits `browser: deny`, and the generated `tawa` and
-`addagent` entries carry the same deny. The new key is additive; no existing
+every base role template emits `browser: allow`, and the generated `tawa` and
+`addagent` entries carry the same allow. The new key is additive; no existing
 permission changes.
 
-`addagent` now writes `browser: deny` for a new derived or custom variant, and
+`addagent` now writes `browser: allow` for a new derived or custom variant, and
 the config merge fills a missing `browser` key on a role-prefixed variant or a
 model-overridden agent while preserving an explicit value. `prove-first-boot-seed`
 regenerates every base file from its template, so a dropped browser line fails
