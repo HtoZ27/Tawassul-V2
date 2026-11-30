@@ -173,7 +173,12 @@ line otherwise; `TAWASSUL_REGISTER_TRIGGERS` chooses `auto` (the default),
 `systemd`, `cron`, `manual`, or `off`. A schedule owned by another installer is
 never overwritten silently. Under `auto` the lane stays `manual` and names the
 schedule's owner; a forced `systemd` or `cron` fails loudly. `--force` takes
-the schedule over and re-stamps it.
+the schedule over and re-stamps it. The systemd timer fires at `04:17 UTC`, so a
+daylight-saving change does not stretch or shrink the interval; the cron fallback
+keeps the host's local time. On a host whose cron has no per-user timezone (Debian
+cron), the spring-forward day is 23 hours, the 15-minute tolerance treats that
+fire as early, and the next run can be up to 47 hours later; the systemd timer is
+unaffected.
 
 `TAWASSUL_DB_GAP_SECONDS` sets the minimum interval between runs, the marker's
 `gapSeconds` is the fallback, and 86400 seconds is the default. The gap and the
@@ -211,11 +216,16 @@ On a POSIX host the plugin arms a trigger at init. It checks once every 24
 hours, runs at most once per 24 hours, and considers itself stale after three
 hours (the lock is released and the next run may proceed). The gap is measured
 from the previous run's start, so a pass that finishes a few minutes after it
-begins does not push the next daily check past the gap. Both the trigger and the
-lane allow a scheduling tolerance of up to 15 minutes (at most 10% of the gap),
-so a daily timer that fires a few minutes early still runs instead of skipping
-to the next day. It does nothing when the database file is absent or when the
-lane script cannot be found.
+begins does not push the next daily check past the gap. Stamps are keyed by the
+canonical database path, so two databases do not suppress each other; the run
+lock and the notice stay global, so only one maintenance run holds the database
+at a time. A child that exits without writing a result stamp (SIGKILL or OOM) is
+retried after five minutes instead of immediately; a completed run that overruns
+the gap schedules a full gap. Both the trigger and the lane allow a scheduling
+tolerance of up to 15 minutes (at most 10% of the gap), so a daily timer that
+fires a few minutes early still runs instead of skipping to the next day. It
+does nothing when the database file is absent or when the lane script cannot be
+found.
 
 Resolution order for the script:
 

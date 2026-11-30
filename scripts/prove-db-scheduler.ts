@@ -1,5 +1,6 @@
 import "./proof-log-isolate.ts";
 import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   chmodSync,
   copyFileSync,
@@ -8,13 +9,15 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { armDbMaintenanceTrigger, dbMaintenanceState } from "../src/services/db-maintenance-trigger.ts";
 
@@ -23,6 +26,26 @@ const ROOT = mkdtempSync(join(tmpdir(), "tawassul-db-scheduler-"));
 const DATA = join(ROOT, "data");
 const STAMP_DIR = join(DATA, "tawassul-v2", "db-maintenance");
 const SCHEDULED = join(REPO, "scripts", "opencode-db-scheduled.sh");
+
+function stampDirFor(dbPath: string): string {
+  let canonical = dbPath;
+  try {
+    canonical = realpathSync(dbPath);
+  } catch {
+    try {
+      canonical = join(realpathSync(dirname(dbPath)), basename(dbPath));
+    } catch {
+      canonical = dbPath;
+    }
+  }
+  const key = createHash("sha256").update(canonical).digest("hex").slice(0, 16);
+  return join(STAMP_DIR, "stamps", key);
+}
+
+function stampPaths(dbPath: string): { dir: string; ok: string; failure: string } {
+  const dir = stampDirFor(dbPath);
+  return { dir, ok: join(dir, "last-run.stamp"), failure: join(dir, "last-failure.stamp") };
+}
 
 let passed = 0;
 
@@ -75,8 +98,10 @@ function schedulerStamps(): void {
   const smoke = join(ROOT, "smoke.db");
   makeV2Db(smoke);
   const missing = join(ROOT, "missing.db");
-  const okStamp = join(STAMP_DIR, "last-run.stamp");
-  const failureStamp = join(STAMP_DIR, "last-failure.stamp");
+  const smokePaths = stampPaths(smoke);
+  const missingPaths = stampPaths(missing);
+  const okStamp = smokePaths.ok;
+  const failureStamp = smokePaths.failure;
 
   const first = runScheduled(["--run"], stampEnv(smoke));
   assert(first.code === 0, "a small quiescent DB finishes the scheduled run with exit 0");
@@ -101,8 +126,8 @@ function schedulerStamps(): void {
 
   const failed = runScheduled(["--run"], stampEnv(missing));
   assert(failed.code === 2, "a missing OPENCODE_DB fails the scheduled run with exit 2");
-  assert(existsSync(failureStamp), "a failed run writes the failure stamp");
-  assert(readFileSync(failureStamp, "utf-8").includes("rc=2"), "the failure stamp records the actual exit code");
+  assert(existsSync(missingPaths.failure), "a failed run writes the failure stamp");
+  assert(readFileSync(missingPaths.failure, "utf-8").includes("rc=2"), "the failure stamp records the actual exit code");
   assert(readFileSync(okStamp, "utf-8") === okBefore, "a failed run leaves the last-run stamp untouched");
 
   const recovered = runScheduled(["--run"], stampEnv(smoke));
@@ -122,16 +147,17 @@ function schedulerStamps(): void {
   chmodSync(join(dirname(rungScript), "opencode-db-maintenance.sh"), 0o755);
   const rungDb = join(ROOT, "rung-failure.db");
   writeFileSync(rungDb, "");
+  const rungPaths = stampPaths(rungDb);
   const rung = runStaged(rungScript, ["--run"], {
     ...stampEnv(rungDb),
     TAWASSUL_SOFT_BYTES: "0",
   });
   assert(rung.code === 7, "a failing maintenance rung fails the scheduled run with its exit code");
   assert(
-    existsSync(failureStamp) && readFileSync(failureStamp, "utf-8").includes("rc=7"),
+    existsSync(rungPaths.failure) && readFileSync(rungPaths.failure, "utf-8").includes("rc=7"),
     "a failing maintenance rung records the failure stamp",
   );
-  assert(!existsSync(okStamp), "a failing maintenance rung leaves the last-run stamp absent");
+  assert(!existsSync(rungPaths.ok), "a failing maintenance rung leaves the last-run stamp absent");
 
   const beforeBackoff = laneLogText().length;
   const backoff = runStaged(rungScript, ["--run"], {
@@ -141,8 +167,8 @@ function schedulerStamps(): void {
   });
   assert(backoff.code === 0, "a failed run inside the retry backoff exits cleanly");
   assert(laneLogText().slice(beforeBackoff).includes("retry backoff"), "a failed run explains the retry backoff");
-  assert(readFileSync(failureStamp, "utf-8").includes("rc=7"), "the retry backoff preserves the failure stamp");
-  assert(!existsSync(okStamp), "the retry backoff writes no success stamp");
+  assert(readFileSync(rungPaths.failure, "utf-8").includes("rc=7"), "the retry backoff preserves the failure stamp");
+  assert(!existsSync(rungPaths.ok), "the retry backoff writes no success stamp");
 
   const heldScript = stagedLane(0);
   const stubLog = join(ROOT, "held-stub.log");
@@ -188,14 +214,70 @@ function laneLogText(): string {
   return existsSync(file) ? readFileSync(file, "utf8") : "";
 }
 
+function stampKeyCases(): void {
+  const real = join(ROOT, "key-real.db");
+  const link = join(ROOT, "key-link.db");
+  const missing = join(ROOT, "key-missing.db");
+  writeFileSync(real, "");
+  rmSync(link, { force: true });
+  symlinkSync(real, link);
+  const shellDir = (arg: string): string => {
+    const result = spawnSync(
+      "bash",
+      ["-c", '. "$1/db-env.sh"; tawassul_stamp_dir "$2"', "_", join(REPO, "scripts"), arg],
+      { cwd: ROOT, encoding: "utf-8", env: { ...process.env, XDG_DATA_HOME: DATA } },
+    );
+    return (result.stdout ?? "").trim();
+  };
+  assert(shellDir(real) === stampDirFor(real), "the shell and the trigger agree on an absolute DB path");
+  assert(shellDir(link) === stampDirFor(link), "the shell and the trigger agree on a symlinked DB path");
+  assert(shellDir("key-real.db") === stampDirFor(join(ROOT, "key-real.db")), "the shell and the trigger agree on a relative DB path");
+  assert(shellDir(missing) === stampDirFor(missing), "the shell and the trigger agree on a missing DB path");
+  assert(stampDirFor(link) === stampDirFor(real), "a symlink and its target share one stamp key");
+  assert(stampDirFor(missing) !== stampDirFor(real), "a different DB path gets a different stamp key");
+  rmSync(link, { force: true });
+}
+
+function multiDbCases(): void {
+  const db1 = join(ROOT, "multi-one.db");
+  const db2 = join(ROOT, "multi-two.db");
+  makeV2Db(db1);
+  makeV2Db(db2);
+  const p1 = stampPaths(db1);
+  const p2 = stampPaths(db2);
+  rmSync(p1.dir, { recursive: true, force: true });
+  rmSync(p2.dir, { recursive: true, force: true });
+  const gapEnv = (db: string): NodeJS.ProcessEnv => ({ ...stampEnv(db), TAWASSUL_DB_GAP_SECONDS: "86400" });
+
+  const first = runScheduled(["--run"], gapEnv(db1));
+  assert(first.code === 0, "the first DB runs with no stamp");
+  assert(existsSync(p1.ok), "the first DB writes its own stamp");
+
+  const second = runScheduled(["--run"], gapEnv(db2));
+  assert(second.code === 0, "the second DB is not starved by the first DB stamp");
+  assert(existsSync(p2.ok), "the second DB writes its own stamp");
+  assert(p1.ok !== p2.ok, "the two DBs use different stamp paths");
+
+  const beforeSkip = laneLogText().length;
+  const again = runScheduled(["--run"], gapEnv(db2));
+  assert(again.code === 0, "a fresh second DB run exits cleanly");
+  assert(
+    laneLogText().slice(beforeSkip).includes("skipping:") && laneLogText().slice(beforeSkip).includes("gap"),
+    "the second DB's own stamp suppresses the next run",
+  );
+  rmSync(p1.dir, { recursive: true, force: true });
+  rmSync(p2.dir, { recursive: true, force: true });
+}
+
 function gateCases(): void {
   const db = join(ROOT, "gate.db");
   makeV2Db(db);
-  const stamp = join(STAMP_DIR, "last-run.stamp");
+  const gatePaths = stampPaths(db);
+  const stamp = gatePaths.ok;
   const env = stampEnv(db);
   delete env.TAWASSUL_DB_GAP_SECONDS;
   rmSync(stamp, { force: true });
-  rmSync(join(STAMP_DIR, "last-failure.stamp"), { force: true });
+  rmSync(gatePaths.failure, { force: true });
 
   const first = runScheduled(["--run"], env);
   assert(first.code === 0, "the default gap still allows the first scheduled run");
@@ -291,7 +373,7 @@ async function waitForGone(path: string, timeoutMs: number): Promise<boolean> {
 }
 
 const LOCK = join(STAMP_DIR, "trigger.lock");
-const STAMP = join(STAMP_DIR, "last-run.stamp");
+let STAMP = join(STAMP_DIR, "last-run.stamp");
 
 function stagedLane(gap: number | string): string {
   const dir = join(ROOT, "staged");
@@ -314,6 +396,9 @@ function runStaged(script: string, args: string[], env: NodeJS.ProcessEnv): { co
 function shellGapCases(): void {
   const db = join(ROOT, "gap-shell.db");
   writeFileSync(db, "");
+  const gapPaths = stampPaths(db);
+  STAMP = gapPaths.ok;
+  mkdirSync(gapPaths.dir, { recursive: true });
   const base = stampEnv(db);
   delete base.TAWASSUL_DB_GAP_SECONDS;
   mkdirSync(STAMP_DIR, { recursive: true });
@@ -460,6 +545,9 @@ function stickyFailureCase(): void {
 async function triggerCases(): Promise<void> {
   const db = join(ROOT, "trigger.db");
   writeFileSync(db, "");
+  STAMP = stampPaths(db).ok;
+  mkdirSync(stampPaths(db).dir, { recursive: true });
+  rmSync(stampPaths(db).failure, { force: true });
   process.env.OPENCODE_DB = db;
   const proofDir = join(ROOT, "project");
   const scriptDir = join(proofDir, "scripts");
@@ -474,8 +562,10 @@ async function triggerCases(): Promise<void> {
     process.env.TAWASSUL_PROOF_EVIDENCE = evidence;
     process.env.XDG_DATA_HOME = DATA;
     mkdirSync(STAMP_DIR, { recursive: true });
-    armDbMaintenanceTrigger(proofDir);
-    return waitFor(evidence, 5000);
+    const handle = armDbMaintenanceTrigger(proofDir);
+    const ran = await waitFor(evidence, 5000);
+    handle?.dispose();
+    return ran;
   };
 
   delete process.env.TAWASSUL_DB_SCRIPT;
@@ -598,8 +688,8 @@ async function triggerCases(): Promise<void> {
   const evidence = join(ROOT, "concurrent.evidence");
   rmSync(evidence, { force: true });
   process.env.TAWASSUL_PROOF_EVIDENCE = evidence;
-  armDbMaintenanceTrigger(proofDir);
-  armDbMaintenanceTrigger(proofDir);
+  const firstHandle = armDbMaintenanceTrigger(proofDir);
+  const secondHandle = armDbMaintenanceTrigger(proofDir);
   const concurrentRan = await waitFor(evidence, 5000);
   const concurrentGone = await waitForGone(LOCK, 5000);
   const concurrentRuns = existsSync(evidence)
@@ -613,24 +703,45 @@ async function triggerCases(): Promise<void> {
   );
   const leftovers = readdirSync(STAMP_DIR).filter((name) => name.startsWith("trigger.lock"));
   assert(leftovers.length === 0, "a clean lock directory remains after every trigger run");
+  firstHandle?.dispose();
+  secondHandle?.dispose();
   const disposable = armDbMaintenanceTrigger(proofDir);
-  assert(disposable !== undefined, "an enabled trigger returns its interval handle");
-  if (disposable) clearInterval(disposable);
+  assert(disposable !== undefined, "an enabled trigger returns a handle");
+  disposable?.dispose();
 
-  const realSetInterval = globalThis.setInterval;
+  const realSetTimeout = globalThis.setTimeout;
+  const realClearTimeout = globalThis.clearTimeout;
   let pollDelay = -1;
   writeFileSync(markerFile, `${JSON.stringify({ gapSeconds: 86400 })}\n`);
   freshStamp();
-  (globalThis as unknown as { setInterval: unknown }).setInterval = ((_fn: unknown, delay: number) => {
+  (globalThis as unknown as { setTimeout: unknown }).setTimeout = ((_fn: unknown, delay: number) => {
     pollDelay = delay;
     return { unref: () => undefined, ref: () => undefined };
   }) as unknown;
+  (globalThis as unknown as { clearTimeout: unknown }).clearTimeout = (() => undefined) as unknown;
   try {
     const fakeTimer = armDbMaintenanceTrigger(proofDir);
     assert(fakeTimer !== undefined, "the enabled trigger returns a handle under the fake clock");
-    assert(pollDelay === 24 * 60 * 60 * 1000, "the maintenance poll runs once every 24 hours");
+    assert(
+      pollDelay > 24 * 60 * 60 * 1000 - 2000 && pollDelay <= 24 * 60 * 60 * 1000,
+      "the maintenance poll is scheduled within the 24h gap",
+    );
+    fakeTimer?.dispose();
+
+    const lastRun = new Date(Date.now() - 23 * 60 * 60 * 1000);
+    writeFileSync(STAMP, `rc=0\nstarted=${Math.floor(lastRun.getTime() / 1000)}\n`);
+    utimesSync(STAMP, lastRun, lastRun);
+    pollDelay = -1;
+    const gap47 = armDbMaintenanceTrigger(proofDir);
+    assert(gap47 !== undefined, "the trigger arms after a 23h-old run");
+    assert(
+      pollDelay >= 3500000 && pollDelay <= 3700000,
+      `a 23h-old run schedules the remaining hour, not a fresh 24h (got ${pollDelay})`,
+    );
+    gap47?.dispose();
   } finally {
-    (globalThis as unknown as { setInterval: unknown }).setInterval = realSetInterval;
+    (globalThis as unknown as { setTimeout: unknown }).setTimeout = realSetTimeout;
+    (globalThis as unknown as { clearTimeout: unknown }).clearTimeout = realClearTimeout;
   }
   rmSync(markerFile, { force: true });
   delete process.env.TAWASSUL_DB_SCRIPT;
@@ -638,6 +749,8 @@ async function triggerCases(): Promise<void> {
 
 try {
   schedulerStamps();
+  stampKeyCases();
+  multiDbCases();
   gateCases();
   shellGapCases();
   envCases();

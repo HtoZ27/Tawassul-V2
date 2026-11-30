@@ -251,29 +251,48 @@ try {
     const scope = detectInstallScope(moduleUrl);
     const token = fileURLToPath(moduleUrl);
     type FakeTimer = { unref: () => void; ref: () => void };
+    const DAY_MS = 24 * 60 * 60 * 1000;
     const createdTimers: FakeTimer[] = [];
     const clearedTimers: FakeTimer[] = [];
+    const maintenanceTimers = new Set<FakeTimer>();
     const realSetInterval = globalThis.setInterval;
+    const realSetTimeout = globalThis.setTimeout;
     const realClearInterval = globalThis.clearInterval;
+    const realClearTimeout = globalThis.clearTimeout;
     const patchTimers = (): void => {
       createdTimers.length = 0;
       clearedTimers.length = 0;
-      (globalThis as unknown as { setInterval: unknown }).setInterval = (() => {
+      maintenanceTimers.clear();
+      const make = (delay: number): FakeTimer => {
         const timer: FakeTimer = { unref: () => undefined, ref: () => undefined };
-        createdTimers.push(timer);
+        if (delay >= DAY_MS - 1000) {
+          createdTimers.push(timer);
+          maintenanceTimers.add(timer);
+        }
         return timer;
-      }) as unknown;
+      };
+      (globalThis as unknown as { setInterval: unknown }).setInterval = ((_fn: unknown, delay: number) =>
+        make(delay)) as unknown;
+      (globalThis as unknown as { setTimeout: unknown }).setTimeout = ((_fn: unknown, delay: number) =>
+        make(delay)) as unknown;
       (globalThis as unknown as { clearInterval: unknown }).clearInterval = ((timer: FakeTimer) => {
-        clearedTimers.push(timer);
+        if (maintenanceTimers.has(timer)) clearedTimers.push(timer);
+        else realClearInterval(timer as never);
+      }) as unknown;
+      (globalThis as unknown as { clearTimeout: unknown }).clearTimeout = ((timer: FakeTimer) => {
+        if (maintenanceTimers.has(timer)) clearedTimers.push(timer);
+        else realClearTimeout(timer as never);
       }) as unknown;
     };
     const restoreTimers = (): void => {
       (globalThis as unknown as { setInterval: unknown }).setInterval = realSetInterval;
+      (globalThis as unknown as { setTimeout: unknown }).setTimeout = realSetTimeout;
       (globalThis as unknown as { clearInterval: unknown }).clearInterval = realClearInterval;
+      (globalThis as unknown as { clearTimeout: unknown }).clearTimeout = realClearTimeout;
     };
     const assertClean = (label: string): void => {
-      assert(createdTimers.length === 1, `${label} arms one maintenance timer`);
-      assert(clearedTimers.length === 1, `${label} clears the maintenance timer`);
+      assert(createdTimers.length === 0, `${label} arms no maintenance timer`);
+      assert(clearedTimers.length === 0, `${label} clears no maintenance timer`);
       assert(
         process.listenerCount("uncaughtException") === baselineUncaught,
         `${label} restores the uncaught listener count`,

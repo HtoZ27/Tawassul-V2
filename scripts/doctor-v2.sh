@@ -276,25 +276,6 @@ EOF
   else
     info "cron trigger: crontab missing"
   fi
-  MAINT_STAMP="$DATA_HOME/tawassul-v2/db-maintenance/last-run.stamp"
-  MAINT_FAILURE="$DATA_HOME/tawassul-v2/db-maintenance/last-failure.stamp"
-  if [ -f "$MAINT_STAMP" ]; then
-    stamp_rc="$(sed -n 's/^rc=//p' "$MAINT_STAMP" | head -n1)"
-    stamp_at="$(sed -n 's/^at=//p' "$MAINT_STAMP" | head -n1)"
-    stamp_mt="$(tawassul_mtime_epoch "$MAINT_STAMP" 2>/dev/null || printf 0)"
-    stamp_age="stale"
-    if [ "$stamp_mt" -gt 0 ] && [ "$(( $(date +%s) - stamp_mt ))" -lt "$GAP_SECONDS" ]; then stamp_age="fresh"; fi
-    info "last scheduled run: rc=$stamp_rc at=$stamp_at ($stamp_age): $MAINT_STAMP"
-  else
-    info "last scheduled run: no stamp yet ($MAINT_STAMP)"
-  fi
-  if [ -f "$MAINT_FAILURE" ]; then
-    failure_rc="$(sed -n 's/^rc=//p' "$MAINT_FAILURE" | head -n1)"
-    failure_at="$(sed -n 's/^at=//p' "$MAINT_FAILURE" | head -n1)"
-    warn "last scheduled failure: rc=$failure_rc at=$failure_at: $MAINT_FAILURE"
-  else
-    info "last scheduled failure: none recorded"
-  fi
   db_resolve_path
   contract_resolved="$RESOLVED_DB"
   contract_source="$DB_RESOLVE_SOURCE"
@@ -305,6 +286,27 @@ EOF
     warn "DB path drift: the live DB is $contract_probe, the default path is $contract_resolved"
   else
     info "DB path drift: none"
+  fi
+  MAINT_STAMP_DIR="$(tawassul_stamp_dir "$RESOLVED_DB" 2>/dev/null || true)"
+  MAINT_STAMP="${MAINT_STAMP_DIR:+$MAINT_STAMP_DIR/last-run.stamp}"
+  MAINT_FAILURE="${MAINT_STAMP_DIR:+$MAINT_STAMP_DIR/last-failure.stamp}"
+  if [ -n "$MAINT_STAMP" ] && [ -f "$MAINT_STAMP" ]; then
+    stamp_rc="$(sed -n 's/^rc=//p' "$MAINT_STAMP" | head -n1)"
+    stamp_at="$(sed -n 's/^at=//p' "$MAINT_STAMP" | head -n1)"
+    [ -n "$stamp_at" ] || stamp_at="$(sed -n 's/^started=//p' "$MAINT_STAMP" | head -n1)"
+    stamp_mt="$(tawassul_mtime_epoch "$MAINT_STAMP" 2>/dev/null || printf 0)"
+    stamp_age="stale"
+    if [ "$stamp_mt" -gt 0 ] && [ "$(( $(date +%s) - stamp_mt ))" -lt "$GAP_SECONDS" ]; then stamp_age="fresh"; fi
+    info "last scheduled run: rc=$stamp_rc at=$stamp_at ($stamp_age): $MAINT_STAMP"
+  else
+    info "last scheduled run: no stamp yet (${MAINT_STAMP:-unavailable})"
+  fi
+  if [ -n "$MAINT_FAILURE" ] && [ -f "$MAINT_FAILURE" ]; then
+    failure_rc="$(sed -n 's/^rc=//p' "$MAINT_FAILURE" | head -n1)"
+    failure_at="$(sed -n 's/^at=//p' "$MAINT_FAILURE" | head -n1)"
+    warn "last scheduled failure: rc=$failure_rc at=$failure_at: $MAINT_FAILURE"
+  else
+    info "last scheduled failure: none recorded"
   fi
   if [ -f "$contract_resolved" ]; then
     db_bytes="$(tawassul_file_bytes "$contract_resolved" 2>/dev/null || printf 0)"

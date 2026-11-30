@@ -60,9 +60,7 @@ log() {
   fi
 }
 
-STAMP_DIR="$(printf '%s/tawassul-v2/db-maintenance' "$(xdg_data_home)")"
-STAMP_FILE="$STAMP_DIR/last-run.stamp"
-FAILURE_FILE="$STAMP_DIR/last-failure.stamp"
+MAINT_ROOT="$(printf '%s/tawassul-v2/db-maintenance' "$(xdg_data_home)")"
 
 stamp_start_epoch() {
   stamp_file="$1"
@@ -195,11 +193,11 @@ cleanup_trigger() {
 
 stamp_last_run() {
   if [ "$MODE" = "check" ] || [ "$SKIPPED" = "1" ]; then return 0; fi
-  local rc="${1:-1}" stamp_dir stamp failure
-  stamp_dir="$(printf '%s/tawassul-v2/db-maintenance' "$(xdg_data_home)")"
-  mkdir -p "$stamp_dir" 2>/dev/null || true
-  stamp="$stamp_dir/last-run.stamp"
-  failure="$stamp_dir/last-failure.stamp"
+  local rc="${1:-1}" stamp failure
+  [ -n "${STAMP_DIR:-}" ] || return 0
+  mkdir -p "$STAMP_DIR" 2>/dev/null || true
+  stamp="$STAMP_DIR/last-run.stamp"
+  failure="$STAMP_DIR/last-failure.stamp"
   case "$rc" in ''|*[!0-9]*) rc=1 ;; esac
   if [ "$rc" -eq 0 ]; then
     if {
@@ -217,6 +215,27 @@ stamp_last_run() {
   return 0
 }
 trap 'rc=$?; stamp_last_run "$rc"; cleanup_trigger; exit "$rc"' EXIT
+
+db_resolve_path || {
+  STAMP_DIR="$(tawassul_stamp_dir "$RESOLVED_DB" 2>/dev/null || true)"
+  STAMP_FILE=""
+  FAILURE_FILE=""
+  if [ -n "$STAMP_DIR" ]; then
+    STAMP_FILE="$STAMP_DIR/last-run.stamp"
+    FAILURE_FILE="$STAMP_DIR/last-failure.stamp"
+  fi
+  log "OPENCODE_DB is set but missing: $RESOLVED_DB — refusing to pick another DB."
+  [ "$MODE" = "check" ] || exit 2
+  exit 2
+}
+DB="$RESOLVED_DB"
+STAMP_DIR="$(tawassul_stamp_dir "$DB" 2>/dev/null || true)"
+if [ -z "$STAMP_DIR" ]; then
+  log "cannot derive the maintenance stamp key for $DB — refusing (fail-closed)."
+  exit 4
+fi
+STAMP_FILE="$STAMP_DIR/last-run.stamp"
+FAILURE_FILE="$STAMP_DIR/last-failure.stamp"
 
 if [ "$MODE" = "run" ]; then
   if [ -f "$FAILURE_FILE" ] && [ "$GAP_SECONDS" -gt 0 ]; then
@@ -238,8 +257,8 @@ if [ "$MODE" = "run" ]; then
     fi
   fi
   if [ -z "${TAWASSUL_TRIGGER_LOCK:-}" ]; then
-    LOCK_DIR="$STAMP_DIR/trigger.lock"
-    mkdir -p "$STAMP_DIR" 2>/dev/null || true
+    LOCK_DIR="$MAINT_ROOT/trigger.lock"
+    mkdir -p "$MAINT_ROOT" 2>/dev/null || true
     if acquire_trigger_lock "$LOCK_DIR" "$$"; then
       TAWASSUL_TRIGGER_LOCK="$LOCK_DIR"
       LOCK_OWNED=1
@@ -253,12 +272,6 @@ if [ "$MODE" = "run" ]; then
 fi
 
 log "scheduled run: mode=$MODE"
-db_resolve_path || {
-  log "OPENCODE_DB is set but missing: $RESOLVED_DB — refusing to pick another DB."
-  [ "$MODE" = "check" ] || exit 2
-  exit 2
-}
-DB="$RESOLVED_DB"
 log "db: $DB (resolved via $DB_RESOLVE_SOURCE)"
 [ -f "$DB" ] || { log "target DB not found: $DB"; exit 1; }
 

@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { dataRoot } from "../bootstrap/db-isolation.ts";
 import { bundleFingerprint } from "../utils/bundle-fingerprint.ts";
@@ -15,8 +16,39 @@ function dbMaintenanceRoot(): string {
   return resolve(dataRoot(), "tawassul-v2", "db-maintenance");
 }
 
+function dbPath(): string {
+  const override = process.env.OPENCODE_DB?.trim();
+  return override || resolve(dataRoot(), "opencode", "opencode.db");
+}
+
+function canonicalDbPath(): string {
+  const raw = dbPath();
+  try {
+    return realpathSync(raw);
+  } catch {
+    const dir = dirname(raw);
+    try {
+      return resolve(realpathSync(dir), basename(raw));
+    } catch {
+      return resolve(raw);
+    }
+  }
+}
+
+function stampKey(): string {
+  return createHash("sha256").update(canonicalDbPath()).digest("hex").slice(0, 16);
+}
+
+function stampDir(): string {
+  return resolve(dbMaintenanceRoot(), "stamps", stampKey());
+}
+
 function stampPath(): string {
-  return resolve(dbMaintenanceRoot(), "last-run.stamp");
+  return resolve(stampDir(), "last-run.stamp");
+}
+
+function failurePath(): string {
+  return resolve(stampDir(), "last-failure.stamp");
 }
 
 function lockPath(): string {
@@ -87,12 +119,61 @@ function stampStartMs(): number | undefined {
   }
 }
 
+function failureMtimeMs(): number | undefined {
+  try {
+    return statSync(failurePath()).mtimeMs;
+  } catch {
+    return undefined;
+  }
+}
+
+function successMtimeMs(): number | undefined {
+  try {
+    return statSync(stampPath()).mtimeMs;
+  } catch {
+    return undefined;
+  }
+}
+
+function failureAnchorMs(): number | undefined {
+  const failure = failureMtimeMs();
+  if (failure === undefined) return undefined;
+  const start = stampStartMs();
+  if (start !== undefined && start >= failure) return undefined;
+  return failure;
+}
+
+function gapSlackMs(gapMs: number): number {
+  return Math.min(GAP_SLACK_MS, Math.floor(gapMs / 10));
+}
+
 function stampFresh(projectDir: string): boolean {
+  const gapMs = gapSeconds(projectDir) * 1000;
+  const slackMs = gapSlackMs(gapMs);
+  const now = Date.now();
+  const failure = failureAnchorMs();
+  if (failure !== undefined && now - failure >= gapMs - slackMs) return false;
   const start = stampStartMs();
   if (start === undefined) return false;
+  return now - start < gapMs - slackMs;
+}
+
+function nextDueMs(projectDir: string): number | undefined {
   const gapMs = gapSeconds(projectDir) * 1000;
-  const slackMs = Math.min(GAP_SLACK_MS, Math.floor(gapMs / 10));
-  return Date.now() - start < gapMs - slackMs;
+  if (gapMs <= 0) return undefined;
+  const dues: number[] = [];
+  const start = stampStartMs();
+  if (start !== undefined) dues.push(start + gapMs);
+  const failure = failureAnchorMs();
+  if (failure !== undefined) dues.push(failure + gapMs);
+  if (dues.length === 0) return undefined;
+  return Math.max(...dues);
+}
+
+function dueNow(projectDir: string, due: number | undefined): boolean {
+  if (due === undefined) return true;
+  const gapMs = gapSeconds(projectDir) * 1000;
+  return Date.now() >= due - gapSlackMs(gapMs);
 }
 
 function readPid(file: string): number | undefined {
@@ -262,19 +343,25 @@ function releaseLock(pid: number): void {
   }
 }
 
-function attemptRun(projectDir: string, why: string): void {
+type SpawnedChild = ReturnType<typeof spawn>;
+
+type AttemptResult =
+  | { spawned: true; child: SpawnedChild }
+  | { spawned: false; reason: "fresh" | "missing-script" | "missing-db" | "locked" | "error" };
+
+function attemptRun(projectDir: string, why: string): AttemptResult {
   try {
-    if (stampFresh(projectDir)) return;
+    if (stampFresh(projectDir)) return { spawned: false, reason: "fresh" };
     const script = laneScript(projectDir);
     if (!script) {
       logger.debug("[tawassul] db maintenance lane script missing — retry next cycle");
-      return;
+      return { spawned: false, reason: "missing-script" };
     }
     if (!dbExists()) {
       logger.debug("[tawassul] no DB file yet — nothing to maintain");
-      return;
+      return { spawned: false, reason: "missing-db" };
     }
-    if (!acquireLock()) return;
+    if (!acquireLock()) return { spawned: false, reason: "locked" };
     const child = spawn("bash", [script, "--run"], {
       detached: true,
       stdio: "ignore",
@@ -286,9 +373,11 @@ function attemptRun(projectDir: string, why: string): void {
     child.on("error", () => releaseLock(owner));
     child.on("exit", () => releaseLock(owner));
     logger.debug(`[tawassul] db maintenance spawned (${why})`);
+    return { spawned: true, child };
   } catch (error) {
     logger.debug("[tawassul] db maintenance trigger skipped:", (error as Error)?.message ?? error);
     releaseLock(process.pid);
+    return { spawned: false, reason: "error" };
   }
 }
 
@@ -324,7 +413,16 @@ function announceOnce(): void {
   }
 }
 
-export function armDbMaintenanceTrigger(projectDir: string): ReturnType<typeof setInterval> | undefined {
+const MIN_DELAY_MS = 1000;
+const LOCK_RETRY_MS = 5 * 60 * 1000;
+
+export type DbMaintenanceHandle = {
+  unref: () => void;
+  ref: () => void;
+  dispose: () => void;
+};
+
+export function armDbMaintenanceTrigger(projectDir: string): DbMaintenanceHandle | undefined {
   const state = dbMaintenanceState();
   if (state === "unavailable") {
     logger.debug("[tawassul] db maintenance is unavailable on Windows");
@@ -335,13 +433,126 @@ export function armDbMaintenanceTrigger(projectDir: string): ReturnType<typeof s
     return undefined;
   }
   announceOnce();
-  try {
-    attemptRun(projectDir, "boot");
-    const timer = setInterval(() => attemptRun(projectDir, "interval"), RUN_INTERVAL_MS);
+  let disposed = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let fallback: ReturnType<typeof setTimeout> | undefined;
+
+  const clearTimer = (): void => {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      timer = undefined;
+    }
+  };
+  const clearFallback = (): void => {
+    if (fallback !== undefined) {
+      clearTimeout(fallback);
+      fallback = undefined;
+    }
+  };
+  const schedule = (delayMs: number): void => {
+    if (disposed) return;
+    clearTimer();
+    const delay = Math.max(MIN_DELAY_MS, Math.min(RUN_INTERVAL_MS, delayMs));
+    timer = setTimeout(() => {
+      timer = undefined;
+      tick();
+    }, delay);
     timer.unref();
-    return timer;
+  };
+  const scheduleFromStamps = (): void => {
+    if (disposed) return;
+    const gapMs = gapSeconds(projectDir) * 1000;
+    if (gapMs <= 0) {
+      schedule(RUN_INTERVAL_MS);
+      return;
+    }
+    const due = nextDueMs(projectDir);
+    if (due === undefined) {
+      schedule(RUN_INTERVAL_MS);
+      return;
+    }
+    const delay = due - Date.now();
+    schedule(delay > 0 ? delay : MIN_DELAY_MS);
+  };
+  const handleSkip = (reason: string): void => {
+    if (reason === "locked") {
+      schedule(LOCK_RETRY_MS);
+      return;
+    }
+    if (reason === "missing-db" || reason === "missing-script" || reason === "error") {
+      schedule(RUN_INTERVAL_MS);
+      return;
+    }
+    scheduleFromStamps();
+  };
+  const handleSpawn = (child: SpawnedChild): void => {
+    const spawnedAt = Date.now();
+    clearFallback();
+    fallback = setTimeout(() => {
+      fallback = undefined;
+      if (!disposed) scheduleFromStamps();
+    }, RUN_INTERVAL_MS);
+    fallback.unref();
+    child.once("exit", () => {
+      if (disposed) return;
+      clearFallback();
+      const settled = Math.max(successMtimeMs() ?? 0, failureMtimeMs() ?? 0);
+      if (settled < spawnedAt) {
+        schedule(LOCK_RETRY_MS);
+        return;
+      }
+      const due = nextDueMs(projectDir);
+      const delay = due === undefined ? RUN_INTERVAL_MS : due - Date.now();
+      schedule(delay > 0 ? delay : RUN_INTERVAL_MS);
+    });
+    child.once("error", () => {
+      if (disposed) return;
+      clearFallback();
+      schedule(LOCK_RETRY_MS);
+    });
+  };
+  const run = (why: string): void => {
+    if (disposed) return;
+    const result = attemptRun(projectDir, why);
+    if (result.spawned) handleSpawn(result.child);
+    else handleSkip(result.reason);
+  };
+  const tick = (): void => {
+    if (disposed) return;
+    try {
+      run("interval");
+    } catch (error) {
+      logger.debug("[tawassul] db maintenance trigger skipped:", (error as Error)?.message ?? error);
+      schedule(RUN_INTERVAL_MS);
+    }
+  };
+
+  try {
+    const due = nextDueMs(projectDir);
+    if (dueNow(projectDir, due)) {
+      run("boot");
+    } else if (due !== undefined) {
+      schedule(due - Date.now());
+    } else {
+      schedule(RUN_INTERVAL_MS);
+    }
   } catch (error) {
     logger.debug("[tawassul] db maintenance trigger skipped:", (error as Error)?.message ?? error);
     return undefined;
   }
+  return {
+    unref: () => {
+      timer?.unref();
+      fallback?.unref();
+    },
+    ref: () => {
+      timer?.ref();
+      fallback?.ref();
+    },
+    dispose: () => {
+      disposed = true;
+      clearTimer();
+      clearFallback();
+    },
+  };
 }

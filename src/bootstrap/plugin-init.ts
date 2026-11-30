@@ -505,9 +505,9 @@ export function initPlugin(ctx: PluginInput, deps?: { TawassulContext?: typeof T
 
   
   void passiveSelfCheck(ctx.directory, resolve(ctx.directory, ".opencode/plugins/tawassul"));
-  const dbMaintenanceTimer = armDbMaintenanceTrigger(ctx.directory);
+  let dbMaintenanceTimer: ReturnType<typeof armDbMaintenanceTrigger>;
   const releaseEarly = (): void => {
-    if (dbMaintenanceTimer) clearInterval(dbMaintenanceTimer);
+    dbMaintenanceTimer?.dispose();
     disposeGlobalErrorHandlers();
   };
 
@@ -634,6 +634,7 @@ export function initPlugin(ctx: PluginInput, deps?: { TawassulContext?: typeof T
     releaseClaimEarly();
     return {};
   }
+  dbMaintenanceTimer = armDbMaintenanceTrigger(ctx.directory);
   if (_homeProjectCountPending && _homeProjectCountDirectory !== ctx.directory) {
     _homeProjectCountPending = false;
   }
@@ -1162,7 +1163,7 @@ export function initPlugin(ctx: PluginInput, deps?: { TawassulContext?: typeof T
   const disposeInstance = async (options?: { releaseClaim?: boolean }): Promise<void> => {
     if (disposed) return;
     disposed = true;
-    if (dbMaintenanceTimer) clearInterval(dbMaintenanceTimer);
+    dbMaintenanceTimer?.dispose();
     tawaCtx.stateManager.detach();
     resetContinuity();
     if (activePluginInstances.get(ctx.directory) === disposeInstance) activePluginInstances.delete(ctx.directory);

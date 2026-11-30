@@ -16,7 +16,7 @@ the project.
 | Goals, ratings, service state | `<project>/.opencode/` |
 | Goal ledger | `<project>/goals/goals.jsonl` and `goals-meta.json` |
 | Context packs | `$XDG_DATA_HOME/tawassul/context-packs/<workspace-hash>/` |
-| Maintenance stamps | `$XDG_DATA_HOME/tawassul-v2/db-maintenance/` |
+| Maintenance stamps | `$XDG_DATA_HOME/tawassul-v2/db-maintenance/stamps/<db-key>/` |
 | Database backups | `$XDG_DATA_HOME/tawassul-v2/backups/` |
 | Isolated database | `$XDG_DATA_HOME/opencode-projects/<hash>/opencode.db` |
 | HMAC key | `$TAWASSUL_HMAC_KEY_DIR` or `~/.config/tawassul/.tawassul-hmac-key` |

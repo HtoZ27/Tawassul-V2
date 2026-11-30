@@ -713,7 +713,7 @@ EOF
         printf 'Description=Tawassul v2 DB maintenance schedule\n'
         printf '\n'
         printf '[Timer]\n'
-        printf 'OnCalendar=*-*-* 04:17:00\n'
+        printf 'OnCalendar=*-*-* 04:17:00 UTC\n'
         printf 'RandomizedDelaySec=600\n'
         printf 'Persistent=true\n'
         printf '\n'

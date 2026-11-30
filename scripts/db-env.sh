@@ -18,6 +18,52 @@ xdg_config_home() {
   fi
 }
 
+tawassul_canonical_path() {
+  [ "$#" -eq 1 ] || return 1
+  _canon="$1"
+  if [ -e "$_canon" ] && command -v realpath >/dev/null 2>&1; then
+    _real="$(realpath "$_canon" 2>/dev/null)" && { printf '%s' "$_real"; return 0; }
+  fi
+  _canon_dir="$(dirname "$_canon")"
+  _canon_base="$(basename "$_canon")"
+  if [ -d "$_canon_dir" ]; then
+    _canon_dir="$(cd "$_canon_dir" && pwd -P)" || return 1
+    printf '%s/%s' "$_canon_dir" "$_canon_base"
+    return 0
+  fi
+  case "$_canon" in
+    /*) printf '%s' "$_canon" ;;
+    *) printf '%s/%s' "$(pwd -P)" "$_canon" ;;
+  esac
+}
+
+tawassul_sha256_hex() {
+  [ "$#" -eq 1 ] || return 1
+  if command -v sha256sum >/dev/null 2>&1; then
+    printf '%s' "$1" | sha256sum 2>/dev/null | cut -d' ' -f1
+    return 0
+  fi
+  if command -v shasum >/dev/null 2>&1; then
+    printf '%s' "$1" | shasum -a 256 2>/dev/null | cut -d' ' -f1
+    return 0
+  fi
+  if command -v openssl >/dev/null 2>&1; then
+    printf '%s' "$1" | openssl dgst -sha256 -r 2>/dev/null | cut -d' ' -f1
+    return 0
+  fi
+  return 1
+}
+
+tawassul_stamp_dir() {
+  [ "$#" -eq 1 ] || return 1
+  _stamp_path="$(tawassul_canonical_path "$1")" || return 1
+  _stamp_hash="$(tawassul_sha256_hex "$_stamp_path")" || return 1
+  case "$_stamp_hash" in
+    ''|*[!0-9a-f]*) return 1 ;;
+  esac
+  printf '%s/tawassul-v2/db-maintenance/stamps/%s' "$(xdg_data_home)" "${_stamp_hash:0:16}"
+}
+
 tawassul_file_bytes() {
   [ "$#" -eq 1 ] || return 1
   [ -e "$1" ] || return 1

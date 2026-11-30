@@ -749,7 +749,7 @@ function writeUnitFiles(script: string, dbPath: string): void {
       "Description=Tawassul v2 DB maintenance schedule",
       "",
       "[Timer]",
-      "OnCalendar=*-*-* 04:17:00",
+      "OnCalendar=*-*-* 04:17:00 UTC",
       "RandomizedDelaySec=600",
       "Persistent=true",
       "",

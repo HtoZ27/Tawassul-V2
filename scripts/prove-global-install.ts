@@ -10,6 +10,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   renameSync,
   rmSync,
   statSync,
@@ -389,7 +390,8 @@ function releaseInstallerCases(): void {
 function doctorMaintenanceCases(): void {
   const doctorScript = join(DB_DIR, "doctor-v2.sh");
   const maintFile = join(DB_DIR, "MAINTENANCE");
-  const stampDir = join(HOME, ".local", "share", "tawassul-v2", "db-maintenance");
+  const smokeKey = createHash("sha256").update(realpathSync(SMOKE_DB)).digest("hex").slice(0, 16);
+  const stampDir = join(HOME, ".local", "share", "tawassul-v2", "db-maintenance", "stamps", smokeKey);
   const stampFile = join(stampDir, "last-run.stamp");
   const bin = join(ROOT, "doctor-bin");
   const crontabFile = join(ROOT, "doctor-crontab.txt");
@@ -1465,6 +1467,10 @@ function installShLaneCases(): void {
     "the lane force rewrites the unit with its own stamp",
   );
   assert(
+    readFileSync(systemdPath(forcedLane.config, timerName), "utf-8").includes("OnCalendar=*-*-* 04:17:00 UTC"),
+    "the lane timer fires at 04:17 UTC",
+  );
+  assert(
     readFileSync(forcedVersionPath, "utf-8") === forcedVersionBefore,
     "the lane force leaves the global VERSION marker intact",
   );
@@ -1668,6 +1674,10 @@ function installGlobalLaneCases(): void {
   assert(
     readFileSync(takeUnits.service, "utf-8").startsWith("# tawassul-owner: install-global\n"),
     "the adopted unit pair is re-stamped",
+  );
+  assert(
+    readFileSync(takeUnits.timer, "utf-8").includes("OnCalendar=*-*-* 04:17:00 UTC"),
+    "the adopted timer fires at 04:17 UTC",
   );
   assert(runWith(["--uninstall"], take.env).code === 0, "the adopted lane uninstalls");
   assert(!existsSync(takeUnits.service) && !existsSync(takeUnits.timer), "uninstall removes the re-stamped unit pair");
