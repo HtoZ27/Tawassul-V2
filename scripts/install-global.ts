@@ -1486,8 +1486,8 @@ function requirePurgeConsent(): void {
   const present = purgePaths().filter((path) => existsSync(path));
   if (present.length === 0) return;
   fail(
-    `purge would move ${present.length} state path(s) aside (${present.join(", ")}); ` +
-      "pass --yes to confirm, or omit --purge to keep them",
+    `purge would archive ${present.length} config/state/data path(s) (${present.join(", ")}); ` +
+      "the global agent roster is kept; pass --yes to confirm, or omit --purge to keep them",
   );
 }
 
@@ -1719,7 +1719,7 @@ function usage(): void {
   console.log(`  owner:   ${OWNER_FILE}`);
   console.log("  --takeover treats a live owner record from another tree as transferable");
   console.log("  --force keeps a previous unmarked target as tawassul.js.pre-force-<timestamp>");
-  console.log("  --purge --yes archives the state namespace, the data namespace and the roster beside their old paths");
+  console.log("  --purge --yes archives the config, state and data paths beside their old locations");
   console.log("  the purge keeps the global agent roster (~/.config/opencode/agent)");
   console.log("  the installer never edits the global opencode.json(c)");
 }

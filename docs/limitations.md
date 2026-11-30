@@ -42,7 +42,7 @@ of running the plugin honestly.
 | Wasm grammars are staged beside the bundle | Without them, AST tools degrade; other tools keep working |
 | A downgrade across a state schema change is unsupported | The older build may refuse the newer state; restore a backup |
 | The installer does not edit `opencode.json` | Discovery must find the bundle; a manual entry must point at a directory, not a file |
-| There is no hosted documentation site yet | The documents in this repository are the reference |
+| The hosted site may lag the package version | The repository is the authoritative reference |
 
 ## What the plugin will not do
 

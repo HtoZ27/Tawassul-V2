@@ -69,6 +69,7 @@ for (const step of steps) {
 }
 
 const PINNED_PROOF_FILES = [
+  "prove-agent-add-default.ts",
   "prove-b01.ts",
   "prove-b02.ts",
   "prove-b03.ts",
@@ -267,7 +268,7 @@ const PINNED_PROOF_FILES = [
   "prove-web-ssrf.ts",
 ];
 
-const PINNED_PROOF_STEPS = 193;
+const PINNED_PROOF_STEPS = 194;
 const SMOKE_PROOFS = new Set(["prove-global-boot.ts", "prove-independence-boot.ts"]);
 
 const proofFiles = readdirSync(join(repo, "scripts"))

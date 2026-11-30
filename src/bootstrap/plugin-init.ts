@@ -504,12 +504,19 @@ export function initPlugin(ctx: PluginInput, deps?: { TawassulContext?: typeof T
   mark("initPlugin:start");
 
   
-  void passiveSelfCheck(ctx.directory, resolve(ctx.directory, ".opencode/plugins/tawassul"));
   let dbMaintenanceTimer: ReturnType<typeof armDbMaintenanceTrigger>;
   const releaseEarly = (): void => {
     dbMaintenanceTimer?.dispose();
     disposeGlobalErrorHandlers();
   };
+
+  const envDisabled = process?.env?.TAWASSUL_DISABLED === "1" || process?.env?.TAWASSUL_DISABLED === "true";
+  if (envDisabled) {
+    logger.warn("Plugin disabled via TAWASSUL_DISABLED env var");
+    return {};
+  }
+
+  void passiveSelfCheck(ctx.directory, resolve(ctx.directory, ".opencode/plugins/tawassul"));
 
   clearQuietModeForce();
   if (!_homeProjectWarned) {
@@ -542,13 +549,6 @@ export function initPlugin(ctx: PluginInput, deps?: { TawassulContext?: typeof T
   errorHandlerRefCount += 1;
 
   
-  const envDisabled = process?.env?.TAWASSUL_DISABLED === "1" || process?.env?.TAWASSUL_DISABLED === "true";
-  if (envDisabled) {
-    logger.warn("Plugin disabled via TAWASSUL_DISABLED env var");
-    releaseEarly();
-    return {};
-  }
-
   const previousDispose = activePluginInstances.get(ctx.directory);
   if (previousDispose) {
     activePluginInstances.delete(ctx.directory);

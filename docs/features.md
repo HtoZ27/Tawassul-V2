@@ -90,13 +90,13 @@ Status meanings:
 | --- | --- | --- |
 | Public documentation set with a gate | Ready | [docs index](README.md) |
 | English-only and no-comments gate | Ready | [validation](validation.md) |
-| 186 isolated proofs | Ready | One child process each |
+| 194 isolated proofs | Ready | One child process each |
 | Fast, proofs, and smoke stages | Ready | [validation](validation.md) |
 | Release tarball, runtime archive, and checksums | Ready | [validation](validation.md#packaging) |
 | Shell installer verified against `SHA256SUMS` | Ready | [installation](installation.md#release-installer) |
 | SBOM and licence check | Ready | [dependencies](dependencies.md) |
 | evals | Experimental | Pilot, not a benchmark |
-| Hosted documentation site | None | The repository is the reference |
+| Hosted documentation site | Live | https://htoz27.github.io/Tawassul-V2/ (may lag the package version) |
 | npm package | None | Distribution is the bundle and the installer |
 
 ## Platform matrix

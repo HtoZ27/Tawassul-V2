@@ -1,8 +1,8 @@
 # Remaining Work Ledger
 
-Status: 2026-10-30 · closure batch on `1a2b5a9` · `npm run verify` green (fast 9/9, 113 proof files,
-110 proofs-stage steps, 4 smoke steps). Dependency rows refreshed 2026-11-13
-(`@opencode/plugin` 2.3.0); every other row is the 2026-10-30 snapshot.
+Status: 2026-11-30 · endpoint `e97dd20` · `npm run verify` green (fast 16/16, 197 proof files,
+194 proofs-stage steps, 6 smoke steps). Dependency rows refreshed 2026-11-30
+(`@opencode/plugin` 2.4.3); open work is tracked in the audit remediation register.
 
 Purpose: one list of every open or partially closed item in `SCRIPT-PARITY.md`,
 `VERIFICATION-20261026.md`, `ISSUES.md`, `SHARED.md`, `PLAN-DB-INSTALL.md`,

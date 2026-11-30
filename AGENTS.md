@@ -64,8 +64,7 @@ re-open the v1 transfer channel.
    verify (`npm run verify`), and commit code changes.
 3. **One plugin copy.** This tree is the only runnable Tawassul plugin.
    v2 must not import from, build with, or execute the v1 tree. The only
-   permitted v1-era reads are the existing HMAC key file and a one-time legacy
-   state import gated behind `TAWASSUL_V2_LEGACY_READS=1` (default off);
+   permitted v1-era read is the existing HMAC key file;
    `npm run prove:independence` enforces this.
 4. **One host in production.** The Desktop and its sidecar are the supported
    host. Two hosts run only in isolated tests (`XDG_*`, `OPENCODE_DB`, and
@@ -93,7 +92,7 @@ re-open the v1 transfer channel.
 - `npm run uninstall:global` — remove the global file and runtime (`-- --purge` for state)
 - `npm run prove:independence` — no v1 tree reference; one host entry
 - `npm run gate:fast` — rules, shell syntax, typecheck, config, facts, contract, shared parity, catalog, generated proof count
-- `npm run gate:proofs` — <!-- generated:proof-steps -->193<!-- /generated --> proofs, one isolated child process each (the full CI run)
+- `npm run gate:proofs` — <!-- generated:proof-steps -->194<!-- /generated --> proofs, one isolated child process each (the full CI run)
 - `npm run gate:proofs:1` … `gate:proofs:4` — the four balanced shards of the proof stage, about one minute each
 - `npm run gate:proofs:bg` — the four shards sequentially in a detached worker (`:status`, `:wait`, `:stop`)
 - `npm run gate:smoke` — build + release smoke

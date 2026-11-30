@@ -42,7 +42,7 @@ The v2 adapter owns everything that is specific to the host API:
   when the host reports a change;
 - it maps host events into the internal event shape;
 - it bridges a tool result back into the host's metadata and text;
-- it registers the four skills and the single slash command;
+- it registers the 16 manifest skills and the single slash command;
 - it installs the session bridge used by context packing;
 - it returns one dispose function that unregisters every registration.
 
@@ -167,6 +167,23 @@ those files.
 
 The build is deterministic for a fixed commit: the same tree produces the same
 bytes, which is what makes the hash in the marker meaningful.
+
+## Verification surface
+
+The proof scripts are the test surface of this tree; there is no `tests/`
+directory. The proof taxonomy is descriptive and its classes overlap:
+
+| Class | Evidence |
+| --- | --- |
+| Runtime process proof | Spawns an isolated child and asserts observable output |
+| Source-importing proof | Imports runtime modules from `src` and asserts behavior in process |
+| Local-helper proof | Asserts pure helpers declared beside the proof |
+| Conservative static-only proof | Asserts source text only; the weakest assurance class |
+
+Behavior-focused regression proofs are required for persistence and atomicity,
+shell consent, cron ownership, teardown, and upstream compatibility. Each of
+those paths needs at least one executed assertion that fails on the confirmed
+defect it guards.
 
 ---
 

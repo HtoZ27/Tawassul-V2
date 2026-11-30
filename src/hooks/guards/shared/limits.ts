@@ -64,6 +64,68 @@ const PROTECTED_ROOTS = new Set([
 const SHELL_BINARIES = new Set(["bash", "sh", "zsh", "dash", "ksh", "fish"]);
 const WRAPPERS = new Set(["sudo", "doas", "env", "nohup", "time", "command", "exec", "busybox", "xargs"]);
 const MAX_COMMAND_DEPTH = 3;
+
+function findClosingParen(text: string, start: number): number {
+  let depth = 1;
+  let quote: "'" | '"' | null = null;
+  for (let i = start; i < text.length; i += 1) {
+    const ch = text[i]!;
+    if (ch === "\\") {
+      i += 1;
+      continue;
+    }
+    if (quote !== null) {
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      continue;
+    }
+    if (ch === "(") depth += 1;
+    else if (ch === ")") {
+      depth -= 1;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
+function extractCommandSubstitutions(command: string): string[] {
+  const substitutions: string[] = [];
+  let i = 0;
+  while (i < command.length) {
+    const ch = command[i]!;
+    if (ch === "\\") {
+      i += 2;
+      continue;
+    }
+    if (ch === "'") {
+      const end = command.indexOf("'", i + 1);
+      i = end < 0 ? command.length : end + 1;
+      continue;
+    }
+    if (ch === "$" && command[i + 1] === "(" && command[i + 2] !== "(") {
+      const close = findClosingParen(command, i + 2);
+      if (close > i + 2) substitutions.push(command.slice(i + 2, close));
+      i = close < 0 ? command.length : close + 1;
+      continue;
+    }
+    if (ch === "`") {
+      let end = i + 1;
+      while (end < command.length && command[end] !== "`") {
+        if (command[end] === "\\") end += 1;
+        end += 1;
+      }
+      if (end < command.length) substitutions.push(command.slice(i + 1, end));
+      i = end < 0 ? command.length : end + 1;
+      continue;
+    }
+    i += 1;
+  }
+  return substitutions;
+}
+
 const TOKEN_PATTERN = /([^\s"']+)|"((?:[^"\\]|\\.)*)"|'([^']*)'/g;
 
 function tokenize(segment: string): string[] {
@@ -128,6 +190,7 @@ function normalizeAbsolute(value: string): string {
 function isProtectedTarget(raw: string): boolean {
   let value = raw.trim();
   if (!value) return false;
+  if (value.includes("$(") || value.includes("`")) return true;
   if (/^~(\/|$)/u.test(value)) return true;
   if (/^\$\{?HOME\}?(\/|$)/u.test(value)) return true;
   value = value.replace(/\/\*+$/u, "/").replace(/\/+$/u, "");
@@ -217,6 +280,9 @@ function analyzeCommand(command: string, depth: number): boolean {
     const head = heads[index];
     if (head !== "curl" && head !== "wget" && head !== "fetch") continue;
     if (SHELL_BINARIES.has(heads[index + 1]!)) return true;
+  }
+  for (const substitution of extractCommandSubstitutions(command)) {
+    if (depth < MAX_COMMAND_DEPTH && analyzeCommand(substitution, depth + 1)) return true;
   }
   return segments.some((segment) => analyzeSegment(segment, depth));
 }

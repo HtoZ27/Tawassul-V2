@@ -16,6 +16,9 @@ provider have their own policies.
 | Agent roster and model map | State file and config | Who exists and which model each role uses |
 | Context packs | Data directory | Continue a long session in a successor |
 | Errors and ratings | State file | Health and performance reporting |
+| Usage ledger | State file | Per-tool usage counters and limits |
+| Tool-run log | State file | Tool durations, outcomes and failure counts |
+| Evaluation transcripts | Data directory | Deferred evaluation text only when policy permits |
 | Paths | State file and logs | Resolve the workspace and diagnose failures |
 
 A record or a handoff contains the text you or the model put there. That can
@@ -62,6 +65,9 @@ it.
 | Context packs | Until deleted; list them with `thread(action: "list")` |
 | Database backups | 5, rotated |
 | Logs | Your file, your rotation policy |
+| Usage ledger | Capped active window, oldest entries dropped |
+| Tool-run log | Capped active window, oldest entries dropped |
+| Evaluation transcripts | A durable disposition is kept; raw text only when policy permits |
 
 Retention is a cap, not a promise of deletion at a time. A record that must
 disappear should be deleted, not left to age out.
@@ -76,6 +82,7 @@ disappear should be deleted, not left to age out.
 | Delete one record | `record(delete: "R-001")` |
 | Delete one goal | `goal(delete: "G-001")` |
 | Delete a pack | Remove it from the context-pack directory |
+| Delete usage and tool logs | Remove the state files while the host is stopped |
 | Archive everything | `uninstall-global --purge --yes` |
 | Delete a workspace's state | Remove `<project>/.opencode/` while the host is stopped |
 | Reduce what is logged | Leave `TAWASSUL_DEBUG` unset; set `TAWASSUL_QUIET` |

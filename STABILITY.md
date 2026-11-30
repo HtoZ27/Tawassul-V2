@@ -1,8 +1,8 @@
 # Tawassul V2 — Stability Triage
 
-Status: 2026-10-29 · `npm run verify` green · `npm run gate:proofs` 102
-proofs · **0 open register entries** · dependency position refreshed
-2026-11-13 (`@opencode/plugin` 2.3.0, 44 tools)
+Status: 2026-11-30 · `npm run verify` green · `npm run gate:proofs` 194
+proofs · tracked entries remain open · dependency position refreshed
+2026-11-30 (`@opencode/plugin` 2.4.3, 44 tools)
 
 Purpose: one prioritized view across every fix, filtered to the single question
 that matters for day-to-day use — **does this stop the plugin from working,

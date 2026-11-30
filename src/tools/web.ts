@@ -184,7 +184,7 @@ const SSRF_BLOCKED_PREFIXES = [
   "172.31.",
   "192.168.",
 ];
-const SSRF_BLOCKED_SUFFIXES = [".local", ".internal"];
+const SSRF_BLOCKED_SUFFIXES = [".local", ".internal", ".localhost"];
 
 function ipv4FromHex(hex: string): string | null {
   const num = parseInt(hex, 16);

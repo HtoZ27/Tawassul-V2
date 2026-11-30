@@ -123,6 +123,13 @@
   ],
   "proofs": [
     {
+      "name": "agent-add-default",
+      "cmd": [
+        "bun",
+        "scripts/prove-agent-add-default.ts"
+      ]
+    },
+    {
       "name": "gen-lock",
       "cmd": [
         "bun",

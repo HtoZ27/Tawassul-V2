@@ -9,7 +9,7 @@ export const MAX_ENTRY_BYTES = 2 * 1024 * 1024;
 export const MAX_STAMPED_PATHS = 256;
 export const SOFT_TTL_MS = 10 * 60 * 1000;
 export const HARD_TTL_MS = 60 * 60 * 1000;
-export const DEPMAP_MAX_FILES = 300;
+export const DEPMAP_MAX_FILES = 800;
 export const BATCHREAD_MAX_PATHS = 50;
 
 export const NEVER_CACHED = new Set([

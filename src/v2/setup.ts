@@ -626,6 +626,7 @@ export function createV2Setup(deps: V2SetupDeps = {}) {
     let cleanupAbandoned = 0;
     let cleanupFailed = 0;
     let cleanupMaxMs = 0;
+    let cleanupDeadline: number | undefined;
     const boundCleanupStep = async (label: string, run: () => Promise<unknown>): Promise<void> => {
       const startedAt = performance.now();
       cleanupSteps += 1;
@@ -638,10 +639,19 @@ export function createV2Setup(deps: V2SetupDeps = {}) {
         return;
       }
       work.catch(() => undefined);
+      const remainingMs =
+        cleanupDeadline === undefined
+          ? teardownTimeoutMs
+          : Math.max(0, Math.min(teardownTimeoutMs, cleanupDeadline - performance.now()));
+      if (remainingMs === 0) {
+        cleanupAbandoned += 1;
+        logger.warn(`[tawassul] v2 cleanup step ${label} abandoned: aggregate deadline reached`);
+        return;
+      }
       let timer: ReturnType<typeof setTimeout> | null = null;
       let workFailed = false;
       const parked = new Promise<typeof SETUP_STEP_PARKED>((resolve) => {
-        timer = setTimeout(() => resolve(SETUP_STEP_PARKED), teardownTimeoutMs);
+        timer = setTimeout(() => resolve(SETUP_STEP_PARKED), remainingMs);
         timer.unref?.();
       });
       try {
@@ -1094,6 +1104,7 @@ export function createV2Setup(deps: V2SetupDeps = {}) {
       let cleanupCompletion: Promise<void> | null = null;
       const runCleanup = async (): Promise<void> => {
         const cleanupStartedAt = performance.now();
+        cleanupDeadline = cleanupStartedAt + Math.min(7500, teardownTimeoutMs * 1.5);
         const cleanupCpu = process.cpuUsage();
         logger.info(`[tawassul] v2 cleanup ${genTag(generation)} start`);
         disposed = true;

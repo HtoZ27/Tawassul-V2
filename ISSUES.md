@@ -1,6 +1,6 @@
 # Tawassul V2 — Issue Register
 
-Status date: 2026-10-29 · Gate: `npm run ci` rc=0 (3 isolated stages, 103 proof files / 100 proof steps, 4 smoke steps, transcript in `docs/CI-TRANSCRIPT.md`)
+Status date: 2026-11-30 · Gate: `npm run ci` rc=0 (3 isolated stages, 197 proof files / 194 proof steps, 6 smoke steps, transcript in `docs/CI-TRANSCRIPT.md`)
 Real global install: not performed (owner declined on 2026-10-29; isolated sandbox validation only; see I-01).
 Active P0: none open — E-12 (state writes reported before they happen) and
 E-13 (a rejected state file replaced by an older backup) are resolved. The
@@ -3214,7 +3214,7 @@ failover moved a session to a model the host refuses. The chains now use
 absent from every role chain. The failure was found while resuming the 2.4.1
 review on the live host.
 
-### E-66 A plugin reload retains about 26 MB per workspace and dispose runs at the 5 s cap — tracked (2026-11-24)
+### E-66 A plugin reload retains about 26 MB per workspace and dispose runs at the 5 s cap — tracked (2026-11-24; figures pre-remediation)
 
 Measured on the live 2.4.1 host with seven workspaces loaded (this tree plus
 `athan new vrsion`, `uninstaller`, `vusual`, `lazys`, `gtttt`, `okttob`). On a
@@ -3390,3 +3390,9 @@ E-39, and E-41. The gap audit then added 20 more that the consolidated report
 had missed, almost entirely in state durability and shutdown ordering
 (E-12, E-13, E-19, E-20, E-21, E-22, E-23, E-24, E-25, E-27, E-29, E-30,
 E-31, E-33, E-34, E-35, E-36, E-37, E-38, E-40).
+
+Trial note (2026-11-30): the plugin-side teardown normal path measured 18 of
+18 cleanup steps done, zero abandoned and zero failed, with the slowest step at
+776-1562 ms against the 5000 ms per-step cap; the trial's aggregate deadline is
+7500 ms. A live multi-workspace re-measurement is still pending. The host-side
+tool-transform retention is upstream #54140 and stays outside this tree.

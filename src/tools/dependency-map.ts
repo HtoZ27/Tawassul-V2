@@ -9,10 +9,10 @@ import { getAstService } from "../services/ast-service.ts";
 import type { DirStamp, FileStamp, ImportEdge } from "../services/project-index/types.ts";
 import { cancelledResult } from "./cancel.ts";
 
-const IMPORT_REGEX = /import\s+(?:type\s+)?(?:\{[^}]*\}|\*\s+as\s+\w+|\w+)\s+from\s+['"]([^'"]+)['"]/g;
+const IMPORT_REGEX = /import\s+(?!type\b)(?:\{[^}]*\}|\*\s+as\s+\w+|\w+)\s+from\s+['"]([^'"]+)['"]/g;
 const REQUIRE_REGEX = /require\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
 const IMPORT_REGEX_LAZY = /import\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
-const MAX_FILES = 300;
+const MAX_FILES = 800;
 const MAX_CYCLES_REPORTED = 10;
 
 class DepMapCancelled extends Error {}
@@ -144,7 +144,7 @@ async function buildDepGraph(
       if (useAst) {
         const astService = getAstService();
         const importInfos = await astService.extractImports(filePath);
-        rawImports = new Set(importInfos.map((i) => i.source));
+        rawImports = new Set(importInfos.filter((i) => !i.isTypeOnly).map((i) => i.source));
       } else {
         const content = await readFile(filePath, "utf-8");
         rawImports = extractImports(content);
@@ -270,7 +270,7 @@ export function buildDependencyMapTool(ctx: TawassulContext): ToolDefinition {
           if (ast) {
             const astService = getAstService();
             const importInfos = await astService.extractImports(safe.resolved);
-            rawImports = new Set(importInfos.map((i) => i.source));
+            rawImports = new Set(importInfos.filter((i) => !i.isTypeOnly).map((i) => i.source));
           } else {
             const content = await readFile(safe.resolved, "utf-8");
             rawImports = extractImports(content);
@@ -361,6 +361,9 @@ export function buildDependencyMapTool(ctx: TawassulContext): ToolDefinition {
           if (cycles.length > MAX_CYCLES_REPORTED) {
             report.push(t("depMapMoreCycles", { count: String(cycles.length - MAX_CYCLES_REPORTED) }));
           }
+          if (collected.length >= MAX_FILES) {
+            report.push(`truncated: scan limited to ${MAX_FILES} files`);
+          }
           return { output: report.join("\n") };
         }
 
@@ -407,6 +410,9 @@ export function buildDependencyMapTool(ctx: TawassulContext): ToolDefinition {
           report.push("");
         }
 
+        if (collected.length >= MAX_FILES) {
+          report.push(`truncated: scan limited to ${MAX_FILES} files`);
+        }
         return { output: report.join("\n") };
       } catch (e: unknown) {
         if (e instanceof DepMapCancelled) return cancelledResult();

@@ -1,11 +1,12 @@
 {
   "version": 1,
-  "totalEstimateMs": 429341,
+  "totalEstimateMs": 430341,
   "shards": [
     {
       "name": "1",
-      "estimateMs": 108469,
+      "estimateMs": 109469,
       "steps": [
+        "agent-add-default",
         "gen-lock",
         "web-ssrf",
         "e11",
