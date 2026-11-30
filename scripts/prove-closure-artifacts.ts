@@ -81,7 +81,7 @@ const CLOSURES: Closure[] = [
     proof: "scripts/check-sdk-pins.ts",
     markers: [
       ["scripts/check-sdk-pins.ts", "the .opencode lockfile pins the declared SDK"],
-      ["docs/installation.md", "\"@opencode/plugin\":\"^2.4.1\""],
+      ["docs/installation.md", "\"@opencode/plugin\":\"^2.4.3\""],
     ],
   },
 ];

@@ -1,6 +1,6 @@
 # Upstream Watch — OpenCode Compatibility
 
-Status: 2026-11-24 · audited through v2.4.1 · built host contract 2.4.1
+Status: 2026-11-30 · audited through v2.4.3 · built host contract 2.4.3
 
 Purpose: one standing section that answers, for every OpenCode release, four
 questions — what changed, does it touch Tawassul, what did we do about it, and
@@ -59,7 +59,7 @@ the legacy rate-limit path (`E-44`). The launcher, the global installer,
 an exact pin:
 
 - accepted: any host at or above `2.3.0`; the code has no upper gate;
-- a host newer than the audited `2.4.1` runs with a warning and the audited
+- a host newer than the audited `2.4.3` runs with a warning and the audited
   ceiling stays visible;
 - a host of a newer major runs in untested mode with a warning, because a
   major release can change the plugin API and the database contract; the
@@ -71,7 +71,7 @@ an exact pin:
 
 `auditedThrough` is the newest *assessed* release, not the installed one, so a
 patch release on a user machine never turns into a hard failure. The build
-dependency uses a caret range (`^2.4.1`), never an exact pin; the lockfile
+dependency uses a caret range (`^2.4.3`), never an exact pin; the lockfile
 supplies reproducibility and `check-sdk-pins` keeps the range, the lock, the
 installed package, and the audited ceiling in agreement.
 
@@ -97,6 +97,8 @@ still running), or `blocked` (a host defect prevents the work).
 
 | Release | Date | Audited | Host contract | Status | Summary |
 | --- | --- | --- | --- | --- | --- |
+| v2.4.3 | 2026-11-29 | 2026-11-30 | 2.4.3 | aligned | 13 recorded changes: two candidates, five aligned, six ignored |
+| v2.4.2 | 2026-11-26 | 2026-11-30 | 2.4.3 | aligned | 9 recorded changes: one candidate, six aligned, two ignored |
 | v2.4.1 | 2026-11-23 | 2026-11-24 | 2.4.1 | aligned | 5 recorded changes: three aligned, one candidate, one ignored |
 | v2.4.0 | 2026-11-23 | 2026-11-24 | 2.4.1 | partial | 8 recorded changes: three guarded (`E-62` browser deny, `E-63` storage path, `E-58` background load), one adoption (`E-64` background kinds), four ignored |
 | v2.3.0 | 2026-11-13 | 2026-11-13 | 2.3.0 | partial | 23 recorded changes: two adoptions (background subagents and the still-running idle, `E-57`), two aligned, nineteen ignored |
@@ -219,6 +221,48 @@ handoff plan cannot use them.
 | #59072 | Experimental client method grouping | No generated client calls |
 | #59987 | Compaction through the Promise AI client | Requires `@opencode/ai`, which is not imported |
 | #59948 | Code Mode extension globals | The plugin declares none |
+
+## v2.4.2 – v2.4.3 — what changed for us
+
+Audited 2026-11-30 against the GitHub release feed. The 2.4.2 release is a
+prompt, approval, automation, and session-transport batch; 2.4.3 is the Desktop
+automations view, a theme and font pass, and a set of host, MCP, CLI, and
+extension fixes.
+
+The build dependency moves from 2.4.1 to 2.4.3. The Promise type surface
+changes in two places: `EventType` excludes `experimental.space.*` events, and
+API calls honor `signal`. Neither changes a call this plugin makes; typecheck
+passes on 2.4.3. No plugin code change was required.
+
+### v2.4.2
+
+| PR | Change | Verdict | Issue | Action |
+| --- | --- | --- | --- | --- |
+| #65899 | A blanket deny followed by narrower denies no longer leaves tools visible | aligned | | The role tables already use a blanket deny with an allow-list |
+| #66000 | "Always allow" for a web fetch covers that site only | aligned | | Roles grant `webfetch` explicitly; no broad saved approval is assumed |
+| #66422, #65626 | A failed automation keeps its schedule; a shell timeout stops the call | aligned | | The plugin creates no host automations |
+| #66348 | Sending to an archived session unarchives it | ignored | | The plugin never sends to archived sessions and makes no `session.update` calls |
+| #66215 | Moving a session also moves its subagents | aligned | | The location handler reads the move target and is idempotent |
+| #65980 | Promise plugin API calls honor `signal` | aligned | | The plugin passes no signal to plugin API calls |
+| #63669 | Agent `instructions` apply without busting the prompt cache | candidate | | The roster still configures prompts; adoption needs a separate design |
+| #66465 | `generate_image` and `generate_video` move inside Code Mode | ignored | | The plugin defines neither tool |
+
+### v2.4.3
+
+| PR | Change | Verdict | Issue | Action |
+| --- | --- | --- | --- | --- |
+| #66919 | `context.tool.call(name, input)` invokes another registered tool | candidate | | The direct implementations stay until a proof shows a gain |
+| #61036 | `session.update` honors `archived` | ignored | | The plugin makes no `session.update` calls |
+| #66332 | Watched status bursts no longer wake a session several times | aligned | | Host-side; the plugin has no watched-status path |
+| #66471 | Plugin watchers ignore `node_modules` and `.git` | aligned | | Fewer reloads for the flat global install and the project copy |
+| #67051 | Agent files accept an optional `name` that can differ from the filename | candidate | | The roster assumes filename equals id; the field is not emitted |
+| #67047 | `opencode run` and `mini` use `process.cwd()` instead of `PWD` | aligned | | The launcher and smoke invoke the host from the intended directory |
+| #67144 | An invalid `service.json` is protected | aligned | | The plugin keeps its own state and never writes the host file |
+| #61288 | An empty `XDG_STATE_HOME` is treated as unset | aligned | | State and database paths already use the same fallback |
+| #66393 | Desktop can pause, resume, and delete host automations | ignored | | The plugin creates none |
+| #66927, #67060 | Built-in `read`, `grep`, and `edit` reliability changes | ignored | | The AST, batch-read, and smart-search tools use their own readers |
+| #67053 | Host endpoints gzip request bodies | ignored | | The plugin talks to the host over the local HTTP API |
+| #66278 | `agent()` and `llm()` in Code Mode stay behind a flag | ignored | | The plugin does not enable `codemode_agents` |
 
 ## v2.4.0 – v2.4.1 — what changed for us
 

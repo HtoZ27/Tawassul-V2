@@ -1,8 +1,160 @@
 {
   "source": "https://opencode.ai/changelog",
   "releasesUrl": "https://github.com/anomalyco/opencode/releases",
-  "auditedThrough": "2.4.1",
+  "auditedThrough": "2.4.3",
   "releases": [
+    {
+      "version": "2.4.3",
+      "date": "2026-11-29",
+      "auditedAt": "2026-11-30",
+      "hostContract": "2.4.3",
+      "notesUrl": "https://github.com/anomalyco/opencode/releases/tag/v2.4.3",
+      "status": "aligned",
+      "items": [
+        {
+          "pr": 66919,
+          "topic": "tool-call-context",
+          "verdict": "candidate",
+          "note": "Tools can call other registered tools through context.tool.call with validation, hooks, and permissions; the plugin keeps its direct implementations until a proof shows a gain."
+        },
+        {
+          "pr": 61036,
+          "topic": "session-update-archived",
+          "verdict": "ignored",
+          "note": "The plugin makes no session.update calls and never sends to archived sessions; the host fix changes nothing on the current surface."
+        },
+        {
+          "pr": 66332,
+          "topic": "watched-status-bursts",
+          "verdict": "aligned",
+          "note": "The host no longer wakes a session several times for one watched-status burst; the plugin has no watched-status path of its own."
+        },
+        {
+          "pr": 66471,
+          "topic": "plugin-watcher-ignore",
+          "verdict": "aligned",
+          "note": "Plugin directory watchers ignore node_modules and .git; the flat global install and the project copy both reload less often."
+        },
+        {
+          "pr": 67051,
+          "topic": "agent-name-frontmatter",
+          "verdict": "candidate",
+          "note": "Markdown agent files accept an optional name that can differ from the filename; the roster still assumes filename equals id, so the field is not emitted yet."
+        },
+        {
+          "pr": 67047,
+          "topic": "cwd-over-pwd",
+          "verdict": "aligned",
+          "note": "opencode run and mini use process.cwd() instead of PWD; the launcher and smoke invoke the host from the directory they intend, so no path changes."
+        },
+        {
+          "pr": 67144,
+          "topic": "invalid-service-json",
+          "verdict": "aligned",
+          "note": "An invalid service.json is protected instead of overwritten; the plugin keeps its own state and never writes the host service file."
+        },
+        {
+          "pr": 61288,
+          "topic": "empty-xdg-state-home",
+          "verdict": "aligned",
+          "note": "An empty XDG_STATE_HOME is treated as unset; the state and database paths already resolve through the same fallback."
+        },
+        {
+          "pr": 66393,
+          "topic": "desktop-automations-view",
+          "verdict": "ignored",
+          "note": "Desktop can pause, resume, and delete host automations; the plugin creates none, so external mutation is not a surface."
+        },
+        {
+          "pr": 66927,
+          "topic": "builtin-read-grep",
+          "verdict": "ignored",
+          "note": "read now returns whole lines and grep windows long lines; the plugin's AST, batch-read, and smart-search tools use their own readers."
+        },
+        {
+          "pr": 67060,
+          "topic": "edit-replace-all",
+          "verdict": "ignored",
+          "note": "edit replaces all matches in a single pass; the plugin does not wrap or reimplement the host edit tool."
+        },
+        {
+          "pr": 67053,
+          "topic": "gzip-request-bodies",
+          "verdict": "ignored",
+          "note": "Host endpoints gzip request bodies internally; the plugin talks to the host over the local HTTP API and never inspects those bodies."
+        },
+        {
+          "pr": 66278,
+          "topic": "codemode-agents-flag",
+          "verdict": "ignored",
+          "note": "agent() and llm() in Code Mode stay behind the codemode_agents flag, which the plugin does not enable."
+        }
+      ]
+    },
+    {
+      "version": "2.4.2",
+      "date": "2026-11-26",
+      "auditedAt": "2026-11-30",
+      "hostContract": "2.4.3",
+      "notesUrl": "https://github.com/anomalyco/opencode/releases/tag/v2.4.2",
+      "status": "aligned",
+      "items": [
+        {
+          "pr": 65899,
+          "topic": "denied-tool-visibility",
+          "verdict": "aligned",
+          "note": "A blanket deny followed by narrower denies no longer leaves tools visible; the role tables already use a blanket deny with an allow-list."
+        },
+        {
+          "pr": 66000,
+          "topic": "webfetch-site-approval",
+          "verdict": "aligned",
+          "note": "Always allow for a web fetch now covers that site only; the roles grant webfetch explicitly and do not depend on a broad saved approval."
+        },
+        {
+          "pr": 66422,
+          "topic": "automation-failure-continuity",
+          "verdict": "aligned",
+          "note": "A failed host automation keeps its schedule and a shell timeout fails the call; the plugin creates no host automations, so no path changes."
+        },
+        {
+          "pr": 65626,
+          "topic": "automation-shell-timeout",
+          "verdict": "aligned",
+          "note": "A shell command past its automation timeout is stopped instead of moving to the background; the plugin creates no host automations, so no path changes."
+        },
+        {
+          "pr": 66348,
+          "topic": "archived-session-send",
+          "verdict": "ignored",
+          "note": "Sending to an archived session unarchives it; the plugin never sends to archived sessions and makes no session.update calls."
+        },
+        {
+          "pr": 66215,
+          "topic": "session-move-subagents",
+          "verdict": "aligned",
+          "note": "Moving a session also moves its subagents; the location handler reads the move target and is idempotent across the extra events."
+        },
+        {
+          "pr": 65980,
+          "topic": "promise-signal",
+          "verdict": "aligned",
+          "note": "Promise plugin API calls honor signal and reject on abort; the plugin passes no signal to plugin API calls and keeps its own fetch timeouts."
+        },
+        {
+          "pr": 63669,
+          "topic": "agent-instructions-cache",
+          "verdict": "candidate",
+          "note": "Agent instructions can apply while the agent is selected without busting the prompt cache; the plugin configures prompts through the roster, so adoption needs a separate design."
+        },
+        {
+          "pr": 66465,
+          "topic": "image-video-code-mode",
+          "verdict": "ignored",
+          "note": "generate_image and generate_video move inside Code Mode; the plugin defines neither tool and its imagegen tool is separate."
+        }
+      ]
+    },
     {
       "version": "2.4.1",
       "date": "2026-11-23",

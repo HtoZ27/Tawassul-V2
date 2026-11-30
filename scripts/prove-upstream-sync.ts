@@ -153,7 +153,7 @@ assert(drift.unlisted.length === 0, "a full page lists every audited release");
 
 const equal = diffReleases(registry, parseChangelog(fixture()).slice(1));
 assert(equal.unaudited.length === 0, "an audited page has no unaudited release");
-assert(equal.latest?.version === "2.4.1", "the drift report exposes the live latest release");
+assert(equal.latest?.version === "2.4.3", "the drift report exposes the live latest release");
 
 const older = diffReleases(registry, [
   { version: "2.2.0", date: "2026-10-27" },
@@ -162,10 +162,10 @@ const older = diffReleases(registry, [
 assert(older.unaudited.length === 0, "releases below auditedThrough are not flagged");
 
 const patchAbove = diffReleases(registry, [
-  { version: "2.4.2", date: "2026-11-24" },
-  { version: "2.4.1", date: "2026-11-23" },
+  { version: "2.4.4", date: "2026-11-24" },
+  { version: "2.4.3", date: "2026-11-23" },
 ]);
-assert(patchAbove.unaudited[0]?.version === "2.4.2", "a patch release above the ceiling is flagged");
+assert(patchAbove.unaudited[0]?.version === "2.4.4", "a patch release above the ceiling is flagged");
 
 const feedDrift = diffReleases(registry, parseReleaseFeed(feed()));
 assert(feedDrift.unaudited.length === 0, "the audited ceiling is not flagged from the release feed");
