@@ -1031,10 +1031,12 @@ multi-workspace re-measurement is still pending.
 The endpoint verdict is fixed at `e97dd20`: **NOT SAFE / NOT APPROVED**. The
 post-endpoint work has since been reviewed and re-run: five independent analyst
 reviews, the isolated experiments in G.9, and a full `ci` at `b3dae23` (197 proof
-files, 194 steps, 6 smoke steps; transcript `head: b3dae23`). A release verdict
-is still **NOT SAFE**, because the remaining gates in G.4 and the independent
-verification (`H-2547`) are open; it changes only when those close and the owner
-signs off.
+files, 194 steps, 6 smoke steps; transcript `head: b3dae23`). The remediation
+group then landed as `3c354c8` and a full `ci` at that commit passed all three
+stages (fast 16, proofs 194, smoke 6; transcript `head: 3c354c8`), with
+`H-2547` closed SAFE after one documentation overclaim was corrected. The
+release verdict is **SAFE on `3c354c8`**; the owner acceptance and the global
+install remain owner steps and are not part of this audit verdict.
 
 ### G.6 Owner correction — browser access for every agent (2026-11-30)
 
@@ -1063,7 +1065,7 @@ allow.
 
 Evidence: `check:config` OK, `check:agents` OK (8 bases, 0 drifted), the three
 agent proofs pass, and `npm run gate:fast` is green on the correction tree
-(16/16). A full `ci` at the release HEAD is still required. The workspace
+(16/16). The full `ci` at `3c354c8` covers this correction. The workspace
 `*.md` files and `opencode.json` are gitignored; the host must be reloaded
 before the allow takes effect in a live session.
 
@@ -1122,6 +1124,7 @@ Every row is a command that ran in this tree, not an inference.
 | R-09 current-status gate | `node scripts/check-docs.mjs` plus two mutations | PASS: the gate recomputes proof files and steps, smoke steps, tool and skill counts, and the `@opencode/plugin` pin from the tree. It rejects `193` isolated proofs against 194, and `2.4.2`/`196` against 2.4.3/197; both files are restored byte-identical. |
 | R-19 proof taxonomy | `docs/architecture.md` verification surface plus its census command | The 197 proof files split 34 runtime process / 155 hybrid / 8 static; the five high-risk paths map to executed proofs, and the lock and retention seeded-failure receipts are in this table. Documentation only; no code change. |
 | H-2547 independent verification | Built-in `general` agent, read-only, two passes (verdict, then a re-check after one correction) | VERDICT: SAFE. Confirmed C-7 ten clean runs, R-08 34 assertions plus the `beforeExit` mutation, R-09 stale-count and pin rejections, the 34/155/8 R-19 census and its mapped proofs, and retention at 139 assertions with 317 deleted / 3 kept. Found one documentation overclaim (a consent-bypass receipt that did not exist); the architecture doc and G.4 were corrected and the re-check returned SAFE. The verifier changed no repository file; 20 modified files, 0 untracked. Residual risks: no full `ci` on the uncommitted tree, the C-7 explicit exit masks late post-pass rejections, the R-08 wall watchdog is covered by construction, R-09 checks current-status documents only, and three-anchor retention adds two rows per dormant session by design. |
+| Commit and full `ci` | `git commit` then `npm run ci` with isolated `HOME`, `XDG_*` and no `OPENCODE_DB`/`OPENCODE_SESSION_ID` inherited | PASS at `3c354c8`: fast 16/16 (20589 ms), proofs 194/194 steps (486301 ms), smoke 6/6 (46562 ms), transcript `head: 3c354c8`, `GATE PASS: fast + proofs + smoke`. The isolated run did not touch the live host DB or session; it rewrote only `docs/CI-TRANSCRIPT.md`, which this follow-up commit records. |
 
 The three-anchor change trades two extra retained messages per dormant session
 for reopening context. The tool/reasoning rewrite still scans every old
@@ -1152,7 +1155,8 @@ tree: the boot bound is unchanged and the ten runs are clean, the watchdog exit
 path is covered by an executed exit-hook proof, stale current-status counts are
 mechanically rejected, and the taxonomy map is published. R-25 stays qualified
 by host ordering. Independent verification (`H-2547`) returned SAFE and is
-recorded in G.9; a commit of this tree and a full `ci` at that commit remain.
-The verifier's caveats (no full ci yet, the C-7 exit masking late rejections,
-the R-08 watchdog covered by construction, and R-09 limited to current-status
-documents) stay open as noted.
+recorded in G.9; the group landed as `3c354c8`, and a full `ci` at that commit
+passed fast 16/16, proofs 194/194 steps and smoke 6/6 (`head: 3c354c8`).
+The verifier's caveats (the C-7 exit masking late rejections, the R-08
+watchdog covered by construction, R-09 limited to current-status documents,
+and the retention row cost) stay open as noted.
