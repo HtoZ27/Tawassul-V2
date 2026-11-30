@@ -46,17 +46,18 @@ P0 backlog at `e97dd20`:
 | R-05 privacy inventory | F-05 | OPEN |
 | R-14 host 2.4.2 assessment | F-10 | CLOSED |
 
-The audit verdict stands: four P0 items are open, one is partial, and one is
-closed. Do not treat any green gate as release acceptance while this table is
-unchanged.
+This table is the endpoint snapshot at `e97dd20`. G.2 records the landing of
+R-01..R-05 on top of it, so the rows above are history and not the current
+state. Do not treat any green gate as release acceptance until the endpoint
+`ci` at HEAD and the G.4 gates are complete.
 
 ### Part II supplementary items
 
 | ID | Severity | Status at `e97dd20` | Action |
 | --- | --- | --- | --- |
-| C-1 | Medium, qualified | OPEN | Document the 2026-10-28T05:31:17 batch as annotation-only replay; add a replay-detection proof |
+| C-1 | Medium, qualified | OPEN | The origin is unproven and the fixture mirrors the live stamp, so the batch is recorded as unproven, not as annotation-only replay; add a replay-detection proof |
 | C-2 | Refuted | REFUTED | No action; `goals.jsonl` is a distinct-line journal (188/188) |
-| C-3 | Minor | OPEN at the last check | Remove the 38 non-English literals from goal detail or record a disposition |
+| C-3 | Minor | OPEN at the last check | Owner disposition: leave the live state and record it; the count is one detail string repeated in 38 snapshot rows of `G-001`, not 38 literals; no source gate covers it |
 | C-4 | Medium | DUPLICATE of F-08 | Close with R-09/R-16 |
 | C-5 | Blocked verification | CLOSED | Memory was freed; full verification ran |
 | C-6 | Minor, qualified | QUALIFIED | Reconcile the reviewer error flag with evidence or mark it historical |
@@ -86,8 +87,8 @@ Q-13 is host-bound and not a plugin defect.
 | F-13 | Minor | Ownership documentation | OPEN | Remove the legacy v1 state-import clause from the `AGENTS.md` ownership boundary | `AGENTS.md` names only the HMAC key read; historical plans may retain the term; independence proof passes |
 | F-14 | Minor | Register accuracy | OPEN | Correct E-63 wording or implement the backfill | The register matches executable behavior; an upgrade proof covers it |
 | F-15 | Minor | Register accuracy | OPEN | Re-measure E-66 and label the old figures as pre-remediation | The entry states date, mitigation commit, method and current slope |
-| F-16 | Minor | Proof coverage | OPEN | Add an executed proof for the `addagent` permission default | A mutation of `agent-add-helpers.ts` to `allow` fails the proof stage |
-| F-17 | Minor | Agent files | OPEN | Normalize the four variant files to the tracked permission template | Every agent file carries the template keys; the host reports browser deny |
+| F-16 | Minor | Proof coverage | OPEN | Add an executed proof for the `addagent` permission default | A mutation of `agent-add-helpers.ts` from `allow` to `deny` fails the proof stage, and the proof asserts the allow fallback |
+| F-17 | Minor | Agent files | OPEN | Normalize the four variant files to the tracked permission template | Every agent file carries the template keys; every agent keeps `browser: allow` |
 
 ## 3. P0 detail
 
@@ -224,10 +225,10 @@ compatibility failure.
 | F-11 | The transcript was dated 2026-11-16, recorded 186 proof steps, and was 34 commits and six proof steps behind the endpoint; at `e97dd20` it is dated 2026-11-29T16:57, records 193 steps, and has no HEAD field; `e97dd20` changed six proof scripts after it | Run the full `ci` flow at the release endpoint and record the commit | The transcript identifies HEAD and matches the proof set |
 | F-12 | `RECOVERY-20261025.md:149-158` runs `npm run prove:state-namespace`; the script was removed by `7574a22`; the replacement is `scripts/prove-state-paths.ts`, wired through the gate manifest as `state-paths` | Replace the dead command with `bun scripts/prove-state-paths.ts` or mark it historical | Every command in the guide executes or is explicitly labelled historical |
 | F-13 | `AGENTS.md:65-69` still permits a legacy v1 state import behind `TAWASSUL_V2_LEGACY_READS=1`; `scripts/prove-v2-independence.ts:52` asserts no legacy lane; the only surviving v1-era read is the HMAC key file | Remove the clause or reintroduce a gated, proven lane | The `AGENTS.md` ownership boundary contains no legacy-import clause; historical plans may retain the term; independence proof passes |
-| F-14 | `ISSUES.md:3170-3182` implies a boot repair backfills `experimental.part_rows`; `applyBootRepairs` (`src/utils/opencode-config.ts:408`) does not, and the only write is the fresh seed at `:527`; the live shared database holds 6,405 `session_part` rows, 5,814 from an unpinned workspace, 591 from the pinned one, with zero orphans | Correct the wording or implement the backfill | The register matches code; an upgrade proof starts from an existing config |
+| F-14 | `ISSUES.md:3170-3182` implies a boot repair backfills `experimental.part_rows`; `applyBootRepairs` (`src/utils/opencode-config.ts:408`) does not, and the only write is the fresh seed at `:527`; the live shared database holds 6,405 `session_part` rows, 5,814 from an unpinned workspace, 591 from the pinned one, with zero orphans | Correct the wording; G.8 withdraws the backfill because the global `opencode.jsonc` is never modified | `ISSUES.md` states that no backfill exists and none will be added, and an isolated probe shows an existing config keeps no `part_rows` key after boot repairs |
 | F-15 | `ISSUES.md:3217` still carries the 2026-11-24 figures (26 MB, 4975.1 ms, 5082.1 ms); the endpoint normal path measured 18/18 cleanup steps done, zero abandoned, zero failed, slowest step 776-1,562 ms against the 5,000 ms bound, and roughly +8 MB per reload for one workspace; the host-side tool-transform retention is upstream family #54140 | Re-measure on the endpoint and label the old figures as pre-remediation | The entry states date, mitigation commit, method and current slope |
-| F-16 | No proof imports `addSingleAgent`; `prove-gen-merge-guards` covers `buildMergedAgents`, and `prove-first-boot-seed` covers the template; a seeded mutation of `src/tools/agent-add-helpers.ts:70` to `allow` survived all 192 proof steps while five other seeded mutations were caught | Add an executed proof for the dynamic write path, including the browser fallback | A mutation of the helper default to `allow` fails the stage |
-| F-17 | Four of 12 workspace files omit `browser: deny`: `analyst-beam-free`, `analyst-hy4-flash-free`, `analyst-longcat-2.5-free`, `analyst-nemotron-3.5-super-vl-free`; the eight base files carry it; the host reports 43 of 43 agents with an effective browser deny | Normalize them to the tracked template and document the key contract | All files carry the template keys; the host reports browser deny for every agent |
+| F-16 | At the audit endpoint, no proof imported `addSingleAgent`; `prove-gen-merge-guards` covered `buildMergedAgents`, and `prove-first-boot-seed` covered the template; a seeded mutation of `src/tools/agent-add-helpers.ts:70` to `allow` survived all 192 proof steps while five other seeded mutations were caught. The default is now allow, so the failing mutation is the reverse | Add an executed proof for the dynamic write path, including the browser fallback | A mutation of the helper default from `allow` to `deny` fails the stage, and the proof asserts the allow fallback |
+| F-17 | At the audit endpoint, four of 12 workspace files omitted `browser: deny`: `analyst-beam-free`, `analyst-hy4-flash-free`, `analyst-longcat-2.5-free`, `analyst-nemotron-3.5-super-vl-free`; the eight base files carried it; the host reported 43 of 43 agents with an effective browser deny. G.6 replaces the deny contract with allow | Normalize them to the tracked template and document the key contract | All files carry the template keys; every agent keeps `browser: allow`; no feature is removed |
 
 ### 4.1 Remediation backlog R-06..R-25
 
@@ -241,9 +242,9 @@ remediation IDs are listed here so no backlog item is lost.
 | R-08 | P1 | Run proof-directory cleanup on watchdog termination | Forced watchdog leaves zero `tawassul-gate-proofs-*` directories |
 | R-09 | P1 | Refresh proof counts, skill counts, hosted-site wording, host versions and closure ledgers from generated facts | Generated markers and current-status files reject stale counts and false zero-open claims; historical registers are exempt |
 | R-10 | P2 | Block `localhost` and every `*.localhost` variant; consider DNS/IP resolution for local hostnames | SSRF proof covers `foo.localhost`, trailing-dot forms, IPv4/IPv6 loopback and redirects |
-| R-11 | P2 | After paired host storage validation, backfill `experimental.part_rows: false` into existing project configs with a splice-based edit that preserves JSONC comments | Upgrade proof starts from an existing config with comments, verifies the repaired flag and unchanged unrelated content |
+| R-11 | P2 | Withdrawn by G.8: the global `opencode.jsonc` is never modified and no repair writes `part_rows` into an existing file; keep the fresh seed as the only write | An isolated probe starts from an existing config with comments and shows no `part_rows` key is added and the comments survive |
 | R-12 | P2 | Make direct proof runs override an inherited `TAWASSUL_LOG_FILE` | Direct proof invocation always receives a fresh task-specific log path |
-| R-13 | P2 | Add regression tests for nested state-lock ownership and a bounded save-completion policy | Same-owner nesting does not release the outer lock early; a stalled save cannot wait indefinitely without a defined outcome |
+| R-13 | P2 | Add regression tests for nested state-lock ownership and write-lifetime lock release in the existing proof file; G.8 approves `STATE_SAVE_HUNG` observability with no drop; a bounded save policy is rejected by G.7 | Same-owner nesting does not release the outer lock early; the outer lock survives the internal save acquisition; the lock is held for the whole write and released when it completes; a mutation that releases early fails the proof |
 | R-15 | P1 | Keep `--purge`; make help, consent and dry-run enumerate every affected path by class, and print the purge plan before the "nothing installed" early return | Help and dry-run name every class and file; the dry-run lists purge paths even when no plugin target exists; the CLI surface is unchanged |
 | R-16 | P1 | Emit HEAD from the `ci` generator, regenerate the transcript at the release endpoint, and refresh the `ISSUES.md` status header from generated facts | The transcript identifies HEAD and records the current proof and smoke counts (193 steps at `e97dd20`, not the stale 192); no ledger claims zero open work while tracked entries remain |
 | R-17 | P1 | Replace the removed `prove:state-namespace` command with the current state-path proof and mark historical occurrences as historical | Every command in the recovery guide executes or is explicitly labelled historical |
@@ -251,20 +252,20 @@ remediation IDs are listed here so no backlog item is lost.
 | R-19 | P2 | Publish a proof taxonomy and add behavior-focused regression proof for persistence/atomicity, consent, cron ownership, teardown and upstream compatibility | The taxonomy reports static, hybrid and runtime counts reproducibly; each high-risk path has an executed assertion that fails on the corresponding defect |
 | R-20 | P2 | Define an evaluation-transcript retention policy with a durable disposition when raw text is not kept | Reviewers can identify which claims have raw evidence and why; no sensitive raw text is retained |
 | R-21 | P1 | Remove the legacy v1 state-import clause from the `AGENTS.md` ownership boundary, or reintroduce a gated, proven lane | The `AGENTS.md` boundary names only the HMAC key read; historical plans may retain the term; the independence proof passes |
-| R-22 | P1 | Correct the E-63 wording or implement the `part_rows` backfill | The register matches executable behavior; an upgrade proof starts from an existing configuration |
+| R-22 | P1 | Correct the E-63 wording: no `part_rows` backfill exists and none will be added | `ISSUES.md` states that no backfill exists and matches `opencode-config.ts` |
 | R-23 | P1 | Re-measure E-66 after R-03, mark the 2026-11-24 figures as pre-remediation, and record the method | The entry states its measurement date, mitigation commit, current slope and method; the live multi-workspace measurement is recorded |
-| R-24 | P1 | Add an executed proof for the `addagent` dynamic-agent permission default, including the browser fallback | A mutation of `agent-add-helpers.ts:70` to `allow` fails the proof stage |
-| R-25 | P1 | Add the missing permission keys to the workspace-local variant files and record the key contract; preserve each file's model and existing grants | Every agent file carries the template keys; `opencode debug agents --standalone` shows an effective browser deny for every agent; no existing bash grant changes |
+| R-24 | P1 | Add an executed proof for the `addagent` dynamic-agent permission default, including the browser fallback | A mutation of `agent-add-helpers.ts:70` from `allow` to `deny` fails the proof stage, and the proof asserts the allow fallback |
+| R-25 | P1 | Add the missing permission keys to the workspace-local variant files and record the key contract; `browser` stays `allow` and no existing grant is removed | Every agent file carries the template keys; `opencode debug agents --standalone` shows `browser: allow` for every agent; no existing grant changes |
 
 ## 5. Qualified risks Q-01..Q-13
 
 | ID | Status | Evidence at `e97dd20` | Action |
 | --- | --- | --- | --- |
 | Q-01 | OPEN | `http://localhost:3000/x` is blocked; `http://foo.localhost:3000/x` and `http://foo.localhost.:3000/x` return `null` from `isBlockedUrl` (`src/tools/web.ts:231-285`) | Block every `*.localhost` form and cover redirects and loopback variants |
-| Q-02 | OPEN | `applyBootRepairs` has no `part_rows` write; only the fresh seed sets it; the live DB holds both shapes with zero orphans | Paired storage validation, then backfill existing configs |
+| Q-02 | WITHDRAWN | `applyBootRepairs` has no `part_rows` write; only the fresh seed sets it; the live DB holds both shapes with zero orphans | G.8: the global `opencode.jsonc` is never modified; correct the wording under R-22 |
 | Q-03 | OPEN | `scripts/proof-log-isolate.ts` preserves an inherited `TAWASSUL_LOG_FILE`; the gate override is separate at `scripts/gate.ts:302` | Always give a direct proof run a fresh task-specific log path |
 | Q-04 | OPEN, qualified | Outer lock in `state-persistence.ts` and inner `acquireStateLock()` in `StateManager.ts`; the inner call returns false while the outer lock remains held; no harm reproduced | Prove same-owner nesting does not release the outer lock early |
-| Q-05 | OPEN, qualified | `await inFlight` has no wall-clock timeout; bounded by `MAX_AWAITED_SAVES`; a hang requires `doSave` itself to stall | Define a bounded save-completion policy |
+| Q-05 | OPEN, qualified | `await inFlight` has no wall-clock timeout; bounded by `MAX_AWAITED_SAVES`; a hang requires `doSave` itself to stall | G.7 keeps the lock for the write lifetime and G.8 approves `STATE_SAVE_HUNG` observability with no drop; prove nesting, the internal-save survival and release on completion |
 | Q-06 | ACCEPTED, qualified | 195 proof files, 192 proof-stage steps, three fast/smoke auxiliary proofs; census: 166 runtime imports from `src`, 37 process-spawning proofs, 11 local helper imports, 10 conservative static-only proofs; the exact "85/195 text-only" ratio is refuted | Publish the taxonomy under R-19 |
 | Q-07 | ACCEPTED, qualified | `tests/` does not exist; the proofs are the test surface; `AGENTS.md` only says a future `tests/` would be scanned and does not claim it exists, so no correction is required | Record the proof-only architecture under R-18 |
 | Q-08 | ACCEPTED | Consent, cron ownership and derived-agent edges received late fixes (matrix items 49, 52, 85, 86, 88, 90, 94); those fixes are green at the endpoint; F-01 is the surviving consent edge | No new finding; use the history as regression-risk input |
@@ -283,15 +284,15 @@ remediation IDs are listed here so no backlog item is lost.
 | C-3 | `goals/goals.jsonl` detail starts with a non-English literal (`源自`); 38 occurrences confirmed; the file is gitignored (`.gitignore:4`) and is live state, not a shipped artifact | OPEN (live state) | Owner data cleanup or an explicit disposition; no source gate can cover it (T2/G2) |
 | C-4 | `STABILITY.md` says 2026-10-29, 87 entries, 0 open, 102 proofs; live `ISSUES.md` has 106 headings with tracked entries and 192/195 proof counts at the audit | DUPLICATE of F-08 | Close with R-09/R-16; T3 is superseded |
 | C-5 | Verification was blocked on 2026-11-26 by low memory and a QEMU process; the owner freed it on 2026-11-27, available memory reached 5040 MB, and full verification ran | CLOSED | No action |
-| C-6 | `status` logs one `reviewer` error while `dashboard` reports `@reviewer` healthy; no timeline data was retained | QUALIFIED | Reconcile with evidence or mark the error historical (T6/G6) |
-| C-7 | `prove-boot-budget` measured 2103 ms (fail) then 1785 ms (pass) against a 2000 ms bound on identical code; the fail-fast worker masked 88 of 192 proofs; the cleanup race is in `StateManager.ts:467` and `src/infra/disk-utils.ts:27` | QUALIFIED | Ten consecutive isolated runs if treated as a release gate; otherwise document the flake (T8) |
+| C-6 | `status` logs one `reviewer` error while `dashboard` reports `@reviewer` healthy; no timeline data was retained | HISTORICAL | `status` on 2026-11-30 shows no agent error and `report @reviewer` shows no activity; keep that output as the receipt and stop tracking the flag (G6) |
+| C-7 | `prove-boot-budget` measured 2103 ms (fail) then 1785 ms (pass) against a 2000 ms bound on identical code; the bound is set by the agent evaluation, not by an owner decision (G.7); the fail-fast worker masked 88 of 192 proofs; the cleanup race is in `StateManager.ts:467` and `src/infra/disk-utils.ts:27` | QUALIFIED | Ten consecutive isolated runs; record who owns the constant at `scripts/prove-boot-budget.ts:23`; document the flake or fix the sampling (median of N), never raise the bound (T8) |
 
 ### Part II tasks T1..T8
 
 | Task | Action | Disposition |
 | --- | --- | --- |
-| T1 | Rebuild or compact the record ledger; add a replay-detection proof | Open under C-1/G1 |
-| T2 | Withdrawn as a repair (C-2 refuted); only strip the non-English literal | Open under C-3/G2 |
+| T1 | Add a replay-detection proof; no rebuild and no compaction of the live ledger (E.5) | Open under C-1/G1 |
+| T2 | Withdrawn as a repair (C-2 refuted); record the C-3 disposition, no rewrite | Open under C-3/G2 |
 | T3 | Refresh `STABILITY.md` counts and list tracked entries | Superseded by R-09/R-16 |
 | T4 | Record E-66 as a host-side boundary with #54140 and state the 5 s step cap | Covered by F-15/R-23 |
 | T5 | Free memory, unpause, run the reproduction plan | Closed on 2026-11-27 |
@@ -374,7 +375,7 @@ finding. At `6197584` the code used a 6-hour poll, one global
 | Confirm the report path | Part II section 9 | This register is the in-tree action record; the source audits remain outside the tree (T7) |
 | Choose between a `tests/` layer and the proof-only architecture | R-18 | Open; owner decision, recorded as a P2 item |
 | Decide whether to treat C-7 as a release gate | C-7/T8 | Open; optional unless the owner promotes it |
-| Decide the `part_rows` backfill | R-11/Q-02 | Open; owner-gated after paired storage validation |
+| Decide the `part_rows` backfill | R-11/Q-02 | Decided by G.8: withdrawn; the global `opencode.jsonc` is never modified |
 
 ### Deliberately excluded operations
 
@@ -397,7 +398,7 @@ evidence about them:
 | --- | --- | --- |
 | E-59: `opencode run` waits for background jobs | Reproduced on 2.4.2; isolated `sleep 120` returned after 142 s with no cap | Keep D15 open; the release-smoke prompt starts no job, so its 60 s cap holds only while that stays true |
 | E-60: host compaction beats the transfer gate | Confirmed structurally; the plugin cannot read the host buffer | Track as a host constraint; no plugin change |
-| E-63 / Q-02: `part_rows` backfill | Live evidence exists; zero orphans | Owner-gated backfill under R-11; wording under R-22 |
+| E-63 / Q-02: `part_rows` backfill | Withdrawn by G.8 | The global `opencode.jsonc` is never modified; wording under R-22 only |
 | E-66: host tool-transform retention | Normal path bounded; roughly +8 MB per reload for one workspace; upstream #54140 | Track separately from F-03; do not attribute the host slope to the plugin teardown |
 | Retired model in a live session (Q-13) | Host session state | New session or restart clears it; no plugin change |
 
@@ -447,9 +448,10 @@ F-12 dead command
   npm run prove:state-namespace -> Missing script
   replacement: scripts/prove-state-paths.ts (gate step "state-paths")
 
-F-17 file audit
+F-17 file audit at e97dd20 (history)
   8 of 12 files carry "browser: deny"; 4 omit it
   opencode debug agents --standalone -> 43 agents, 43 effective browser deny
+  G.6 replaces this contract with browser: allow
 
 Q-01 probe at e97dd20
   http://localhost:3000/x          blocked
@@ -506,7 +508,7 @@ This register accounts for every item in the two source documents:
 | Part I confirmed findings `F-01..F-17` | Sections 2-4 |
 | Part I qualified risks `Q-01..Q-13` | Section 5 |
 | Part I remediation backlog `R-01..R-25` | R-01..R-05 and R-14 in sections 3-4; R-06..R-25 in section 4.1; mapping in Appendix B |
-| Part I clean audit lanes | Not re-listed; the audit found no defect in the installer, DB ownership/retention, cron removal, ordinary state durability, host bridge, v1 independence, runtime browser deny, or normal-path teardown |
+| Part I clean audit lanes | Not re-listed; the audit found no defect in the installer, DB ownership/retention, cron removal, ordinary state durability, host bridge, v1 independence, runtime browser enforcement, or normal-path teardown |
 | Part I 95-fix coverage matrix | Not duplicated; the audit's section 7 is the record. No open item from it is omitted from this register |
 | Part I host-owned follow-ups E-59, E-60, E-63, E-66 | Section 10 |
 | Part II section 2 evidence inventory | Sections 6-7 (records, goals, issue register, proofs, handoffs, errors) |
@@ -539,7 +541,7 @@ the items whose acceptance text cannot be met as written.
 | G6 purge contract | F-09, R-15 | One CLI contract | Text and dry-run only; do not split `--purge` |
 | G7 disabled mode | F-02, R-01 | Env check is movable; the config check needs the context | Split the acceptance by path |
 | G8 proof infrastructure | F-07, Q-03, R-08, R-12 | Watchdog cleanup and per-proof log path touch different files | Independent, but test in one run |
-| G9 state durability | Q-04, Q-05, R-13 | Same lock and save subsystem | Tests first; no behavior change without a policy decision |
+| G9 state durability | Q-04, Q-05, R-13 | Same lock and save subsystem | Tests first; G.7 fixes the policy, so only tests land |
 | G10 security parsers | F-01, Q-01, R-02, R-10 | Different parsers, no shared code | Share the regression harness, not the implementation |
 | G11 generated counts | R-09, R-16, R-19, R-24 | New proofs change every count | R-19 and R-24 must land before R-09 and R-16 |
 | G12 test architecture | Q-06, Q-07, R-18, R-19 | R-19's taxonomy depends on R-18's decision | R-18 first |
@@ -576,7 +578,7 @@ duplicates, shared root causes, or sequencing constraints.
 | R-10 | Safe | Blocking every `*.localhost` must not overmatch `foo.localhost.evil.com` | Match the exact hostname suffix after normalization |
 | R-11 | **Risky** | `applyBootRepairs` splices the agent section to preserve formatting (`opencode-config.ts:408-429`); a parse/stringify backfill would strip JSONC comments | Use the existing splice approach for `experimental.part_rows`; prove an upgrade with comments and unrelated keys unchanged |
 | R-12 | Safe with care | `proof-log-isolate.ts:4-6` only sets the variable when it is undefined; always overriding removes a developer's explicit target | Override in the proof entry; keep the gate's explicit path; document the direct command |
-| R-13 | Safe if test-only | A bounded save policy can drop a pending write | Prove nesting first; any production change needs an owner decision and a defined outcome |
+| R-13 | Safe if test-only | A bounded save policy can drop a pending write | Prove nesting first; G.7 fixes the policy (the lock follows the write lifetime), so only tests land |
 | R-15 | Safe if text-only | Splitting `--purge` into three flags breaks the documented CLI | Keep `--purge`, enumerate the three classes and five paths, and remove the early return at `install-global.ts:1556` so the dry-run prints them |
 | R-16 | Safe with care | The backlog text says 192 proof steps; the endpoint has 193. The generator has no HEAD field | Update the acceptance to the current set; emit HEAD from the generator, never hand-edit |
 | R-17 | Safe | `prove-state-paths.ts` is directly runnable | Point the guide at `bun scripts/prove-state-paths.ts` |
@@ -589,7 +591,7 @@ duplicates, shared root causes, or sequencing constraints.
 | R-25 | Safe with care | The variants differ from the base by more than the missing key: `analyst-beam-free.md` also omits `"git remote -v": allow` (`analyst.md:40`) | Add only the missing permission keys; never copy the whole template |
 | C-1 | Safe | Rewriting the record ledger would mutate live state without evidence of duplication | Document the batch and add a fixture proof; do not compact |
 | C-3 | **Not a repository defect** | `goals/goals.jsonl` is gitignored (`.gitignore:4`); the 38 literals are live state | Owner data cleanup or an explicit disposition; no source gate can cover it |
-| C-7 | Safe | Raising the 2000 ms bound would hide the flake | Ten isolated runs; no code change without a measured cause |
+| C-7 | Safe | The 2000 ms bound belongs to the agent evaluation (G.7); raising it would hide the flake | Ten isolated runs; no code change without a measured cause |
 
 ### D.4 Acceptance corrections applied
 
@@ -646,7 +648,7 @@ executed. No remediation code is implemented at this endpoint.
 | HMAC | Generated lowercase signatures verify; malformed input returns `false` | Mirror the existing `hmacVerify` regex and catch | Preserved |
 | Dependency map | Mixed imports are runtime edges; all files are reported | `isTypeOnly` plus both 300 caps | Preserved if implemented as stated |
 | Purge | `--purge` and the kept agent roster survive | Text and dry-run only | Preserved |
-| Agent permissions | Browser deny for every agent | Add missing keys only; keep model and bash grants | Preserved; the host fallback already denies browser |
+| Agent permissions | Browser allow for every agent; no added deny | Add missing keys only; keep model and bash grants | Preserved; the helper and host fallback both allow the browser (G.6) |
 | Boot repair | JSONC comments and unrelated keys survive | Splice-based edit | Preserved if implemented as stated |
 | Proof gate | Watchdog leaves no temporary proof directory | Synchronous removal before exit | Preserved |
 | Privacy | Every active persisted field is listed | Schema-driven inventory plus transcript policy | Preserved |
@@ -679,15 +681,16 @@ Classification follows the executed path, not the existence of a source file.
 | Generated counts and proof manifest | R-09, R-16, R-19, R-24 | Order: R-18 → R-19/R-24 → R-09 → R-16 |
 | Live project configs | R-11, R-22 | Owner decision first, wording second |
 
-No unresolved conflict remains after the acceptance corrections in D.4. Three
-items stay owner-gated: R-11, R-13 behavior change and R-18 architecture.
+No unresolved conflict remains after the acceptance corrections in D.4. R-11
+and R-18 stay owner-gated. R-13's behavior is decided in G.7; only its
+regression tests remain.
 
 ### E.5 Approval gates before implementation
 
 | Action | Reason |
 | --- | --- |
 | R-11 backfill | Writes existing project configuration files |
-| R-13 policy change | A bounded save policy can drop a pending write |
+| R-13 policy change | Rejected by G.7; a bounded save policy can drop a pending write. Tests only. |
 | R-18 architecture | Adds or formally accepts a `tests/` wing |
 | R-15 flag split | Rejected; would break the documented CLI |
 | C-1 ledger rewrite | Rejected; would mutate live records without evidence |
@@ -708,7 +711,7 @@ items stay owner-gated: R-11, R-13 behavior change and R-18 architecture.
 - REGRESSION: no source behavior changed, so no source regression was possible;
   the DB-maintenance cadence, HMAC writable path, host permission defaults and
   the 193-step proof set were checked as baselines and remain intact.
-- REMAINING ISSUES: 14 open findings, 2 partial, R-11/R-13/R-18 need owner
+- REMAINING ISSUES: 14 open findings, 2 partial, R-11/R-18 need owner
   decisions, and every proposed fix still needs execution evidence.
 - TRIAL: Appendix F records the isolated remediation trial. Its evidence does
   not change this endpoint verdict or the owner gates in E.5. Appendix G
@@ -767,21 +770,21 @@ Evidence levels used below:
 | R-08 | `scripts/gate.ts` | Forced-budget stage fails and leaves zero `tawassul-gate-proofs-*` directories; the exact watchdog `process.exit` branch was not reached | Tested, not verified |
 | R-09 | `docs/features.md`, `docs/architecture.md`, `docs/limitations.md`, `STABILITY.md`, `REMAINING-WORK.md`, `ISSUES.md` | Generated marker drift is rejected and the restored marker is accepted; current-status counts refreshed to 197 files / 194 steps | Tested for generated markers; current-status counts are manual |
 | R-10 | `src/tools/web.ts` | 8-case SSRF probe plus `prove-web-ssrf` 39 assertions (localhost variants, loopback, redirects) | Verified |
-| R-11 | `src/utils/opencode-config.ts` | Splice backfill applied once, comment and unrelated key preserved, respects an existing `true`, idempotent, no duplicate key | Verified in trial; landing stays owner-gated by the paired storage check |
+| R-11 | `src/utils/opencode-config.ts` | Withdrawn by G.8: no backfill is landed, and the trial splice stays out of the tree | Withdrawn |
 | R-12 | `scripts/proof-log-isolate.ts`, `scripts/gate.ts` | Inherited `TAWASSUL_LOG_FILE` replaced with a fresh proof path; `KEEP=1` preserves the gate path | Verified |
-| R-13 | none | Not implemented; the bounded save policy needs an owner decision | Not implemented |
+| R-13 | `scripts/prove-state-manager-release.ts`, `scripts/prove-dropped-persist.ts`, `src/services/state-persistence.ts`, `src/services/event-hub.ts` | G.8 records the policy; the regression tests extend the existing proof files; `STATE_SAVE_HUNG` logs and emits once per waiting caller, keeps waiting and drops nothing | Verified: 25 lock assertions, 19 persistence assertions, and a disabled-watch mutation fails the proof |
 | R-14 | none | Closed at the endpoint | Closed |
 | R-15 | `scripts/install-global.ts` | Help names config, state and data classes and states that the roster is kept; dry-run lists 5 archive paths; old wording absent; roster keep line present | Verified |
-| R-16 | `scripts/gate.ts` | Final transcript records `- head: e97dd20` and the current proof and smoke counts | Verified |
+| R-16 | `scripts/gate.ts` | Final transcript records `- head: b3dae23`, `result: PASS`, 16 fast steps, 194 proof steps across 197 files and 6 smoke steps | Verified |
 | R-17 | `RECOVERY-20261025.md` | Replacement `prove-state-paths` command executed and passed | Verified |
-| R-18 | `docs/architecture.md` | Proof-only architecture recorded as the chosen surface; the standard gate executes it | Implemented only; explicit owner sign-off is not recorded |
+| R-18 | `docs/architecture.md` | Proof-only architecture recorded as the chosen surface and signed off in G.8 with a written criterion; the standard gate executes it | Verified |
 | R-19 | `docs/architecture.md` | Taxonomy published; class counts are not reproduced by a script, and only R-24 carries a seeded-failure assertion | Partial |
 | R-20 | `docs/privacy.md` | Transcript disposition policy and conditional raw-text retention stated | Implemented only; no runtime retention check |
 | R-21 | `AGENTS.md` | Legacy state-import clause removed from the ownership boundary only; independence proof passed in the smoke stage | Verified |
-| R-22 | `ISSUES.md` | E-63 wording corrected to match the splice backfill; upgrade probe starts from an existing config with comments and unrelated keys | Verified after the correction below |
-| R-23 | `ISSUES.md` | E-66 marked pre-remediation with date and method; no live multi-workspace re-measurement | Partial |
+| R-22 | `ISSUES.md` | E-63 corrected in G.8: no backfill exists and none will be added | Corrected |
+| R-23 | `ISSUES.md` | E-66 marked pre-remediation with date and method; the 2026-11-29 nine-workspace slope (`+4.18 MiB/reload`) is recorded at `ISSUES.md:3298-3313` and passes the declared 5 MiB bar; the deterministic `WeakRef` proof is the primary acceptance gate. The 2026-11-30 post-R-03 external RSS series (1,234,148 → 1,167,428 → 1,298,944 kB, VmHWM 1,402,932 kB) is supplementary and stays under the 1,500 MiB cap | Verified against the declared heap-slope limit; no live heap re-instrumentation is ordered |
 | R-24 | `scripts/prove-agent-add-default.ts`, manifest, catalog, shards | `PROOF PASS` across 7 templates; a `deny` to `allow` mutation of the helper now fails the proof; helper restored byte-identically | Verified |
-| R-25 | four workspace agent files | Each file adds exactly `browser: deny` and keeps its model; `opencode debug agents --standalone` reports 43 agents and an effective browser deny for all four variants | Verified |
+| R-25 | four workspace agent files | G.6 replaced the deny landing with `browser: allow`; all 12 workspace agent files and the roster carry it, the host reloaded at 14:35:40 on bundle `a553350cfaa0`, and `opencode debug agents --standalone` shows a browser allow rule for all 43 agents | Verified for the allow rule; the output also carries a constant host-default deny entry for every agent including built-ins, so precedence is not claimed |
 
 ### F.3 Verification results
 
@@ -789,7 +792,10 @@ Evidence levels used below:
   steps. This was re-run after the final documentation correction in F.5.
 - `npm run ci`: exit 0 — fast 16/16 (23,979 ms), proofs 194 steps across 197
   files (467,949 ms), smoke 6/6 (51,767 ms). The transcript identifies HEAD
-  `e97dd20`; the embedded content SHA is `80bb9dd4993c`.
+  `dec2cc7`; the embedded content SHA is `80bb9dd4993c`. Two later commits
+  changed behavior (`fabffcf` browser allow, `b3dae23` analyst fallback), so the
+  proof stage has not seen the current HEAD. (Historical: the current full run is
+  at `b3dae23`; see G.3 and G.9.)
 - The final `ci` ran before the one-sentence E-63 correction in F.5; that
   correction is documentation-only and `gate:fast` was re-run after it.
 - Targeted probes:
@@ -799,9 +805,9 @@ Evidence levels used below:
   - 801-file truncation probe: PASS;
   - phase 3 targeted checks: 0 failures (R-17, R-15, R-12, R-08, R-24
     mutation, R-25 file diff, R-09 stale marker);
-  - host inspection: `opencode debug agents --standalone` under an isolated
-    HOME and XDG set returned 43 agents; the four variants each report
-    `browser` `deny`.
+  - host inspection at the audit endpoint: `opencode debug agents
+    --standalone` under an isolated HOME and XDG set returned 43 agents; the
+    four variants reported `browser` `deny`. G.6 replaces this with `allow`.
 - Two earlier `ci` attempts failed for environment reasons, not code: an
   inherited `XDG_DATA_HOME` broke `prove-d05`, and a scratch HOME hid the host
   binary from `prove-model-failover-e2e`. Both are corrected in F.1.
@@ -846,10 +852,11 @@ and are not trial fixes.
    mixed import. The combined probe reproduced it; the fix adds `(?!type\b)` to
    the runtime import regex and removes the type-only set. Both regex and AST
    modes now keep the edge.
-6. **R-24 proof weakness.** Every template already defines `browser: "deny"`,
-   so mutating the helper default to `allow` changed no observable result. The
-   proof now deletes the key from one template, asserts the fallback returns
-   `deny`, and restores it; the mutation then fails the proof.
+6. **R-24 proof weakness (trial era).** Every template defined `browser:
+   "deny"` at the audit endpoint, so mutating the helper default to `allow`
+   changed no observable result. The proof deletes the key from one template,
+   asserts the fallback returns `allow` (G.6), and restores it; an `allow` to
+   `deny` mutation then fails the proof.
 7. **R-22 wording contradiction.** The trial implemented the R-11 backfill but
    E-63 still said the backfill "is not part of the current boot repairs". The
    sentence now states that the boot repair performs the splice backfill and
@@ -881,7 +888,8 @@ and are not trial fixes.
 - **R-23** has no live multi-workspace measurement after the teardown change.
 - **R-11** is implemented in the trial but may not land before the owner's
   paired storage validation.
-- **R-13** remains owner-gated.
+- **R-13** was owner-gated at the trial endpoint; G.7 now records the policy
+  and leaves only its regression tests.
 - Independent verification is unavailable: `H-2547` is still pending to
   `@tester`, which is unhealthy, and `self_heal` returned an unknown class. All
   results above are self-verified gate evidence.
@@ -891,8 +899,9 @@ and are not trial fixes.
 - STATUS: **IMPLEMENTED AND GREEN IN ISOLATION; NOT VERIFIED FOR LANDING.**
   Sixteen remediations have executed evidence, three are implemented only
   (R-05, R-18, R-20), four are partial (R-08, R-09, R-19, R-23), R-14 is closed
-  at the endpoint, and R-13 is not implemented. The endpoint remains
-  **NOT SAFE / NOT APPROVED** because no fix has landed in the main tree.
+  at the endpoint, and R-13 was not implemented then; G.7 records its policy
+  and leaves only tests. The endpoint remains **NOT SAFE / NOT APPROVED**
+  because no fix has landed in the main tree.
 - CHANGES: 30 modified files and one new proof in the trial copy; the main tree
   still holds only the register and the manifest classification.
 - INTEGRATION: every fix was traced from its caller to its observable result;
@@ -921,7 +930,8 @@ items are:
 
 - **R-11** — writes existing project configuration files; it still needs the
   owner's paired storage check.
-- **R-13** — a bounded save policy can drop a pending write; owner decision.
+- **R-13** — the owner rejected a bounded save policy on 2026-11-30 (G.7);
+  the lock follows the write lifetime. Regression tests are safe to land.
 - **R-18** — choosing the proof-only architecture is an owner decision.
 - **R-22** — no text change was needed, because R-11 did not land and the
   endpoint wording already matches the code.
@@ -964,8 +974,10 @@ multi-workspace re-measurement is still pending.
 
 - `npm run gate:fast`: PASS, 16 of 16 steps, 197 proof files and 194 proof
   steps.
-- `npm run ci`: exit 0 — fast 16/16, proofs 194 steps, smoke 6/6. The generated
-  transcript identifies `e97dd20`.
+- `npm run ci`: exit 0 at `b3dae23` — fast 16/16 (20,245 ms), proofs 194 steps
+  (497,584 ms), smoke 6/6 (53,283 ms). `docs/CI-TRANSCRIPT.md` records
+  `head: b3dae23` and `result: PASS`; the embedded content SHA is `389dd73a8256`,
+  which includes the `STATE_SAVE_HUNG` change, so this run covers it.
 - Main-tree targeted probes: R-01 disabled-init probe PASS (handlers before
   0/0, after first 1/1, after disabled 1/1); R-07 801-file truncation PASS;
   combined probe 37 assertions with zero mismatches (16 consent, 8 SSRF,
@@ -980,23 +992,49 @@ multi-workspace re-measurement is still pending.
 
 ### G.4 Remaining gates
 
-- R-11, R-13 and R-18 need owner decisions before landing.
-- R-08 did not reach the watchdog `process.exit` branch; the step timeout fires
-  first in the forced-budget probe.
-- R-09 still lacks a mechanical check for the current-status counts.
-- R-19 still lacks reproducible class counts and seeded-failure assertions for
-  persistence, consent, cron ownership, teardown and upstream compatibility.
-- R-23 still lacks a live multi-workspace measurement.
-- The R-25 deny contract is withdrawn by G.6; the host reload and the live
-  allow verification are pending.
-- Independent verification remains unavailable: `H-2547` is pending to
-  `@tester`, which is unhealthy.
+- R-11 is withdrawn by G.8 and R-18 is signed off there. R-13's tests and the
+  `STATE_SAVE_HUNG` observability landed and are recorded in G.9, and the full
+  `ci` after that landing passed.
+- R-08 is covered by an exit hook and an executed forced-SIGTERM proof
+  (`prove-gate-budget`, 34 assertions): the gate creates a proof directory,
+  exits 143, leaves zero directories, and kills its step; moving the hook to
+  `beforeExit` fails the proof. The watchdog timer itself is still not forced:
+  the step timeout plus its 5 s grace fires at wall+5 s, before the watchdog at
+  wall+10 s, so the exit hook is the covered guarantee for that branch.
+- R-09 now rejects stale current-status counts: `check-docs` recomputes proof
+  files and steps, smoke steps, tool and skill counts, and the plugin pin; the
+  two mutation receipts are in G.9.
+- R-19's taxonomy and class-to-proof map are published in
+  `docs/architecture.md` with a reproducible 34/155/8 split; the mapped proofs
+  carry the executed assertions, and G.9 holds the seeded-failure receipts for
+  the lock and retention paths. No new mutation was added for consent, cron,
+  teardown or upstream in this round.
+- R-23 is verified against its declared metric: the post-GC heap slope bar is
+  5 MiB per reload, the recorded nine-workspace series is `+4.18 MiB`, and the
+  deterministic `WeakRef` proof is the primary gate. The post-R-03 external RSS
+  series in G.9 is supplementary and stays under the 1,500 MiB cap.
+- R-25 is verified for the allow rule after the host reload; the host's
+  permission precedence is not proven by `debug agents`, which lists a constant
+  default deny next to the allow rule.
+- Independent verification is complete: `H-2547` returned SAFE after a
+  read-only pass by OpenCode's built-in `general` agent. The `@tester`,
+  `@reviewer` and `@reviewer-gemini` routes were trapped by the R-31958
+  auto-pause, so the built-in route was used and disclosed. The verifier
+  confirmed C-7 (ten clean runs), R-08 (34 assertions plus the `beforeExit`
+  mutation), R-09 (stale counts and pin rejected), the 34/155/8 R-19 census and
+  its mapped proofs, and the retention proofs (139 assertions, 317 deleted /
+  3 kept). It found one documentation overclaim (a consent-bypass receipt that
+  did not exist), which was corrected before the re-check returned SAFE.
 
 ### G.5 Status
 
-The endpoint verdict remains **NOT SAFE / NOT APPROVED at `e97dd20`**. The safe
-subset is applied in the landing commit on top of it and is green in the main
-tree; a fresh audit at that commit is required before the verdict can change.
+The endpoint verdict is fixed at `e97dd20`: **NOT SAFE / NOT APPROVED**. The
+post-endpoint work has since been reviewed and re-run: five independent analyst
+reviews, the isolated experiments in G.9, and a full `ci` at `b3dae23` (197 proof
+files, 194 steps, 6 smoke steps; transcript `head: b3dae23`). A release verdict
+is still **NOT SAFE**, because the remaining gates in G.4 and the independent
+verification (`H-2547`) are open; it changes only when those close and the owner
+signs off.
 
 ### G.6 Owner correction — browser access for every agent (2026-11-30)
 
@@ -1024,6 +1062,97 @@ derived variant allow the browser; a template without the key falls back to
 allow.
 
 Evidence: `check:config` OK, `check:agents` OK (8 bases, 0 drifted), the three
-agent proofs pass, and the full `ci` on the correction tree is green. The
-workspace `*.md` files and `opencode.json` are gitignored; the host must be
-reloaded before the allow takes effect in a live session.
+agent proofs pass, and `npm run gate:fast` is green on the correction tree
+(16/16). A full `ci` at the release HEAD is still required. The workspace
+`*.md` files and `opencode.json` are gitignored; the host must be reloaded
+before the allow takes effect in a live session.
+
+### G.7 Owner decisions recorded 2026-11-30
+
+| Decision | Effect in this register |
+| --- | --- |
+| No agent loses a capability it has today; the feature surface is not narrowed again | The G.6 `browser: allow` contract stays. The F-17 and R-25 acceptance lines now require allow, and no future acceptance may require a new deny. The repeated reviews of this surface had no written record before; G.6 and this row are that record. |
+| The 2000 ms boot bound belongs to the agent evaluation, not to the owner | C-7 keeps the bound. It may not be raised to make a run pass, and it is not an owner threshold that can be renegotiated. The figure does not apply to the state lock. |
+| The state lock follows the write lifetime | R-13 holds the lock for the whole write task and releases it when the write completes. A bounded save policy that drops a pending write is rejected. Regression tests are the only remaining R-13 work. |
+
+These decisions supersede the earlier R-13 bounded-save wording, the R-25
+browser-deny acceptance and the trial-era rows that describe them. They do not
+change the endpoint verdict.
+
+### G.8 Owner decisions recorded 2026-11-30 (second sitting)
+
+| Decision | Effect in this register |
+| --- | --- |
+| The global `opencode.jsonc` is never modified | This is a standing rule. R-11's backfill is withdrawn, not deferred: no repair writes `experimental.part_rows` into an existing file. The fresh seed at `src/utils/opencode-config.ts:527` stays the only `part_rows` write, and it applies only when no config exists yet. R-22 and E-63 are corrected to say so; F-14 and Q-02 close as withdrawn. The trial splice is not landed. |
+| R-13 takes the blend | (a) Regression tests extend `scripts/prove-state-manager-release.ts` with no new file and no count change: same-owner nesting does not release the outer lock, the outer lock survives the internal `saveWithRevision` acquisition, a slow but completing write keeps the lock, and a mutation that releases early fails the proof. (b) Observability is approved: a save that waits past a declared threshold emits `STATE_SAVE_HUNG` (log plus event) and keeps waiting. No write is dropped, no wall-clock bound is placed on the write lifetime, and the acquisition wait stays bounded as it is today. This row amends the G.7 sentence "regression tests are the only remaining R-13 work"; the policy itself does not change. |
+| R-18 takes the mixed option | Proof-only is the accepted test surface with a written criterion: a proof declares its claim, fails when the defect is present, and runs as a single file under the standard gate. No `tests/` directory is created. The decision reopens only if a defect class cannot be expressed as a proof under that criterion, and only by an explicit owner order. |
+| The remaining items take the review blend | C-1: a replay-detection proof plus an origin note, no live rewrite. C-3: a disposition and a corrected count, no historical rewrite. C-6/G6: historical with a `status` receipt. C-7: ten isolated runs, the bound unchanged, the constant's owner recorded. R-23: the 2026-11-29 measurement is cited and the post-R-03 run is folded into the host refresh. R-25: reload and live verification. G1: proof. G4: demoted to documentation debt until per-cluster receipts exist. G5: satisfied by the isolated `ci`. |
+
+Every row above that claims a verification is backed by an isolated experiment
+recorded in G.9. A claim the experiment does not cover stays `needs evidence`.
+If the chosen option breaks the code or a feature, the alternative recorded in
+the review synthesis is tried and G.9 records which one landed.
+
+### G.9 Isolated experiments (2026-11-30)
+
+Every row is a command that ran in this tree, not an inference.
+
+| Experiment | Command | Result |
+| --- | --- | --- |
+| R-13 lock lifetime | `bun scripts/prove-state-manager-release.ts` | PASS, 25 assertions: a same-owner nested acquisition is refused and does not release the outer lock; the outer lock survives the internal `saveWithRevision` acquisition and is released when the write completes; an early release is observable by the next owner; a 900 ms ttl is renewed past its original expiry by the heartbeat. |
+| R-13 seeded mutation | `releaseStateLock()` replaced with an unconditional `releaseLock()` in the `finally` of `saveWithRevision`, then restored | The mutated run exits 1 and fails exactly at "the outer lock survives the internal save acquisition"; the restored run passes 25 assertions and exits 0; `git diff --stat` for `StateManager.ts` is empty after the restore. |
+| G1 replay detection | `bun scripts/prove-record-search.ts` | PASS, 58 assertions: a live-shaped 34-row batch with cycling titles lands once; a same-id replay adds nothing across three passes; the batch holds no duplicate content under distinct ids; a content replay under fresh ids is detected (34 duplicated signatures, 68 rows kept). |
+| R-11 no backfill | `bun scripts/prove-first-boot-seed.ts` | PASS: an existing `opencode.jsonc` with a comment and an unrelated key keeps both, receives the agent-permissions repair, and gains no `part_rows` key; the parsed file has no `experimental.part_rows`. |
+| DB retention anchors (owner-directed) | `bun scripts/prove-db-retention.ts` | PASS: a dormant session keeps its newest three messages on both the legacy `message`/`part` schema and the v2 `session_message` schema; history beyond the three anchors is pruned, the pruned part cascades, and active sessions are untouched. The proof string is "three session anchors". |
+| C-7 boot budget, 17 isolated runs | `bun scripts/prove-boot-budget.ts` repeated | Samples 712, 724, 730, 755, 769, 773, 785, 804, 811, 832, 876, 902, 909, 1053, 1142, 1162, 1794 ms; min 712, median 811, max 1794; the maximum sits within 10% of the 2000 ms bound. One of the 20 total runs printed PROOF PASS and exited 1; it did not reproduce in the next 8 runs. The bound was not raised. |
+| C-3 live-state count | `grep` over `goals/goals.jsonl` | 38 matches of the same detail string across 38 of 188 snapshot rows of `G-001`; the file is gitignored and outside the gate's scan dirs. Disposition: leave it, no rewrite. |
+| C-6 status receipt | `status` and `report @reviewer` on 2026-11-30 | No agent-error section; `H-2547` is the only pending handoff; the reviewer has no recorded activity. Marked historical. |
+| R-13 hung-save watch | `bun scripts/prove-dropped-persist.ts` | PASS, 19 assertions: a save awaited past a 40 ms threshold emits `STATE_SAVE_HUNG` exactly once while the write is still in progress, logs "still waiting, no write is dropped", keeps waiting, then writes its own generation; both dirty generations reach the persisted revision and no write is dropped. |
+| R-13 hung-save mutation | `startHungWatch()` replaced with an early `return null`, then restored | The mutated run exits 1 and fails exactly at "the waiting save emits STATE_SAVE_HUNG while the write is still in progress"; the restored run passes 19 assertions and exits 0; the source diff carries only the intended watch, union member and call sites. |
+| DB retention mutation | `ANCHOR_KEEP` set to 1, then restored | The mutated run exits 1 and fails exactly at "the third-newest old message survives"; the restored run passes and the script is byte-identical to the saved copy. |
+| DB retention overlap | `bun scripts/prove-portability.ts`, `bun scripts/prove-db-lock.ts`, `bun scripts/prove-db-scheduler.ts`, `bun scripts/prove-global-install.ts`, `bun scripts/prove-guard-matrix.ts` | PASS: the macOS-like 320-message/single-session prune now deletes 317 and keeps 3 (26 assertions, was 319/1); the lock proof passes 26 assertions, the scheduler 128, the global installer passes, and the generation guard 22. No other proof asserted a one-anchor count; `PLAN-DB-INSTALL.md` is a closed 2026-10-29 record and was not rewritten. |
+| Full `ci` at HEAD | `npm run ci` | PASS at `b3dae23`: fast 16/16 (20,245 ms), proofs 194 steps (497,584 ms), smoke 6/6 (53,283 ms); `docs/CI-TRANSCRIPT.md` records `head: b3dae23`, `result: PASS`, embedded content SHA `389dd73a8256`. |
+| Host reload (R-25) | `npm run host:refresh` | OK: live bundle `a553350cfaa0` matches the entry, fresh init 2026-11-30T14:35:40.970Z, service pid 5410 unchanged; `-- --verify-only` passes afterwards. Before the reload the live bundle was `71e628c76dba`. |
+| Live roster (R-25) | `opencode-cli debug agents --standalone` | 43 agents; every plugin-managed agent carries a `browser: allow` rule and the 12 workspace files carry `browser: allow`; a constant host-default `browser: deny` entry also appears for every agent, built-ins included (build, plan, explore, general), so the output proves the allow rule is present, not how the host orders it. |
+| R-23 post-R-03 external RSS | three `npm run host:refresh` reloads, `/proc/5410/status` 20 s after each | Pre-reload baseline 1,083,148 kB; samples 1,234,148 → 1,167,428 → 1,298,944 kB; three-point slope `(s3 - s1) / 2` = `+32,398 kB` ≈ `+31.6 MiB` per reload over one location; VmHWM 1,402,932 kB stays under the 1,500 MiB cap. RSS is not GC-normalized and the 2026-11-29 figure was post-GC heap, so this series is supplementary; acceptance stays on the post-GC heap slope against the 5 MiB bar with the `WeakRef` proof as the primary gate. |
+| Isolation boundary | `PASS global-boot` and `PASS independence-boot` inside `npm run ci` | The flat global file is installed into an isolated HOME only; a global-scope boot leaves the workspace config byte-identical and seeds no workspace agent files; `install:global` was not run against the real HOME, and the live host reload used this tree's project entry. |
+| Fast gate | `npm run gate:fast` | PASS 16/16, 197 proof files, 194 proof steps, 21,299 ms. |
+| C-7 exit code, ten isolated runs | `bun scripts/prove-boot-budget.ts` repeated after the explicit exit | PASS, ten consecutive rc=0 runs: 697, 709, 742, 751, 762, 782, 800, 803, 807, 993 ms; median 772, max 993, bound 2000 ms unchanged. The success path now ends with `process.exit(0)` and the failure path with `process.exit(1)`; a synthetic late rejection after `PROOF PASS` reproduced the old rc=1, and the explicit exit removes that path. A 1 ms bound mutation exits 1 and the file is restored byte-identical. |
+| R-08 watchdog cleanup | `bun scripts/prove-gate-budget.ts`, 34 assertions, forced SIGTERM on a live `proofs` stage | PASS: the gate creates a `tawassul-gate-proofs-*` directory, exits 143 on SIGTERM, leaves zero such directories, and kills its step. A `process.on("exit")` hook removes the directory synchronously on every exit; moving the hook to `beforeExit` makes the proof exit 1 at "leaves no proof log directory", and the file is restored byte-identical. The wall-budget timer itself is not directly forced: the step timeout plus its 5 s grace fires at wall+5 s, before the watchdog at wall+10 s, so a forced-budget run cannot reach it; the exit hook covers that branch by construction. |
+| R-09 current-status gate | `node scripts/check-docs.mjs` plus two mutations | PASS: the gate recomputes proof files and steps, smoke steps, tool and skill counts, and the `@opencode/plugin` pin from the tree. It rejects `193` isolated proofs against 194, and `2.4.2`/`196` against 2.4.3/197; both files are restored byte-identical. |
+| R-19 proof taxonomy | `docs/architecture.md` verification surface plus its census command | The 197 proof files split 34 runtime process / 155 hybrid / 8 static; the five high-risk paths map to executed proofs, and the lock and retention seeded-failure receipts are in this table. Documentation only; no code change. |
+| H-2547 independent verification | Built-in `general` agent, read-only, two passes (verdict, then a re-check after one correction) | VERDICT: SAFE. Confirmed C-7 ten clean runs, R-08 34 assertions plus the `beforeExit` mutation, R-09 stale-count and pin rejections, the 34/155/8 R-19 census and its mapped proofs, and retention at 139 assertions with 317 deleted / 3 kept. Found one documentation overclaim (a consent-bypass receipt that did not exist); the architecture doc and G.4 were corrected and the re-check returned SAFE. The verifier changed no repository file; 20 modified files, 0 untracked. Residual risks: no full `ci` on the uncommitted tree, the C-7 explicit exit masks late post-pass rejections, the R-08 wall watchdog is covered by construction, R-09 checks current-status documents only, and three-anchor retention adds two rows per dormant session by design. |
+
+The three-anchor change trades two extra retained messages per dormant session
+for reopening context. The tool/reasoning rewrite still scans every old
+`session_message` by age, independent of anchor status, so oversized `read`
+results and reasoning in the two extra anchors are still replaced; the legacy
+`message`/`part` schema has no such rewrite, so its extra anchors keep their
+rows. Active sessions and sessions with three or fewer old messages are
+unchanged. The floor is bounded per session, not per database, so the extra
+retention scales with the dormant session count; it remains below the events
+and tool payloads the lane already bounds.
+
+The C-7 spread (712-1794 ms, median 811) is the evidence for the sampling
+defect: a single cold sample is not a stable release threshold. The median of
+the same runs is well below the bound while the maximum is within 10% of it.
+The constant at `scripts/prove-boot-budget.ts:23` stays owned by the agent
+evaluation per G.7; this section records the spread and does not change the
+bound.
+
+R-13 (b), the `STATE_SAVE_HUNG` observability, landed with G.9. The watch covers
+both waits (`persistThrough` and the concurrent guard in `doSave`), fires once
+per waiting caller at the declared 5 s threshold, logs and emits, and never
+interrupts the wait. The proof lowers the threshold to 40 ms on its own instance;
+production keeps 5 s.  The item is verified in the matrix above, and the full
+`ci` at embedded content SHA `389dd73a8256` ran the proofs and smoke with it.
+
+With the C-7, R-08, R-09 and R-19 rows above, those criteria are met on this
+tree: the boot bound is unchanged and the ten runs are clean, the watchdog exit
+path is covered by an executed exit-hook proof, stale current-status counts are
+mechanically rejected, and the taxonomy map is published. R-25 stays qualified
+by host ordering. Independent verification (`H-2547`) returned SAFE and is
+recorded in G.9; a commit of this tree and a full `ci` at that commit remain.
+The verifier's caveats (no full ci yet, the C-7 exit masking late rejections,
+the R-08 watchdog covered by construction, and R-09 limited to current-status
+documents) stay open as noted.

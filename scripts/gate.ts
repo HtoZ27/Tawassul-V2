@@ -235,6 +235,15 @@ process.on("SIGTERM", () => {
   process.exit(143);
 });
 
+process.on("exit", () => {
+  if (activeProofLogDir === null) return;
+  const dir = activeProofLogDir;
+  activeProofLogDir = null;
+  try {
+    rmSync(dir, { recursive: true, force: true });
+  } catch {}
+});
+
 function runChild(argv: string[], env: NodeJS.ProcessEnv, timeoutMs: number): Promise<ChildOutcome> {
   return new Promise((resolve) => {
     const started = Date.now();

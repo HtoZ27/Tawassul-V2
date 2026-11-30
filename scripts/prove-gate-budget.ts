@@ -1,6 +1,6 @@
 import "./proof-log-isolate.ts";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -82,6 +82,19 @@ async function waitGone(pid: number, timeoutMs: number): Promise<boolean> {
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
   return processGone(pid);
+}
+
+function gateProofDirs(root: string): string[] {
+  return readdirSync(root).filter((name) => name.startsWith("tawassul-gate-proofs-"));
+}
+
+async function waitForFile(file: string, timeoutMs: number): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (existsSync(file)) return true;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  return existsSync(file);
 }
 
 const hangScript = [
@@ -218,6 +231,70 @@ try {
   assert(existsSync(inheritPid), "the inheriting step recorded its grandchild");
   const inheritChild = Number.parseInt(readFileSync(inheritPid, "utf-8"), 10);
   assert(await waitGone(inheritChild, 5_000), "the step's inherited-stdio grandchild is reaped");
+
+  const proofTmp = mkdtempSync(join(work, "tmp-"));
+  const proofMarker = join(work, "proof-step.pid");
+  const proofBudget = join(work, "proofs-budget.json");
+  writeFileSync(
+    proofBudget,
+    `${JSON.stringify({ version: 1, stages: { proofs: { wallMs: 60_000 } } }, null, 2)}\n`,
+  );
+  const proofStep = [
+    'const { writeFileSync } = require("node:fs");',
+    "writeFileSync(process.env.PIDFILE, String(process.pid));",
+    'process.on("SIGTERM", () => {});',
+    "setInterval(() => {}, 1000);",
+  ].join("\n");
+  const proofManifest = join(work, "proofs-manifest.json");
+  writeFileSync(
+    proofManifest,
+    `${JSON.stringify(
+      {
+        proofs: [
+          {
+            name: "slow-proof",
+            cmd: [process.execPath, "-e", proofStep],
+            env: { PIDFILE: proofMarker },
+            timeoutMs: 60_000,
+          },
+        ],
+      },
+      null,
+      2,
+    )}\n`,
+  );
+  const gate = spawn(process.execPath, ["scripts/gate.ts", "proofs", "--only", "slow-proof"], {
+    cwd: repo,
+    env: {
+      ...process.env,
+      TAWASSUL_GATE_MANIFEST_FILE: proofManifest,
+      TAWASSUL_GATE_BUDGET_FILE: proofBudget,
+      TMPDIR: proofTmp,
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let gateOutput = "";
+  gate.stdout?.on("data", (chunk: Buffer) => {
+    gateOutput += chunk.toString();
+  });
+  gate.stderr?.on("data", (chunk: Buffer) => {
+    gateOutput += chunk.toString();
+  });
+  const gateExit = new Promise<number | null>((resolve) => {
+    gate.once("exit", (code) => resolve(code));
+  });
+  assert(await waitForFile(proofMarker, 20_000), "the terminated gate starts its proof step");
+  assert(gateProofDirs(proofTmp).length === 1, "the terminated gate creates a proof log directory");
+  gate.kill("SIGTERM");
+  const gateCode = await gateExit;
+  assert(gateCode === 143, `the terminated gate exits 143 on SIGTERM (${String(gateCode)})\n${gateOutput}`);
+  const leaked = gateProofDirs(proofTmp);
+  assert(
+    leaked.length === 0,
+    `the terminated gate leaves no proof log directory (${leaked.join(", ") || "none"})\n${gateOutput}`,
+  );
+  const stepPid = Number.parseInt(readFileSync(proofMarker, "utf-8"), 10);
+  assert(await waitGone(stepPid, 5_000), "the terminated gate kills its proof step");
 
   console.log(`PROOF PASS: the gate enforces its stage budgets and step timeouts and fails closed (${passed} assertions)`);
 } finally {

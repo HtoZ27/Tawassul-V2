@@ -1,6 +1,6 @@
 # Tawassul V2 — Issue Register
 
-Status date: 2026-11-30 · Gate: `npm run ci` rc=0 (3 isolated stages, 197 proof files / 194 proof steps, 6 smoke steps, transcript in `docs/CI-TRANSCRIPT.md`)
+Status date: 2026-11-30 · Last full `ci`: rc=0 at `b3dae23` (3 isolated stages, 197 proof files / 194 proof steps, 6 smoke steps, transcript in `docs/CI-TRANSCRIPT.md`, embedded content SHA `389dd73a8256`, which covers the `STATE_SAVE_HUNG` change).
 Real global install: not performed (owner declined on 2026-10-29; isolated sandbox validation only; see I-01).
 Active P0: none open — E-12 (state writes reported before they happen) and
 E-13 (a rejected state file replaced by an older backup) are resolved. The
@@ -3178,8 +3178,8 @@ paired storage check on the live host.
 
 `prove-first-boot-seed` asserts `experimental.part_rows` is exactly `false`.
 An existing config is not rewritten at boot, so an upgraded install keeps the
-host default until a boot repair backfills the flag; that repair needs a
-paired storage check.
+host default. There is no `part_rows` backfill and none will be added: the
+global `opencode.jsonc` is never modified (owner rule, audit register G.8).
 
 ### E-64 2.4.0 adds `codemode` and `video` idle kinds — adopted (2026-11-24)
 
@@ -3310,6 +3310,18 @@ cleared on the first GC pass. RSS read externally was 1196 MiB at start and
 1500 MiB cap. Caveats: the wave rebuilt nine instances, a superset of the
 seven-workspace bar, and the third interval alone was `+7.33` MiB, so the
 series is not flat even though the pre-registered three-point metric passes.
+**§8a post-R-03 check (2026-11-30).** After the R-03 teardown changes, this
+tree's live host reloaded three times on bundle `a553350cfaa0` (host 2.4.3, pid
+5410). External RSS 20 s after each reload: 1,234,148 -> 1,167,428 -> 1,298,944
+kB, a three-point slope of `+32,398 kB` or about `+31.6 MiB` per reload for
+this one location; the pre-reload baseline was 1,083,148 kB and VmHWM
+1,402,932 kB stayed under the 1,500 MiB cap. This is RSS, not post-GC heap,
+each reload re-evaluated one entry instead of the nine-entry wave, so the series
+is not comparable to the `+4.18 MiB` figure above. It is supplementary
+evidence only: acceptance stays on the post-GC heap slope against the declared
+5 MiB bar, with the deterministic `WeakRef` proof as the primary gate, and the
+memory fix is complete per the owner decision.
+
 The deterministic `WeakRef` proof remains the primary acceptance gate.
 
 Upstream matches (searched 2026-11-24): the same retention family is already

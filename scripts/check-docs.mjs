@@ -197,6 +197,47 @@ for (const name of [...PUBLIC_ENV, ...INTERNAL_ENV]) {
   if (!envSeen.has(name)) fail("scripts/docs-env.json", `stale environment variable (${name})`);
 }
 
+const packageJson = JSON.parse(readFileSync(resolve(repo, "package.json"), "utf8"));
+const pluginPin = String(
+  packageJson.devDependencies?.["@opencode/plugin"] ??
+    packageJson.dependencies?.["@opencode/plugin"] ??
+    "",
+).match(/\d+\.\d+\.\d+/)?.[0];
+const gateManifest = JSON.parse(readFileSync(resolve(repo, "scripts/gate-manifest.json"), "utf8"));
+const proofFiles = readdirSync(resolve(repo, "scripts")).filter(
+  (file) => file.startsWith("prove-") && file.endsWith(".ts"),
+).length;
+const statusCounts = {
+  proofFiles: String(proofFiles),
+  proofSteps: String(gateManifest.proofs.length),
+  smokeSteps: String(gateManifest.smoke.length),
+  tools: String(new Set(toolNames).size),
+  skills: String(skillsManifest.skills.length),
+  host: pluginPin ?? "missing",
+};
+const currentStatusChecks = [
+  ["docs/features.md", /\|\s*(\d+)\s+isolated proofs\s*\|/, [statusCounts.proofSteps], "isolated proofs"],
+  ["docs/architecture.md", /(\d+)-tool surface/, [statusCounts.tools], "tool surface"],
+  ["docs/architecture.md", /registers the (\d+) manifest skills/, [statusCounts.skills], "manifest skills"],
+  ["STABILITY.md", /(\d+) proof steps\s+across\s+(\d+) files/, [statusCounts.proofSteps, statusCounts.proofFiles], "proof steps and files"],
+  ["STABILITY.md", /`@opencode\/plugin`\s+(\d+\.\d+\.\d+),\s+(\d+) tools/, [statusCounts.host, statusCounts.tools], "host pin and tools"],
+  ["ISSUES.md", /(\d+) proof files \/ (\d+) proof steps, (\d+) smoke steps/, [statusCounts.proofFiles, statusCounts.proofSteps, statusCounts.smokeSteps], "proof and smoke counts"],
+  ["REMAINING-WORK.md", /fast 16\/16, (\d+) proof files,\s+(\d+) proofs-stage steps, (\d+) smoke steps/, [statusCounts.proofFiles, statusCounts.proofSteps, statusCounts.smokeSteps], "proof and smoke counts"],
+  ["REMAINING-WORK.md", /`@opencode\/plugin` (\d+\.\d+\.\d+)/, [statusCounts.host], "host pin"],
+];
+for (const [file, pattern, expected, label] of currentStatusChecks) {
+  const text = readFileSync(resolve(repo, file), "utf8");
+  const match = text.match(pattern);
+  if (!match) {
+    fail(file, `missing current-status ${label}`);
+    continue;
+  }
+  const actual = match.slice(1);
+  if (actual.length !== expected.length || actual.some((value, index) => value !== expected[index])) {
+    fail(file, `stale current-status ${label}: ${actual.join("/")} (expected ${expected.join("/")})`);
+  }
+}
+
 if (findings.length > 0) {
   console.error(`check-docs: ${findings.length} problem(s)`);
   for (const finding of findings) console.error(`  - ${finding}`);

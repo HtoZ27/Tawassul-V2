@@ -623,6 +623,7 @@ type RebaseSnapshot = () => void;
 export class StatePersistence {
   saveTimeout: ReturnType<typeof setTimeout> | null = null;
   saveDirty = false;
+  saveHungThresholdMs = 5000;
   private saveInProgress = false;
   private _saveCompletionResolve: (() => void) | null = null;
   private _saveCompletionPromise: Promise<void> | null = null;
@@ -710,7 +711,7 @@ export class StatePersistence {
       if (this.disposing || this.persistedGeneration >= target) return;
       if (this.saveInProgress) {
         const inFlight = this._saveCompletionPromise;
-        if (inFlight) await inFlight;
+        if (inFlight) await this.awaitInFlight(inFlight);
         if (this.persistedGeneration >= target) return;
         continue;
       }
@@ -724,6 +725,39 @@ export class StatePersistence {
       }
     }
     logger.warn(`saveState: gave up after ${StatePersistence.MAX_AWAITED_SAVES} attempts; on-disk state may be stale`);
+  }
+
+  private startHungWatch(): (() => void) | null {
+    const threshold = this.saveHungThresholdMs;
+    if (!(threshold > 0)) return null;
+    const startedAt = Date.now();
+    const fire = (): void => {
+      const waitedMs = Date.now() - startedAt;
+      logger.warn(
+        `saveState: an in-flight save has been awaited for ${waitedMs}ms (threshold ${threshold}ms); still waiting, no write is dropped`,
+      );
+      this.ctx.eventHub.emit({ type: "STATE_SAVE_HUNG", payload: { type: "awaited", waitedMs } });
+    };
+    const handle = this.timers
+      ? this.timers.setTimeout(fire, threshold)
+      : (() => {
+          const t = setTimeout(fire, threshold);
+          if (t?.unref) t.unref();
+          return t;
+        })();
+    return () => {
+      if (this.timers) this.timers.clear(handle);
+      else clearTimeout(handle);
+    };
+  }
+
+  private async awaitInFlight(inFlight: Promise<void>): Promise<void> {
+    const stopHungWatch = this.startHungWatch();
+    try {
+      await inFlight;
+    } finally {
+      stopHungWatch?.();
+    }
   }
 
   
@@ -890,7 +924,7 @@ export class StatePersistence {
     
     if (this.saveInProgress) {
       this.markDirty();
-      if (this._saveCompletionPromise) await this._saveCompletionPromise;
+      if (this._saveCompletionPromise) await this.awaitInFlight(this._saveCompletionPromise);
       return;
     }
     let savedCleanly = false;

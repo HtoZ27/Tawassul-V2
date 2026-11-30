@@ -77,9 +77,13 @@ sqlite(
   INSERT INTO session_v2 VALUES ('s-new');
   INSERT INTO message VALUES ('m-old', 's-old', ${old});
   INSERT INTO message VALUES ('m-old2', 's-old', ${old2});
+  INSERT INTO message VALUES ('m-old3', 's-old', ${old - 86400000});
+  INSERT INTO message VALUES ('m-old4', 's-old', ${old - 2 * 86400000});
   INSERT INTO message VALUES ('m-new', 's-new', ${now});
   INSERT INTO part VALUES ('p-old', 'm-old');
   INSERT INTO part VALUES ('p-old2', 'm-old2');
+  INSERT INTO part VALUES ('p-old3', 'm-old3');
+  INSERT INTO part VALUES ('p-old4', 'm-old4');
   INSERT INTO part VALUES ('p-new', 'm-new');
   INSERT INTO event VALUES ('e1', 's-old', 1, 't', '{}', ${old});
   INSERT INTO event VALUES ('e2', 's-old', 2, 't', '{}', ${old});
@@ -169,12 +173,15 @@ assert(full.includes("session_v2=1, session=1"), "backup probe counts both sessi
 assert(full.includes("deleted 2 rows"), "full run applies bounded event retention (--event-delete)");
 assert(full.includes("event rows after: 2"), "full run reports the kept rows after retention");
 assert(sqlite(db, "SELECT count(*) FROM event;") === "2", "full run keeps the newest per aggregate");
-assert(sqlite(db, "SELECT count(*) FROM message WHERE id='m-old';") === "0", "old message is pruned");
-assert(sqlite(db, "SELECT count(*) FROM message WHERE id='m-old2';") === "1", "the session anchor (newest old message) survives");
-assert(sqlite(db, "SELECT count(*) FROM message WHERE session_id='s-old';") === "1", "the dormant session keeps exactly one message");
+assert(sqlite(db, "SELECT count(*) FROM message WHERE id='m-old4';") === "0", "history beyond the three anchors is pruned");
+assert(sqlite(db, "SELECT count(*) FROM message WHERE id='m-old3';") === "1", "the third-newest old message survives");
+assert(sqlite(db, "SELECT count(*) FROM message WHERE id='m-old2';") === "1", "the newest old message survives");
+assert(sqlite(db, "SELECT count(*) FROM message WHERE id='m-old';") === "1", "the second-newest old message survives");
+assert(sqlite(db, "SELECT count(*) FROM message WHERE session_id='s-old';") === "3", "the dormant session keeps exactly three messages");
 assert(sqlite(db, "SELECT count(*) FROM message WHERE id='m-new';") === "1", "fresh message is kept");
-assert(sqlite(db, "SELECT count(*) FROM part WHERE id='p-old';") === "0", "old part cascades with its message");
-assert(sqlite(db, "SELECT count(*) FROM part WHERE id='p-old2';") === "1", "the anchor message keeps its part");
+assert(sqlite(db, "SELECT count(*) FROM part WHERE id='p-old4';") === "0", "the pruned part cascades with its message");
+assert(sqlite(db, "SELECT count(*) FROM part WHERE id='p-old3';") === "1", "each anchor message keeps its part");
+assert(sqlite(db, "SELECT count(*) FROM part WHERE id='p-old2';") === "1", "the newest anchor keeps its part");
 assert(sqlite(db, "SELECT count(*) FROM part WHERE id='p-new';") === "1", "fresh part is kept");
 assert(sqlite(db, "SELECT count(*) FROM session;") === "1", "sessions are never deleted");
 assert(sqlite(db, "SELECT count(*) FROM session_v2;") === "1", "v2 sessions are never deleted");
@@ -237,6 +244,8 @@ sqlite(
   INSERT INTO session_v2 VALUES ('v-old'), ('v-new');
   INSERT INTO session_message VALUES ('vm-old', 'v-old', 'text', 1, ${old}, ${old}, '{}');
   INSERT INTO session_message VALUES ('vm-old2', 'v-old', 'text', 2, ${old2}, ${old2}, '{}');
+  INSERT INTO session_message VALUES ('vm-old3', 'v-old', 'text', 3, ${old - 86400000}, ${old - 86400000}, '{}');
+  INSERT INTO session_message VALUES ('vm-old4', 'v-old', 'text', 4, ${old - 2 * 86400000}, ${old - 2 * 86400000}, '{}');
   INSERT INTO session_message VALUES ('vm-new', 'v-new', 'text', 1, ${now}, ${now}, '{}');
   INSERT INTO project VALUES ('p1');
   INSERT INTO permission VALUES ('perm1');
@@ -248,9 +257,11 @@ const v2check = run(["--db", v2db, "--check", "--prune-days", "90", "--ignore-lo
 assert(v2check.includes("v2 1 messages"), "check mode measures the v2 session_message delta");
 const v2full = run(["--db", v2db, "--prune-days", "90", "--backup-dir", v2backups, "--ignore-low-ram"]);
 assert(v2full.includes("history schema: message=0 session_message=1"), "v2-only schema is detected without message/part");
-assert(v2full.includes("session_message=3"), "backup probe counts v2 history rows");
-assert(sqlite(v2db, "SELECT count(*) FROM session_message WHERE id='vm-old';") === "0", "old v2 message is pruned");
-assert(sqlite(v2db, "SELECT count(*) FROM session_message WHERE id='vm-old2';") === "1", "the v2 session anchor survives");
+assert(v2full.includes("session_message=5"), "backup probe counts v2 history rows");
+assert(sqlite(v2db, "SELECT count(*) FROM session_message WHERE id='vm-old4';") === "0", "old v2 history beyond the three anchors is pruned");
+assert(sqlite(v2db, "SELECT count(*) FROM session_message WHERE id='vm-old';") === "1", "the third-newest v2 message survives");
+assert(sqlite(v2db, "SELECT count(*) FROM session_message WHERE id='vm-old2';") === "1", "the newest v2 message survives");
+assert(sqlite(v2db, "SELECT count(*) FROM session_message WHERE session_id='v-old';") === "3", "the v2 session keeps exactly three messages");
 assert(sqlite(v2db, "SELECT count(*) FROM session_message WHERE id='vm-new';") === "1", "fresh v2 message is kept");
 assert(sqlite(v2db, "SELECT count(*) FROM session_v2;") === "2", "v2-only prune keeps every session");
 assert(sqlite(v2db, "SELECT count(*) FROM project;") === "1", "project row survives maintenance");
@@ -260,7 +271,7 @@ assert(sqlite(v2db, "SELECT count(*) FROM migration;") === "1", "migration row s
 const v2backupFiles = readdirSync(v2backups).filter((name) => name.endsWith(".db"));
 assert(v2backupFiles.length === 1, "v2-only run writes one backup");
 const v2backupPath = join(v2backups, v2backupFiles[0] ?? "");
-assert(sqlite(v2backupPath, "SELECT count(*) FROM session_message;") === "3", "v2 backup carries every history row");
+assert(sqlite(v2backupPath, "SELECT count(*) FROM session_message;") === "5", "v2 backup carries every history row");
 const cap = runFail(["--db", v2db, "--event-only", "--cap-bytes", "1", "--ignore-low-ram"]);
 assert(cap.status === 9, "event-only exits 9 when the cap remains");
 assert(cap.output.includes("cap remains"), "cap refusal names the remaining cap");
@@ -393,7 +404,7 @@ const floorSql: string[] = [
 ];
 for (let i = 0; i < dormant; i += 1) {
   floorSql.push(`INSERT INTO session_v2 VALUES ('dorm${i}');`);
-  for (let j = 0; j < 3; j += 1) {
+  for (let j = 0; j < 5; j += 1) {
     floorSql.push(
       `INSERT INTO session_message VALUES ('dm${i}-${j}', 'dorm${i}', 'text', ${j}, ${old + j}, ${old + j}, '${"x".repeat(64)}');`,
     );
@@ -413,20 +424,28 @@ for (let i = 0; i < active; i += 1) {
 sqlite(floorDb, floorSql.join("\n"));
 assert(sqlite(floorDb, "SELECT count(*) FROM session_v2;") === "74", "the synthetic database carries 74 sessions");
 const floorRun = run(["--db", floorDb, "--prune-days", "3", "--backup-dir", floorBackups, "--ignore-low-ram"]);
-assert(floorRun.includes("deleted 22 rows"), "the 3-day floor prunes every dormant session's history but the anchor");
+assert(floorRun.includes("deleted 22 rows"), "the 3-day floor prunes every dormant session's history beyond its three anchors");
 assert(
   sqlite(floorDb, "SELECT count(*) FROM session_v2 s WHERE NOT EXISTS (SELECT 1 FROM session_message m WHERE m.session_id = s.id);") ===
     "0",
   "after the 3-day floor every session still holds at least one message (DoD 11)",
 );
 assert(
-  sqlite(floorDb, "SELECT count(*) FROM session_message;") === `${dormant + active * activeRows}`,
-  "each dormant session keeps exactly one anchor message; active sessions are untouched",
+  sqlite(floorDb, "SELECT count(*) FROM session_message;") === `${dormant * 3 + active * activeRows}`,
+  "each dormant session keeps exactly three anchor messages; active sessions are untouched",
 );
 assert(sqlite(floorDb, "SELECT count(*) FROM session_v2;") === "74", "no session_v2 row is deleted by the floor prune");
 assert(
-  sqlite(floorDb, "SELECT count(*) FROM session_message WHERE session_id = 'dorm0';") === "1",
-  "a dormant session reopens with its newest message, never empty",
+  sqlite(floorDb, "SELECT count(*) FROM session_message WHERE session_id = 'dorm0';") === "3",
+  "a dormant session reopens with its newest three messages, never empty",
+);
+assert(
+  sqlite(floorDb, "SELECT count(*) FROM session_message WHERE session_id = 'dorm0' AND id IN ('dm0-2', 'dm0-3', 'dm0-4');") === "3",
+  "the three newest messages survive a dormant prune",
+);
+assert(
+  sqlite(floorDb, "SELECT count(*) FROM session_message WHERE session_id = 'dorm0' AND id IN ('dm0-0', 'dm0-1');") === "0",
+  "history older than the three anchors is pruned",
 );
 
 const spWork = mkdtempSync(join(tmpdir(), "tawassul-space-"));
@@ -439,7 +458,9 @@ sqlite(
    CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT NOT NULL, type TEXT NOT NULL, seq INTEGER NOT NULL, time_created INTEGER NOT NULL, time_updated INTEGER NOT NULL, data TEXT NOT NULL);
    INSERT INTO session_v2 VALUES ('s1');
    INSERT INTO session_message VALUES ('m0', 's1', 'text', 0, ${old}, ${old}, 'x');
-   INSERT INTO session_message VALUES ('m1', 's1', 'text', 1, ${old + 1}, ${old + 1}, 'x');`,
+   INSERT INTO session_message VALUES ('m1', 's1', 'text', 1, ${old + 1}, ${old + 1}, 'x');
+   INSERT INTO session_message VALUES ('m2', 's1', 'text', 2, ${old + 2}, ${old + 2}, 'x');
+   INSERT INTO session_message VALUES ('m3', 's1', 'text', 3, ${old + 3}, ${old + 3}, 'x');`,
 );
 const spaceRefused = runFailEnv(
   ["--db", spDb, "--prune-days", "3", "--backup-dir", spBackups, "--ignore-low-ram"],
@@ -449,7 +470,8 @@ assert(spaceRefused.status === 7, "VACUUM refuses with rc 7 when free space is b
 assert(spaceRefused.output.includes("free space"), "the space-gate refusal names free space");
 assert(spaceRefused.output.includes("db+wal+1GiB gate"), "the refusal names the db+wal+1GiB gate");
 assert(sqlite(spDb, "PRAGMA quick_check;") === "ok", "the refused VACUUM leaves the database intact");
-assert(sqlite(spDb, "SELECT count(*) FROM session_message;") === "1", "the prune still applied before the refused VACUUM");
+assert(sqlite(spDb, "SELECT count(*) FROM session_message;") === "3", "the prune still applied before the refused VACUUM");
+assert(sqlite(spDb, "SELECT count(*) FROM session_message WHERE id='m0';") === "0", "the prune removed only history beyond the three anchors");
 
 const headroomRefused = runFailEnv(
   ["--db", spDb, "--prune-days", "3", "--backup-dir", spBackups, "--ignore-low-ram"],
@@ -457,7 +479,7 @@ const headroomRefused = runFailEnv(
 );
 assert(headroomRefused.status === 2, "an invalid VACUUM headroom is refused with rc 2");
 assert(headroomRefused.output.includes("TAWASSUL_VACUUM_MIN_FREE"), "the refusal names the invalid headroom variable");
-assert(sqlite(spDb, "SELECT count(*) FROM session_message;") === "1", "an invalid headroom refusal mutates nothing");
+assert(sqlite(spDb, "SELECT count(*) FROM session_message;") === "3", "an invalid headroom refusal mutates nothing");
 
 const rcWork = mkdtempSync(join(tmpdir(), "tawassul-reclaim-"));
 const rcDb = join(rcWork, "opencode.db");
@@ -498,4 +520,4 @@ rmSync(dryWork, { recursive: true, force: true });
 rmSync(inUseWork, { recursive: true, force: true });
 rmSync(toolWork, { recursive: true, force: true });
 rmSync(solverWork, { recursive: true, force: true });
-console.log("PROOF PASS: v2 DB retention, session anchor, protected tables, explicit target, cap and space gates");
+console.log("PROOF PASS: v2 DB retention, three session anchors, protected tables, explicit target, cap and space gates");

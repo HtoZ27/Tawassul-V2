@@ -45,6 +45,7 @@ export type TawassulEvent =
   | { type: "STATE_SAVING"; payload: { type?: string } }
   | { type: "STATE_SAVED"; payload: { type?: string } }
   | { type: "STATE_SAVE_FAILED"; payload: { error: unknown; type?: string } }
+  | { type: "STATE_SAVE_HUNG"; payload: { type?: string; waitedMs: number } }
   | { type: "STATE_LOCK_LOST"; payload: { type?: string } }
   | {
       type: "SAVE_CONFLICT_DETECTED";

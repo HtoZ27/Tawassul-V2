@@ -1,8 +1,9 @@
 # Tawassul V2 — Stability Triage
 
-Status: 2026-11-30 · `npm run verify` green · `npm run gate:proofs` 194
-proofs · tracked entries remain open · dependency position refreshed
-2026-11-30 (`@opencode/plugin` 2.4.3, 44 tools)
+Status: 2026-11-30 · `npm run ci` green at `b3dae23` · 194 proof steps
+across 197 files in the generated catalog · tracked entries remain open in
+`ISSUES.md` and the audit register · pinned dependency `@opencode/plugin`
+2.4.3, 44 tools
 
 Purpose: one prioritized view across every fix, filtered to the single question
 that matters for day-to-day use — **does this stop the plugin from working,
@@ -10,12 +11,13 @@ lose data, or report success when it failed?**
 
 ## Where the fixes actually live
 
-All 87 issue entries are in `ISSUES.md`, and none is open. `PLAN.md`,
-`TRIAGE.md`, `CUTOVER.md`, `RECOVERY-20261025.md`, `DECOUPLING.md`, and
-`SHARED.md` are historical records: they describe work already done or
-decisions already taken. `VERIFICATION-20261026.md` is the evidence ledger
-behind the register. The "huge number spread across documents" collapses to one
-file with 87 entries, all closed.
+The issue register is `ISSUES.md`; it carries the tracked entries (E-59, E-60,
+E-63 and E-66 among them), and some remain open. `PLAN.md`, `TRIAGE.md`,
+`CUTOVER.md`, `RECOVERY-20261025.md`, `DECOUPLING.md`, and `SHARED.md` are
+historical records: they describe work already done or decisions already taken.
+`VERIFICATION-20261026.md` is the evidence ledger behind the register. The
+"huge number spread across documents" collapses to one live issue file plus
+historical ledgers.
 
 ## The filter
 
@@ -76,6 +78,10 @@ A closure is done only when all four hold:
 
 ## Current position
 
-All seven tiers are closed. The register has 0 open entries. The live host is
-on `@opencode/plugin` 2.3.0, the plugin boots 44 tools, and the remaining work
-is owner-gated workspace replacement and host-bound follow-ups, not code.
+The 2026-10-27 tier backlog above is closed. The "Open now" column counts only
+those 24 items; audit rows tracked later live in `ISSUES.md` and in the audit
+register. Tracked entries remain open, and the endpoint verdict there is NOT
+SAFE until a full `ci` runs at HEAD. The pinned dependency is
+`@opencode/plugin` 2.4.3, the plugin boots 44 tools, and the remaining work is
+owner-gated workspace replacement, host-bound follow-ups and the open audit
+rows.

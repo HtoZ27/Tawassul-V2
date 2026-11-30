@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { StateManager } from "../src/context/managers/StateManager.ts";
+import { acquireFSLock, checkFSLock, releaseFSLock } from "../src/infra/file-lock.ts";
 
 let passed = 0;
 
@@ -149,7 +150,64 @@ try {
   const thirdAcquired = await third.acquireStateLock("proof-third");
   assert(thirdAcquired, "the third manager acquires after the real owner releases");
   await third.releaseLock();
-  console.log("residual: heartbeat renewal over 20 s is not asserted; owner mismatch is covered by file-lock internals");
+
+  const nestDir = join(work, "nest");
+  const nestPath = join(nestDir, "state.json");
+  const nest = new StateManager(nestDir, () => nestPath);
+  const nestFirst = await nest.acquireStateLock("proof-nest");
+  const nestSecond = await nest.acquireStateLock("proof-nest");
+  assert(nestFirst, "the nesting owner acquires the state lock");
+  assert(!nestSecond, "a same-owner nested acquisition is refused while the lock is held");
+  const nestProbe = new StateManager(nestDir, () => nestPath);
+  const nestBlocked = await nestProbe.acquireStateLock("proof-nest-probe");
+  assert(!nestBlocked, "a refused nested acquisition does not release the outer lock");
+  await nest.releaseLock();
+  const nestReleased = await nestProbe.acquireStateLock("proof-nest-probe");
+  assert(nestReleased, "the outer owner releases the lock after the nested attempt");
+  await nestProbe.releaseLock();
+
+  const outerDir = join(work, "outer");
+  mkdirSync(outerDir, { recursive: true });
+  const outerPath = join(outerDir, "state.json");
+  const outer = new StateManager(outerDir, () => outerPath);
+  const outerAcquired = await outer.acquireStateLock("proof-outer");
+  assert(outerAcquired, "the write owner acquires the outer lock");
+  await outer.saveWithRevision({ records: [] }, 0);
+  const outerProbe = new StateManager(outerDir, () => outerPath);
+  const outerBlocked = await outerProbe.acquireStateLock("proof-outer-probe");
+  assert(outerBlocked === false, "the outer lock survives the internal save acquisition");
+  await outer.releaseLock();
+  const outerReleased = await outerProbe.acquireStateLock("proof-outer-probe");
+  assert(outerReleased, "the outer lock is released when the write completes");
+  await outerProbe.releaseLock();
+
+  const early = new StateManager(outerDir, () => outerPath);
+  const earlyAcquired = await early.acquireStateLock("proof-early");
+  await early.releaseLock();
+  const afterEarly = await outerProbe.acquireStateLock("proof-after-early");
+  assert(earlyAcquired && afterEarly, "an early release is observable by the next owner");
+  await outerProbe.releaseLock();
+
+  const heartbeatName = `proof-heartbeat-${process.pid}`;
+  const heartbeatOwner = `proof-heartbeat::pid-${process.pid}`;
+  const heartbeatAcquired = await acquireFSLock(heartbeatName, heartbeatOwner, 900);
+  assert(heartbeatAcquired, "the heartbeat probe acquires a short-ttl lock");
+  try {
+    const firstExpiry = (await checkFSLock(heartbeatName)).expiresAt ?? 0;
+    await new Promise((resolve) => setTimeout(resolve, 1300));
+    const renewed = await checkFSLock(heartbeatName);
+    assert(renewed.locked, "a short-ttl lock stays held past its original expiry");
+    assert(
+      renewed.expiresAt !== undefined && renewed.expiresAt > firstExpiry,
+      "the heartbeat renews the expiry instead of letting it lapse",
+    );
+  } finally {
+    await releaseFSLock(heartbeatName, heartbeatOwner);
+  }
+
+  console.log(
+    "residual: the 60 s production ttl is not held to expiry; renewal is asserted on a 900 ms ttl, and owner mismatch is covered by file-lock internals",
+  );
 
   console.log(`PROOF PASS: detach breaks both StateManager pins and releaseLock frees the lock (${passed} assertions)`);
 } finally {

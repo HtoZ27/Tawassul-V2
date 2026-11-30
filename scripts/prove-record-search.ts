@@ -327,6 +327,30 @@ async function main(): Promise<void> {
     eq(older.merged.records.length, 2, "a newer disk edit keeps both rows");
     assert(older.merged.records.some((r) => r.title === "disk title"), "the newer disk content survives");
 
+    const replayBlock: RecordEntry[] = [];
+    for (let i = 0; i < 34; i += 1) {
+      replayBlock.push(
+        mergeRecord(`R-${String(i + 1).padStart(3, "0")}`, `cycle title ${i % 35}`, `distinct detail ${i}`),
+      );
+    }
+    const replayOnce = mergeFullScope(mergeState([]), mergeState(replayBlock), "ses_replay");
+    eq(replayOnce.merged.records.length, 34, "a live-shaped batch with cycling titles lands once");
+    const replayTwice = mergeFullScope(replayOnce.merged, mergeState(replayBlock), "ses_replay");
+    eq(replayTwice.merged.records.length, 34, "replaying the same ids adds no duplicate rows");
+    const replayThrice = mergeFullScope(replayTwice.merged, mergeState(replayBlock), "ses_replay");
+    eq(replayThrice.merged.records.length, 34, "a third replay of the same batch still adds nothing");
+    const signature = (r: RecordEntry): string => `${r.type}|${r.agent}|${r.title}|${r.detail}`;
+    const countSignatures = (rows: RecordEntry[]): number => {
+      const seen = new Map<string, number>();
+      for (const row of rows) seen.set(signature(row), (seen.get(signature(row)) ?? 0) + 1);
+      return [...seen.values()].filter((count) => count > 1).length;
+    };
+    eq(countSignatures(replayThrice.merged.records), 0, "the live-shaped batch holds no duplicate content under distinct ids");
+    const freshIds = replayBlock.map((row, index) => ({ ...row, id: `R-9${String(index).padStart(2, "0")}` }));
+    const contentReplay = [...replayThrice.merged.records, ...freshIds];
+    eq(countSignatures(contentReplay), 34, "a content replay under fresh ids is detected even though the id merge cannot see it");
+    eq(contentReplay.length, 68, "the id merge keeps both copies, so only the content check exposes the replay");
+
     const seed = {
       id: "H-900",
       from: "@tawa",

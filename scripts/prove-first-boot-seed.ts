@@ -3,6 +3,11 @@ import { mkdtempSync, readFileSync, rmSync, existsSync, mkdirSync, utimesSync, w
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ensureMinimalProjectContract, ensureGlobalRosterSeed } from "../src/utils/opencode-config.ts";
+import {
+  applyBootRepairs,
+  readJsoncObject,
+  repairProjectConfigBoot,
+} from "../src/utils/opencode-config.ts";
 import { checkGeneratedConfig, resolveGenPaths } from "../src/scripts/gen-opencode-config.ts";
 import { generateAgentMd, ALL_AGENTS } from "../src/agent-templates.ts";
 import { defaultAgentModelForRole } from "../src/services/proxy-fallback-chains.ts";
@@ -253,6 +258,46 @@ async function proveStaleSignal(): Promise<void> {
   }
 }
 
+async function proveExistingConfigNotBackfilled(): Promise<void> {
+  const dir = mkdtempSync(join(tmpdir(), "tawassul-seed-existing-"));
+  try {
+    const configPath = join(dir, "opencode.jsonc");
+    const raw = [
+      "{",
+      "  // keep this comment",
+      '  "$schema": "https://opencode.ai/config.json",',
+      '  "agent": {',
+      '    "addagent": { "permission": {} }',
+      "  },",
+      '  "unrelated": { "kept": true }',
+      "}",
+      "",
+    ].join("\n");
+    writeFileSync(configPath, raw, "utf-8");
+    const direct = applyBootRepairs(raw);
+    if (direct.next.includes("part_rows")) fail("boot repair must not add part_rows to an existing config");
+    if (!direct.next.includes("// keep this comment")) fail("boot repair must preserve jsonc comments");
+    if (!direct.next.includes('"unrelated"')) fail("boot repair must preserve unrelated keys");
+    const repaired = await repairProjectConfigBoot(dir);
+    if (!repaired.changed) fail("the boot repair must apply the addagent permission fix");
+    if (!repaired.fixes.includes("agent-permissions")) fail("the boot repair must report the agent-permissions fix");
+    const after = readFileSync(configPath, "utf-8");
+    if (after.includes("part_rows")) fail("the written config must not gain a part_rows key");
+    if (!after.includes("// keep this comment")) fail("the written config must keep its comment");
+    const parsed = readJsoncObject(after) as {
+      experimental?: { part_rows?: unknown };
+      agent?: { addagent?: { permission?: { addagent?: string } } };
+      unrelated?: { kept?: boolean };
+    };
+    if (parsed.experimental?.part_rows !== undefined) fail("the parsed config must carry no part_rows value");
+    if (parsed.agent?.addagent?.permission?.addagent !== "allow") fail("the parsed config must carry the repaired permission");
+    if (parsed.unrelated?.kept !== true) fail("the parsed config must keep the unrelated key");
+    console.log("existing-config-not-backfilled ok");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 await proveMinimalContract();
 await proveProjectDirResolution();
 await proveModifiedBasePreserved();
@@ -263,4 +308,5 @@ await proveGlobalSeedPreservesManualRoster();
 await proveGlobalSeedOptOut();
 await proveMcpBundleIgnored();
 await proveStaleSignal();
+await proveExistingConfigNotBackfilled();
 console.log("PROOF PASS: first-boot seeding");

@@ -171,19 +171,40 @@ bytes, which is what makes the hash in the marker meaningful.
 ## Verification surface
 
 The proof scripts are the test surface of this tree; there is no `tests/`
-directory. The proof taxonomy is descriptive and its classes overlap:
+directory. A 2026-11-30 census of the 197 proof files partitions them by the
+strongest evidence each file uses:
 
-| Class | Evidence |
-| --- | --- |
-| Runtime process proof | Spawns an isolated child and asserts observable output |
-| Source-importing proof | Imports runtime modules from `src` and asserts behavior in process |
-| Local-helper proof | Asserts pure helpers declared beside the proof |
-| Conservative static-only proof | Asserts source text only; the weakest assurance class |
+| Class | Count | Evidence |
+| --- | ---: | --- |
+| Runtime process proof | 34 | Spawns an isolated child and asserts observable output |
+| Hybrid proof | 155 | Imports runtime modules from `src`, without a child |
+| Conservative static proof | 8 | Asserts source text only; the weakest assurance class |
 
-Behavior-focused regression proofs are required for persistence and atomicity,
-shell consent, cron ownership, teardown, and upstream compatibility. Each of
-those paths needs at least one executed assertion that fails on the confirmed
-defect it guards.
+The split is reproducible from the tree:
+
+```bash
+total=$(ls scripts/prove-*.ts | wc -l)
+spawn=$(grep -lE '\bspawn(Sync)?\(|Bun\.spawn|execFile(Sync)?\(' scripts/prove-*.ts | wc -l)
+static=$(grep -LE '\bspawn(Sync)?\(|Bun\.spawn|execFile(Sync)?\(|from "\.\./src/|import\("\.\./src/' scripts/prove-*.ts | wc -l)
+printf 'total=%s runtime=%s hybrid=%s static=%s\n' "$total" "$spawn" "$((total - spawn - static))" "$static"
+```
+
+Behavior-focused regression proofs are required for the high-risk paths. The
+map from path to executed proof is:
+
+| High-risk path | Executed proof | Assertion that fails on the defect |
+| --- | --- | --- |
+| Persistence and atomicity | `prove-state-manager-release.ts` (25), `prove-dropped-persist.ts` (19), `prove-db-retention.ts` | The outer lock survives a nested save; a waiting save emits `STATE_SAVE_HUNG` and drops nothing; three anchors survive pruning |
+| Shell consent | `prove-c02.ts`, `prove-c03.ts` | The consent answer loop executes; a missing or unknown agent cannot bypass the consent gate |
+| Cron and database ownership | `prove-db-scheduler.ts` (128), `prove-db-lock.ts` (26) | One gap source and lock protocol govern both actors; a live holder survives another project copy |
+| Teardown and reload | `prove-cleanup-bound.ts` (13) | A parked probe is released without breaking the reload contract |
+| Upstream compatibility | `prove-host-floor.ts`, `prove-upstream-sync.ts` | Both entry paths refuse a host below the floor; registry drift is detected |
+
+The seeded failure receipts for the lock and retention paths (an early lock
+release and an `ANCHOR_KEEP` of one) are recorded in the audit remediation
+register, G.9; the proof files above re-run the assertions. The consent, cron,
+teardown and upstream paths carry executed assertions but no seeded mutation in
+this round.
 
 ---
 

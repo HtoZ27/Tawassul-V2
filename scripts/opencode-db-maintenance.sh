@@ -16,7 +16,8 @@
 #   3. PRUNE old messages (message/part for legacy schema, session_message for
 #      the v2 schema; sessions are NEVER deleted — other tables reference them).
 #      Offset is wall-clock, messages touching fresh sessions are kept, so
-#      active work is never emptied. Before that, oversized `read` tool results
+#      active work is never emptied; a dormant session keeps its newest three
+#      messages so reopening it still shows recent context. Before that, oversized `read` tool results
 #      inside surviving v2 messages are replaced by a short placeholder (the
 #      message row and its text stay): file snapshots are the dominant growth
 #      term. Old `reasoning` blocks are replaced the same way. Also applies host
@@ -92,6 +93,7 @@ DB_PATH=""
 PRUNE_DAYS=90
 BACKUP_DIR="${HOME}/.local/share/tawassul-v2/backups"
 KEEP_BACKUPS=2
+ANCHOR_KEEP=3
 TARGET_BYTES=0
 MAX_BYTES=0
 PRUNE_BATCH=3000
@@ -201,13 +203,13 @@ cutoff_ms() {
   esac
   printf '%d' $(( s * 1000 ))
 }
-anchor_candidate_ids_sql() { # $1=table $2=cutoff-ms → ids beyond the window, minus one anchor per session
+anchor_candidate_ids_sql() { # $1=table $2=cutoff-ms → ids beyond the window, minus three anchors per session
   printf 'SELECT id FROM (
       SELECT id, ROW_NUMBER() OVER (PARTITION BY session_id ORDER BY time_updated DESC, id DESC) AS rn
         FROM %s
        WHERE time_updated < %s
          AND session_id NOT IN (SELECT session_id FROM %s WHERE time_updated >= %s)
-    ) WHERE rn > 1' "$1" "$2" "$1" "$2"
+    ) WHERE rn > %s' "$1" "$2" "$1" "$2" "$ANCHOR_KEEP"
 }
 anchor_candidate_data_sql() { # $1=table $2=cutoff-ms → the data column of the same candidate set
   printf 'SELECT data FROM (
@@ -215,7 +217,7 @@ anchor_candidate_data_sql() { # $1=table $2=cutoff-ms → the data column of the
         FROM %s
        WHERE time_updated < %s
          AND session_id NOT IN (SELECT session_id FROM %s WHERE time_updated >= %s)
-    ) WHERE rn > 1' "$1" "$2" "$1" "$2"
+    ) WHERE rn > %s' "$1" "$2" "$1" "$2" "$ANCHOR_KEEP"
 }
 prune_candidates() {
   local t=0 v

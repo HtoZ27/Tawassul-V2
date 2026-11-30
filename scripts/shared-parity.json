@@ -420,7 +420,7 @@
           "status": "verified",
           "anchor": {
             "file": "scripts/opencode-db-maintenance.sh",
-            "line": 776,
+            "line": 778,
             "marker": "require_v2_generation"
           },
           "proofs": [
@@ -941,7 +941,7 @@
           "status": "verified",
           "anchor": {
             "file": "scripts/opencode-db-maintenance.sh",
-            "line": 107,
+            "line": 109,
             "marker": "EVENT_KEEP"
           },
           "proofs": [
@@ -964,7 +964,7 @@
           "status": "verified",
           "anchor": {
             "file": "scripts/opencode-db-maintenance.sh",
-            "line": 776,
+            "line": 778,
             "marker": "require_v2_generation"
           },
           "proofs": [
@@ -1256,7 +1256,7 @@
           "status": "verified",
           "anchor": {
             "file": "scripts/opencode-db-maintenance.sh",
-            "line": 107,
+            "line": 109,
             "marker": "EVENT_KEEP"
           },
           "proofs": [

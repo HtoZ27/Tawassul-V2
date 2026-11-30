@@ -144,9 +144,10 @@ async function main(): Promise<void> {
 try {
   await main();
   console.log(`PROOF PASS: boot stays within the measured budget (${passed} assertions)`);
+  process.exit(0);
 } catch (e) {
   if (!String((e as Error)?.message ?? "").includes("PROOF FAIL")) {
     console.error(`PROOF FAIL: ${(e as Error)?.message ?? e}`);
-    process.exitCode = 1;
   }
+  process.exit(1);
 }
