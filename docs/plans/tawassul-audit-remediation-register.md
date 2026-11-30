@@ -1035,8 +1035,9 @@ files, 194 steps, 6 smoke steps; transcript `head: b3dae23`). The remediation
 group then landed as `3c354c8` and a full `ci` at that commit passed all three
 stages (fast 16, proofs 194, smoke 6; transcript `head: 3c354c8`), with
 `H-2547` closed SAFE after one documentation overclaim was corrected. The
-release verdict is **SAFE on `3c354c8`**; the owner acceptance and the global
-install remain owner steps and are not part of this audit verdict.
+release verdict is **SAFE on `3c354c8`**; the owner acceptance remains, while a
+real global install was declined on 2026-10-29 (`REMAINING-WORK.md`, `G-4`) and
+stays outside this verdict.
 
 ### G.6 Owner correction — browser access for every agent (2026-11-30)
 
