@@ -296,6 +296,29 @@ try {
   const stepPid = Number.parseInt(readFileSync(proofMarker, "utf-8"), 10);
   assert(await waitGone(stepPid, 5_000), "the terminated gate kills its proof step");
 
+  rmSync(proofMarker, { force: true });
+  const watchdogRun = runGate({
+    stage: "proofs",
+    manifest: proofManifest,
+    only: "slow-proof",
+    budget: { proofs: { wallMs: 5_000 } },
+    env: { TAWASSUL_GATE_WATCHDOG_MS: "2500", TMPDIR: proofTmp },
+  });
+  assert(watchdogRun.status === 1, `the forced watchdog exits 1 (${String(watchdogRun.status)})\n${watchdogRun.output}`);
+  assert(
+    watchdogRun.output.includes("the 5000ms budget watchdog fired"),
+    `the forced watchdog names the wall budget\n${watchdogRun.output}`,
+  );
+  assert(!watchdogRun.output.includes("timeout after"), "the forced watchdog fires before the step timeout");
+  assert(existsSync(proofMarker), "the forced watchdog runs a live proof step");
+  const watchdogPid = Number.parseInt(readFileSync(proofMarker, "utf-8"), 10);
+  assert(await waitGone(watchdogPid, 5_000), "the forced watchdog kills its proof step");
+  const watchdogLeaked = gateProofDirs(proofTmp);
+  assert(
+    watchdogLeaked.length === 0,
+    `the forced watchdog leaves no proof log directory (${watchdogLeaked.join(", ") || "none"})\n${watchdogRun.output}`,
+  );
+
   console.log(`PROOF PASS: the gate enforces its stage budgets and step timeouts and fails closed (${passed} assertions)`);
 } finally {
   rmSync(work, { recursive: true, force: true });

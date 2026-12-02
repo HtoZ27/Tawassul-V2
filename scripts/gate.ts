@@ -68,6 +68,7 @@ const TRANSCRIPT = join(repo, "docs", "CI-TRANSCRIPT.md");
 const STEP_TIMEOUT_MS = positiveEnv("TAWASSUL_GATE_STEP_TIMEOUT_MS", 240_000);
 const TOTAL_TIMEOUT_MS = positiveEnv("TAWASSUL_GATE_TOTAL_TIMEOUT_MS", 1_800_000);
 const KILL_GRACE_MS = 5_000;
+const WATCHDOG_OVERRIDE_MS = positiveEnv("TAWASSUL_GATE_WATCHDOG_MS", 0);
 
 function positiveEnv(name: string, fallback: number): number {
   const raw = process.env[name];
@@ -512,7 +513,7 @@ async function runStage(name: string): Promise<boolean> {
             activeProofLogDir = null;
           }
           process.exit(1);
-        }, wallMs + KILL_GRACE_MS * 2);
+        }, WATCHDOG_OVERRIDE_MS > 0 ? WATCHDOG_OVERRIDE_MS : wallMs + KILL_GRACE_MS * 2);
   try {
     for (const step of selected) {
       const remaining = budget === null ? null : budget.wallMs - (Date.now() - started);

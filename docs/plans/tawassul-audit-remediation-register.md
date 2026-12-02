@@ -996,11 +996,14 @@ multi-workspace re-measurement is still pending.
   `STATE_SAVE_HUNG` observability landed and are recorded in G.9, and the full
   `ci` after that landing passed.
 - R-08 is covered by an exit hook and an executed forced-SIGTERM proof
-  (`prove-gate-budget`, 34 assertions): the gate creates a proof directory,
+  (`prove-gate-budget`, 40 assertions): the gate creates a proof directory,
   exits 143, leaves zero directories, and kills its step; moving the hook to
-  `beforeExit` fails the proof. The watchdog timer itself is still not forced:
-  the step timeout plus its 5 s grace fires at wall+5 s, before the watchdog at
-  wall+10 s, so the exit hook is the covered guarantee for that branch.
+  `beforeExit` fails the proof. The watchdog timer is forced directly with
+  `TAWASSUL_GATE_WATCHDOG_MS=2500`: the watchdog fires 2.5 s into a 5 s stage,
+  before the 5 s step timeout, exits 1, names the 5000 ms budget, kills its
+  live proof step, and leaves zero proof directories. The default timer
+  (wall+10 s) still cannot be reached by a timed-out step, so the override is
+  the branch's executed proof.
 - R-09 now rejects stale current-status counts: `check-docs` recomputes proof
   files and steps, smoke steps, tool and skill counts, and the plugin pin; the
   two mutation receipts are in G.9.
@@ -1020,8 +1023,8 @@ multi-workspace re-measurement is still pending.
   read-only pass by OpenCode's built-in `general` agent. The `@tester`,
   `@reviewer` and `@reviewer-gemini` routes were trapped by the R-31958
   auto-pause, so the built-in route was used and disclosed. The verifier
-  confirmed C-7 (ten clean runs), R-08 (34 assertions plus the `beforeExit`
-  mutation), R-09 (stale counts and pin rejected), the 34/155/8 R-19 census and
+  confirmed C-7 (ten clean runs), R-08 (40 assertions plus the `beforeExit`
+  mutation and the forced wall watchdog), R-09 (stale counts and pin rejected), the 34/155/8 R-19 census and
   its mapped proofs, and the retention proofs (139 assertions, 317 deleted /
   3 kept). It found one documentation overclaim (a consent-bypass receipt that
   did not exist), which was corrected before the re-check returned SAFE.
@@ -1122,10 +1125,10 @@ Every row is a command that ran in this tree, not an inference.
 | Isolation boundary | `PASS global-boot` and `PASS independence-boot` inside `npm run ci`, plus a manual isolated install/verify/boot/uninstall on 2026-11-30 | The flat global file is installed into an isolated HOME only; a global-scope boot leaves the workspace config byte-identical and seeds no workspace agent files. The manual run installed 2,862,753 bytes matching `dist/global.js`, verified, booted with the host log loading the isolated target and 44 tools registered, then uninstalled to an absent target and runtime while the real HOME hashes stayed unchanged. A separate real-HOME copy installed at 2026-11-30T09:48:42Z (trigger manual, cron none) plus an enabled `tawassul-db-maintenance.timer` were found and removed; state and roster were kept, and the live host reload used this tree's project entry. |
 | Fast gate | `npm run gate:fast` | PASS 16/16, 197 proof files, 194 proof steps, 21,299 ms. |
 | C-7 exit code, ten isolated runs | `bun scripts/prove-boot-budget.ts` repeated after the explicit exit | PASS, ten consecutive rc=0 runs: 697, 709, 742, 751, 762, 782, 800, 803, 807, 993 ms; median 772, max 993, bound 2000 ms unchanged. The success path now ends with `process.exit(0)` and the failure path with `process.exit(1)`; a synthetic late rejection after `PROOF PASS` reproduced the old rc=1, and the explicit exit removes that path. A 1 ms bound mutation exits 1 and the file is restored byte-identical. |
-| R-08 watchdog cleanup | `bun scripts/prove-gate-budget.ts`, 34 assertions, forced SIGTERM on a live `proofs` stage | PASS: the gate creates a `tawassul-gate-proofs-*` directory, exits 143 on SIGTERM, leaves zero such directories, and kills its step. A `process.on("exit")` hook removes the directory synchronously on every exit; moving the hook to `beforeExit` makes the proof exit 1 at "leaves no proof log directory", and the file is restored byte-identical. The wall-budget timer itself is not directly forced: the step timeout plus its 5 s grace fires at wall+5 s, before the watchdog at wall+10 s, so a forced-budget run cannot reach it; the exit hook covers that branch by construction. |
+| R-08 watchdog cleanup | `bun scripts/prove-gate-budget.ts`, 40 assertions, forced SIGTERM on a live `proofs` stage then a direct wall-watchdog run | PASS: the gate creates a `tawassul-gate-proofs-*` directory, exits 143 on SIGTERM, leaves zero such directories, and kills its step. A `process.on("exit")` hook removes the directory synchronously on every exit; moving the hook to `beforeExit` makes the proof exit 1 at "leaves no proof log directory", and the file is restored byte-identical. The wall-budget timer is forced directly: `TAWASSUL_GATE_WATCHDOG_MS=2500` fires the watchdog 2.5 s into a 5 s stage, before the 5 s step timeout; the run exits 1, names the 5000 ms budget, kills its live proof step, and leaves zero proof directories. Under the default timer (wall+10 s) the step timeout plus its 5 s grace fires first, so the override is the only path that reaches the branch. |
 | R-09 current-status gate | `node scripts/check-docs.mjs` plus two mutations | PASS: the gate recomputes proof files and steps, smoke steps, tool and skill counts, and the `@opencode/plugin` pin from the tree. It rejects `193` isolated proofs against 194, and `2.4.2`/`196` against 2.4.3/197; both files are restored byte-identical. |
 | R-19 proof taxonomy | `docs/architecture.md` verification surface plus its census command | The 197 proof files split 34 runtime process / 155 hybrid / 8 static; the five high-risk paths map to executed proofs, and the lock and retention seeded-failure receipts are in this table. Documentation only; no code change. |
-| H-2547 independent verification | Built-in `general` agent, read-only, two passes (verdict, then a re-check after one correction) | VERDICT: SAFE. Confirmed C-7 ten clean runs, R-08 34 assertions plus the `beforeExit` mutation, R-09 stale-count and pin rejections, the 34/155/8 R-19 census and its mapped proofs, and retention at 139 assertions with 317 deleted / 3 kept. Found one documentation overclaim (a consent-bypass receipt that did not exist); the architecture doc and G.4 were corrected and the re-check returned SAFE. The verifier changed no repository file; 20 modified files, 0 untracked. Residual risks: no full `ci` on the uncommitted tree, the C-7 explicit exit masks late post-pass rejections, the R-08 wall watchdog is covered by construction, R-09 checks current-status documents only, and three-anchor retention adds two rows per dormant session by design. |
+| H-2547 independent verification | Built-in `general` agent, read-only, two passes (verdict, then a re-check after one correction) | VERDICT: SAFE. Confirmed C-7 ten clean runs, R-08 40 assertions plus the `beforeExit` mutation and the forced wall watchdog, R-09 stale-count and pin rejections, the 34/155/8 R-19 census and its mapped proofs, and retention at 139 assertions with 317 deleted / 3 kept. Found one documentation overclaim (a consent-bypass receipt that did not exist); the architecture doc and G.4 were corrected and the re-check returned SAFE. The verifier changed no repository file; 20 modified files, 0 untracked. Residual risks: no full `ci` on the uncommitted tree, the C-7 explicit exit masks late post-pass rejections, R-09 checks current-status documents only, and three-anchor retention adds two rows per dormant session by design. |
 | Commit and full `ci` | `git commit` then `npm run ci` with isolated `HOME`, `XDG_*` and no `OPENCODE_DB`/`OPENCODE_SESSION_ID` inherited | PASS at `3c354c8`: fast 16/16 (20589 ms), proofs 194/194 steps (486301 ms), smoke 6/6 (46562 ms), transcript `head: 3c354c8`, `GATE PASS: fast + proofs + smoke`. The isolated run did not touch the live host DB or session; it rewrote only `docs/CI-TRANSCRIPT.md`, which this follow-up commit records. |
 | Isolated global install (manual) | scratch `HOME`/`XDG_*`, `TAWASSUL_REGISTER_TRIGGERS=manual`, `bun scripts/install-global.ts` then `--verify`, host boot, then `--uninstall` | PASS: install rc=0, target 2,862,753 bytes equal to `dist/global.js`, four wasm assets staged, verify rc=0; the host booted rc=0, its log recorded loading the scratch target, and the plugin registered 44 tools; uninstall rc=0 removed the bundle and runtime, leaving target and runtime absent; the real HOME target and VERSION hashes were unchanged. |
 | Real-HOME leak cleanup | inventory of `~/.config/opencode` and `systemctl --user`, then `npm run uninstall:global` and removal of the install.sh-owned DB lane | The real HOME held a flat bundle installed at 2026-11-30T09:48:42Z (2,861,676 bytes, older than this build; trigger manual, cron none) and an enabled/active `tawassul-db-maintenance.timer` from 03:58 pointing into the same runtime. The timer was disabled, `uninstall:global` removed the bundle and 5 runtime files, and the two unit files plus the 6 remaining DB runtime files were removed after their owner stamps were checked; `systemctl --user list-unit-files 'tawassul*'` is empty, and the roster, `tawassul-state.json`, state and data namespaces were kept. |
@@ -1161,6 +1164,7 @@ mechanically rejected, and the taxonomy map is published. R-25 stays qualified
 by host ordering. Independent verification (`H-2547`) returned SAFE and is
 recorded in G.9; the group landed as `3c354c8`, and a full `ci` at that commit
 passed fast 16/16, proofs 194/194 steps and smoke 6/6 (`head: 3c354c8`).
-The verifier's caveats (the C-7 exit masking late rejections, the R-08
-watchdog covered by construction, R-09 limited to current-status documents,
-and the retention row cost) stay open as noted.
+The verifier's caveats (the C-7 exit masking late rejections, R-09 limited to
+current-status documents, and the retention row cost) stay open as noted; the
+R-08 watchdog is no longer construction-covered and is forced directly by the
+40-assertion proof.

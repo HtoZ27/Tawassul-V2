@@ -3214,7 +3214,7 @@ failover moved a session to a model the host refuses. The chains now use
 absent from every role chain. The failure was found while resuming the 2.4.1
 review on the live host.
 
-### E-66 A plugin reload retains about 26 MB per workspace and dispose runs at the 5 s cap — tracked (2026-11-24; figures pre-remediation)
+### E-66 A plugin reload retains about 26 MB per workspace and dispose runs at the 5 s cap — closed 2026-12-02 (2026-11-24; figures pre-remediation)
 
 Measured on the live 2.4.1 host with seven workspaces loaded (this tree plus
 `athan new vrsion`, `uninstaller`, `vusual`, `lazys`, `gtttt`, `okttob`). On a
@@ -3292,8 +3292,8 @@ WeakRef retention case passed 5/5 on unmodified HEAD. No host-retained callback
 retention was demonstrated, so the fix is not justified and nothing unproven is
 live. The earlier live probe (428.5 -> 489.8 -> 558.8 MB heap, +61.3 and +69.0
 MB) had no canary, no clean restart baseline, and sampled process-wide heap, so
-it is not admissible as acceptance evidence. E-66 remains open; no further code
-change is made without in-repo proof.
+it is not admissible as acceptance evidence. E-66 remained open at that point;
+no further code change was made without in-repo proof.
 
 **§8 live slope (2026-11-29).** The three-reload diagnostic now passes on the
 live Desktop host (PID 1489001, `opencode-cli` 2.4.2, global bundle
@@ -3342,6 +3342,17 @@ registration in `runCleanup` before `plugin dispose`, and the transform
 registration disappears from `ctx.tool.list()` while its definition stays
 reachable, so the retention is in the host's tool transform registry, not a
 missing cleanup in this tree.
+
+**Closure (2026-12-02).** E-66 is closed. The clean-host block proof
+(2026-11-28) measured the fixed bundle at `-0.63 MiB/sample` against the base
+`+6.91 MiB/sample` with 12/12 canaries, and the 2026-11-29 nine-location wave
+measured `+4.18 MiB/cycle` against the 5 MiB bar. The 2026-12-02 isolated
+seven-location trial measured `0.51-0.75 MiB/cycle` over 3 and 5 cycles, with a
+`+5.16 MiB/cycle` sensitivity control, and the deterministic proofs pass
+(`prove-v2-tool-retention` 15, `prove-state-manager-release` 25,
+`prove-reload-live` 54). A host-retained tool definition throws
+`TOOL_DISPOSED` after cleanup. R-23 is verified; live RSS stayed under the
+1,500 MiB cap.
 
 ### Corrections to existing entries
 
