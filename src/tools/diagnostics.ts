@@ -5,6 +5,7 @@ import { tool } from "../tool.ts";
 import { t } from "../translations.ts";
 import { severityEmoji, timeAgo } from "../utils/format.ts";
 import { normalizeName } from "../utils/name-utils.ts";
+import { resolveRole } from "../utils/agent.ts";
 import { modelAvailability } from "../core/model-registry.ts";
 import { splitAgentRows } from "../utils/agent-rows.ts";
 
@@ -43,6 +44,7 @@ export function buildStatusTool(ctx: TawassulContext): ToolDefinition {
     description: "Summarise all session records, handoffs, agent errors, and current state.",
     args: {},
     async execute() {
+      await ctx.handoffService?.expireStalePending();
       const allHandoffs = [...ctx.handoffs.values()];
       const pending = allHandoffs.filter((h) => h.status === "pending");
       const accepted = allHandoffs.filter((h) => h.status === "accepted");
@@ -272,6 +274,7 @@ export function buildCheckTool(ctx: TawassulContext): ToolDefinition {
     ].join("\n"),
     args: {},
     async execute() {
+      await ctx.handoffService?.expireStalePending();
       const lines: string[] = [`🧪 **Tawassul Team Diagnosis**`, `━━━━━━━━━━━━━━━━━━━━━`];
       let hasIssues = false;
       const agents = ctx.getAgents();
@@ -285,6 +288,11 @@ export function buildCheckTool(ctx: TawassulContext): ToolDefinition {
         const rating = ctx.agentRatings[normalizeName(agent)];
         const errors = ctx.agentErrors[normalizeName(agent)] ?? 0;
         const currentModel = ctx.agentModelMap[normalizeName(agent)] || null;
+        const agentKey = normalizeName(agent);
+        const role = resolveRole(agentKey);
+        const customVariant = role !== null && role !== agentKey;
+        const recordedChoice =
+          ctx.tawaPreferences.modelChoices[agentKey] ?? ctx.tawaPreferences.modelChoices[agent];
 
         let status = "ℹ️";
         const parts: string[] = [];
@@ -296,9 +304,22 @@ export function buildCheckTool(ctx: TawassulContext): ToolDefinition {
             status = "✅";
             parts.push(t("checkModelConfigured", { model: currentModel, source: configured.source }));
           } else if (currentModel) {
-            status = "⚠️";
-            parts.push(t("checkModelMismatch", { expected: primary, got: currentModel }));
-            hasIssues = true;
+            const availability = modelAvailability(currentModel);
+            if (availability === "absent") {
+              status = "⚠️";
+              parts.push(t("checkModelLastUsedStale", { model: currentModel }));
+              hasIssues = true;
+            } else if (customVariant) {
+              parts.push(
+                recordedChoice === currentModel
+                  ? t("checkModelCustomRequest", { model: currentModel, configured: primary })
+                  : t("checkModelCustomRequestHost", { model: currentModel, configured: primary }),
+              );
+            } else {
+              status = "⚠️";
+              parts.push(t("checkModelMismatch", { expected: primary, got: currentModel }));
+              hasIssues = true;
+            }
           } else if (availability === "absent") {
             status = "⚠️";
             parts.push(t("checkModelUnavailable", { model: primary, source: configured.source }));

@@ -497,6 +497,7 @@ async function proveDiagnosticsRows(): Promise<void> {
     absentPath,
     JSON.stringify({
       opencode: { models: { "big-pickle": {}, "mimo-v2.6-flash-free": {} } },
+      google: { models: { "gemini-flash-lite-latest": {} } },
       acme: { models: {} },
     }),
     "utf-8",
@@ -509,12 +510,14 @@ async function proveDiagnosticsRows(): Promise<void> {
     };
     const ctx = {
       config: { agentModels: { analyst: { models: [{ model: "opencode/mimo-v2.6-flash-free" }] } } },
+      tawaPreferences: { modelChoices: {} as Record<string, string> },
       dynamicAgents: ["dev-mimo", "analyst-mimo"],
       agentRatings: {},
       agentErrors: { "dev-mimo": 2, reviewer: 3 },
       agentModelMap: {
         tester: "acme/stale",
         reviewer: "opencode/big-pickle",
+        "analyst-mimo": "google/gemini-flash-lite-latest",
         "ghost-agent": "acme/ghost",
       },
       getAgents: () => [
@@ -546,6 +549,31 @@ async function proveDiagnosticsRows(): Promise<void> {
     );
     assert(out.includes("last used (stale): acme/stale"), "a proven-absent last model is labeled stale");
     assert(out.includes("last used: opencode/big-pickle"), "a served last model is not labeled stale");
+    assert(
+      out.includes(
+        "host-selected model: google/gemini-flash-lite-latest (configured: opencode/mimo-v2.6-flash-free; no recorded preference)",
+      ),
+      "an unrecorded variant model is reported as host-selected without a warning",
+    );
+    assert(
+      !out.includes("custom request: google/gemini-flash-lite-latest"),
+      "an unrecorded variant model is not called a custom request",
+    );
+    (ctx as unknown as { tawaPreferences: { modelChoices: Record<string, string> } }).tawaPreferences.modelChoices[
+      "analyst-mimo"
+    ] = "google/gemini-flash-lite-latest";
+    const recorded = (await tool.execute({}, {} as never)) as { output: string };
+    assert(
+      recorded.output.includes(
+        "custom request: google/gemini-flash-lite-latest (configured: opencode/mimo-v2.6-flash-free)",
+      ),
+      "a recorded variant choice is reported as a custom request",
+    );
+    (ctx as unknown as { tawaPreferences: { modelChoices: Record<string, string> } }).tawaPreferences.modelChoices = {};
+    assert(
+      !out.includes("expected: opencode/mimo-v2.6-flash-free, got: google/gemini-flash-lite-latest"),
+      "a custom variant is never reported as a mismatch",
+    );
     assert(out.includes("not yet observed"), "an agent with no source is labeled not yet observed");
     assert(out.includes("1 roster path(s) hold a trusted deletion set"), "the trust guard state is reported");
     assert(

@@ -94,10 +94,9 @@ export class AgentMatcher {
     return [...byName.values()];
   }
 
-  private preferDerivedVariants(statuses: AgentStatus[]): AgentStatus[] {
+  private preferDerivedVariants(statuses: AgentStatus[], all: AgentStatus[] = statuses): AgentStatus[] {
     const derivedRoles = new Set<string>();
-    for (const status of statuses) {
-      if (!this.isAgentAvailable(status)) continue;
+    for (const status of all) {
       const role = resolveRole(status.agent);
       if (role !== null && normalizeName(status.agent) !== role) derivedRoles.add(role);
     }
@@ -123,7 +122,7 @@ export class AgentMatcher {
       if (this.isAgentUnavailable?.(status.agent)) continue;
       eligible.push(status);
     }
-    for (const status of this.preferDerivedVariants(eligible)) {
+    for (const status of this.preferDerivedVariants(eligible, allAgents)) {
       candidates.push(this.scoreAgent(status, request, capMap ?? undefined));
     }
 
@@ -330,7 +329,7 @@ export class AgentMatcher {
     const roleMap = new Map<string, { agent: string; score: number }>();
 
     const eligible = allAgents.filter((status) => this.isAgentAvailable(status));
-    for (const status of this.preferDerivedVariants(eligible)) {
+    for (const status of this.preferDerivedVariants(eligible, allAgents)) {
       const role = resolveRole(status.agent) ?? normalizeName(status.agent);
 
       const existing = roleMap.get(role);

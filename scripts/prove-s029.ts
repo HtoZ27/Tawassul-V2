@@ -532,7 +532,7 @@ console.log(\`MODEL=\${warmed}|\${cold}\`);
     specializations: [],
     requireAvailability: true,
   });
-  assert(fallback?.agent === "dev", "a paused derived variant does not suppress the base role");
+  assert(fallback === null, "a paused derived variant keeps the base role out of the match");
 
   const healthy = (agent: string): AgentStatus => ({
     agent,

@@ -3,7 +3,9 @@ import type { HandoffEntry } from "../context/types.ts";
 import type { ToolDefinition } from "../tool.ts";
 import { normalizeName } from "../utils/name-utils.ts";
 
-export function buildFastTrackTool(createHandoff: (entry: HandoffEntry) => string): ToolDefinition {
+export function buildFastTrackTool(
+  createHandoff: (entry: HandoffEntry, origin: { sessionID: string; agent: string }) => string,
+): ToolDefinition {
   return tool({
     description: [
       "Create a handoff directly and quickly, skipping the normal pipeline.",
@@ -22,16 +24,19 @@ export function buildFastTrackTool(createHandoff: (entry: HandoffEntry) => strin
     async execute(args, cctx) {
       const normalizedTo = normalizeName(args.to);
       const normalizedFrom = normalizeName(args.from ?? cctx.agent);
-      const id = createHandoff({
-        id: "",
-        from: normalizedFrom,
-        to: normalizedTo,
-        task: args.task,
-        context: args.context,
-        files: args.files ?? [],
-        timestamp: new Date().toISOString(),
-        status: "pending",
-      });
+      const id = createHandoff(
+        {
+          id: "",
+          from: normalizedFrom,
+          to: normalizedTo,
+          task: args.task,
+          context: args.context,
+          files: args.files ?? [],
+          timestamp: new Date().toISOString(),
+          status: "pending",
+        },
+        { sessionID: cctx.sessionID, agent: cctx.agent },
+      );
       return `✅ Fast-track handoff ${id} created: ${normalizedFrom} → ${normalizedTo}: ${args.task}`;
     },
   });

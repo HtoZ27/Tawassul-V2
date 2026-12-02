@@ -198,10 +198,11 @@ export function buildToolRegistry(
       ? { timeline: buildTimelineTool(services.timelineStore) }
       : {}),
     ...(availability.goal && services?.goalStore ? { goal: buildGoalTool(services.goalStore) } : {}),
-    fasttrack: buildFastTrackTool((entry: HandoffEntry) => {
+    fasttrack: buildFastTrackTool((entry: HandoffEntry, origin: { sessionID: string; agent: string }) => {
       const id = tawaCtx.nextHandoffId();
       entry.id = id;
       tawaCtx.handoffs.set(entry.id, entry);
+      tawaCtx.pipelineState?.markAgentResponded(origin.sessionID, origin.agent);
       return id;
     }),
     pause: buildPauseTool(

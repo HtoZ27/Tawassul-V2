@@ -89,6 +89,7 @@ export const HandoffEntrySchema = z.object({
   context: z.string(),
   files: z.array(z.string()),
   timestamp: z.string(),
+  pendingSince: lenient(z.string()),
   status: z.enum(["pending", "accepted", "completed", "cancelled", "paused", "closed"]),
   checkpoint: CheckpointSchema,
   rescue: z.boolean().optional(),

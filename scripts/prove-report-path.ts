@@ -186,7 +186,7 @@ assert(
     firstResponseGuard,
     ctxOf(overrideState),
     { tool: "task", agent: "dev", sessionID: "o" },
-    { args: { subagent: ["explore"] } },
+    { args: { subagent: ["tester"] } },
   ),
   "the preferred agent passes the first-response guard",
 );
@@ -197,7 +197,7 @@ assert(
     firstResponseGuard,
     ctxOf(overrideState),
     { tool: "task", agent: "dev", sessionID: "o" },
-    { args: { subagent: ["explore"] } },
+    { args: { subagent: ["tester"] } },
   )),
   "the cleared preference no longer exempts the agent",
 );
@@ -248,7 +248,7 @@ assert(
     firstResponseGuard,
     ctxOf(shared),
     { tool: "task", agent: "dev", sessionID: "s-direct" },
-    { args: { subagent: ["explore"] } },
+    { args: { subagent: ["tester"] } },
   ),
   "the direct session exempts its direct agent",
 );
@@ -257,7 +257,7 @@ assert(
     firstResponseGuard,
     ctxOf(shared),
     { tool: "task", agent: "tester", sessionID: "s-direct" },
-    { args: { subagent: ["explore"] } },
+    { args: { subagent: ["dev-gemini"] } },
   )),
   "the direct exemption does not extend to another agent",
 );

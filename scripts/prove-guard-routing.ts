@@ -12,6 +12,7 @@ import { firstResponseGuard, tawaRoutingEnforcementGuard } from "../src/hooks/gu
 import { MAX_CALL_DEPTH } from "../src/hooks/guards/shared/limits.ts";
 import { DEFAULT_CAP } from "../src/services/iteration-budget.ts";
 import { TASK_PERMISSIONS } from "../src/security-policy.ts";
+import { registerDynamicRoles, resetDynamicRoles } from "../src/utils/agent.ts";
 import { normalizeToolName } from "../src/utils/name-utils.ts";
 
 const repo = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -143,10 +144,81 @@ assert(
   "the router itself may dispatch to any role",
 );
 
-const firstOut: Out = { args: { subagent: ["explore"] } };
+for (const derived of ["dev-gemini", "analyst-mimo", "reviewer-pickle"]) {
+  assert(
+    await allows(taskToolAuthorizationGuard, ctxOf(), { tool: "task", agent: derived, sessionID: "s1" }, { args: { subagent: ["explore"] } }),
+    `the derived agent ${derived} may dispatch to @explore`,
+  );
+}
+assert(
+  await allows(taskToolAuthorizationGuard, ctxOf(), { tool: "task", agent: "analyst-mimo", sessionID: "s1" }, { args: { subagent: ["general"] } }),
+  "a derived analyst variant keeps the @general report path",
+);
+registerDynamicRoles(["analyst-proofvariant"]);
+assert(
+  await allows(taskToolAuthorizationGuard, ctxOf(), { tool: "task", agent: "analyst-proofvariant", sessionID: "s1" }, { args: { subagent: ["explore"] } }),
+  "a registered dynamic variant resolves to its base role",
+);
+resetDynamicRoles();
+
+assert(
+  await allows(taskToolAuthorizationGuard, ctxOf(), { tool: "task", agent: "build", sessionID: "s1" }, { args: { subagent: ["explore"] } }),
+  "the host build agent may dispatch to @explore",
+);
+assert(
+  await allows(taskToolAuthorizationGuard, ctxOf(), { tool: "task", agent: "build", sessionID: "s1" }, { args: { subagent: ["general"] } }),
+  "the host build agent may dispatch to @general",
+);
+assert(
+  await allows(taskToolAuthorizationGuard, ctxOf(), { tool: "task", agent: "plan", sessionID: "s1" }, { args: { subagent: ["explore"] } }),
+  "the host plan agent may dispatch to @explore",
+);
+const foreignOut: Out = { args: { subagent: ["general"] } };
+assert(
+  !(await allows(taskToolAuthorizationGuard, ctxOf(), { tool: "task", agent: "my-helper", sessionID: "s1" }, foreignOut)),
+  "an unregistered non-host agent cannot dispatch to @general",
+);
+assert(
+  (foreignOut.error ?? "").includes("cannot use task()"),
+  "the unregistered caller gets the closed-boundary message",
+);
+const hostPeerOut: Out = { args: { subagent: ["dev"] } };
+assert(
+  !(await allows(taskToolAuthorizationGuard, ctxOf(), { tool: "task", agent: "build", sessionID: "s1" }, hostPeerOut)),
+  "the host build agent cannot dispatch to a plugin role",
+);
+assert(
+  await allows(firstResponseGuard, ctxOf(), { tool: "task", agent: "build", sessionID: "s1" }, { args: { subagent: ["explore"] } }),
+  "the host build agent keeps its first-action reconnaissance",
+);
+
+const handoffCtx = ctxOf();
+assert(
+  await allows(firstResponseGuard, handoffCtx, { tool: "handoff", agent: "reviewer", sessionID: "s1" }, { args: { to: "tester-gemini" } }),
+  "a reviewer may hand off as its first action",
+);
+assert(
+  !(handoffCtx["pipelineState"] as PipelineState).hasAgentResponded("s1", "reviewer"),
+  "merely attempting a handoff does not mark the reviewer as responded",
+);
+const afterHandoffOut: Out = { args: { subagent: ["tester-gemini"] } };
+assert(
+  !(await allows(firstResponseGuard, handoffCtx, { tool: "task", agent: "reviewer", sessionID: "s1" }, afterHandoffOut)),
+  "the response mark waits for the handoff tool to create the entry",
+);
+
+const firstOut: Out = { args: { subagent: ["dev"] } };
 const firstBlocked = !(await allows(firstResponseGuard, ctxOf(), { tool: "task", agent: "analyst", sessionID: "s1" }, firstOut));
-assert(firstBlocked, "an agent cannot dispatch before producing analysis");
+assert(firstBlocked, "an agent cannot dispatch to a peer role before producing analysis");
 assert((firstOut.error ?? "").includes("Produce your analysis first"), "the first-response message states the order");
+assert(
+  await allows(firstResponseGuard, ctxOf(), { tool: "task", agent: "analyst-mimo", sessionID: "s1" }, { args: { subagent: ["explore"] } }),
+  "a derived analyst may dispatch to @explore as its first action",
+);
+assert(
+  await allows(firstResponseGuard, ctxOf(), { tool: "task", agent: "analyst-mimo", sessionID: "s1" }, { args: { subagent: ["general"] } }),
+  "a derived analyst may dispatch to @general as its first action",
+);
 
 const exemptTargets = new Set(["explore", "general"]);
 for (const [role, targets] of Object.entries(TASK_PERMISSIONS)) {

@@ -21,6 +21,7 @@ export interface CreateHandoffEntryParams {
 }
 
 export function createHandoffEntry(params: CreateHandoffEntryParams): HandoffEntry {
+  const timestamp = params.timestamp ?? new Date().toISOString();
   return {
     id: params.id,
     from: params.from,
@@ -28,7 +29,8 @@ export function createHandoffEntry(params: CreateHandoffEntryParams): HandoffEnt
     task: params.task,
     context: params.context ?? "",
     files: params.files ?? [],
-    timestamp: params.timestamp ?? new Date().toISOString(),
+    timestamp,
+    pendingSince: timestamp,
     status: params.status ?? "pending",
     ...(params.parallelId !== undefined ? { parallelId: params.parallelId } : {}),
     ...(params.sourceDiscussionId !== undefined ? { sourceDiscussionId: params.sourceDiscussionId } : {}),

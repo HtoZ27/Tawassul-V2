@@ -305,6 +305,7 @@ is not here is either internal to a proof or has no documented contract.
 | `TAWASSUL_READ_CACHE_MB=<n>` | Byte budget of the read cache in megabytes (default 48) |
 | `TAWASSUL_TASK_CONTEXT=0` | Disable the task context bundle attached to `task_orchestrate` handoffs |
 | `TAWASSUL_HANDOFF_ACCUMULATED_CONTEXT=1` | Append the scoped historical background to a new handoff context (default off; an explicit value wins over `handoffAccumulatedContext`) |
+| `TAWASSUL_HANDOFF_TTL_MINUTES` | Minutes a handoff may stay pending before it becomes stale: it is not accepted, and the next agent message or status check closes it (default 10); `0` disables expiry |
 | `TAWASSUL_CODE_STATE_AUTO` | Let code-state snapshots run without an explicit call |
 | `TAWASSUL_GOAL_AUTOCLOSE=1` | Auto-close finished goals and mark old unfinished goals stale in the background sweep |
 | `TAWASSUL_PACKAGE_MANAGER` | Force the runner used by `qualityreport`: `bun`, `pnpm`, `yarn`, or `npm`; an unavailable or unknown value fails with one clear message |

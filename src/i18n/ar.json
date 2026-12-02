@@ -71,6 +71,8 @@
   "checkDynamicSection": "الديناميكيون (داخليون، غير قابلين للإشارة)",
   "checkHighErrors": "{agent} لديه {count} أخطاء — راجع سير العمل أو قدرة الطراز",
   "checkModelConfigured": "مُهيَّأ: {model} ({source})",
+  "checkModelCustomRequest": "طلب مخصص: {model} (المُعدّ: {configured})",
+  "checkModelCustomRequestHost": "نموذج مختار في المضيف: {model} (المُعدّ: {configured}؛ لا تفضيل مسجّل)",
   "checkModelLastUsed": "آخر استخدام: {model}",
   "checkModelLastUsedStale": "آخر استخدام (قديم): {model}",
   "checkModelMismatch": "المتوقع: {expected}، الحالي: {got}",

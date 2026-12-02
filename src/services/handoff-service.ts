@@ -7,6 +7,7 @@ import { logRuleAdjustments } from "../core/rule-utils.ts";
 import { normalizeName } from "../utils/name-utils.ts";
 import { logger } from "../utils/logger.ts";
 import { clearOwner, clearRunFlags, continuityEnabled, stampOwner } from "./continuity/owner.ts";
+import { isPendingHandoffExpired, pendingHandoffTtlMs } from "./handoff-expiry.ts";
 
 const RESUME_UNVERIFIED_MAX = 5;
 
@@ -290,10 +291,13 @@ export class HandoffService {
     return this._sagaCoordinator;
   }
 
-  shouldDrain(agent: string, threshold = 5): boolean {
+  shouldDrain(agent: string, threshold = 5, now = Date.now(), ttlMs = pendingHandoffTtlMs()): boolean {
     const normalized = normalizeName(agent);
     const pendingForAgent = [...this.ctx.handoffs.values()].filter(
-      (h) => normalizeName(h.to) === normalized && h.status === "pending",
+      (h) =>
+        normalizeName(h.to) === normalized &&
+        h.status === "pending" &&
+        !isPendingHandoffExpired(h, now, ttlMs),
     );
     return pendingForAgent.length >= threshold;
   }
@@ -302,7 +306,11 @@ export class HandoffService {
     const drainer = this.ctx.queueDrainer;
     if (!drainer) return 0;
     if (!drainer.shouldDrain(agent)) return 0;
-    const allHandoffs = [...this.ctx.handoffs.values()];
+    const now = Date.now();
+    const ttlMs = pendingHandoffTtlMs();
+    const allHandoffs = [...this.ctx.handoffs.values()].filter(
+      (h) => h.status !== "pending" || !isPendingHandoffExpired(h, now, ttlMs),
+    );
     const effects = drainer.buildDrainEffects(agent, allHandoffs, alternateAgent);
     if (effects.length === 0) return 0;
     const representative = allHandoffs.find(
@@ -397,7 +405,8 @@ export class HandoffService {
       clearRunFlags(h);
       await stampOwner(h, sessionId);
       h.status = "pending";
-      h.resumedAt = new Date().toISOString();
+      h.pendingSince = new Date().toISOString();
+      h.resumedAt = h.pendingSince;
       if (extra.length > 0) {
         const checkpoint = h.checkpoint ?? { completed: [], remaining: [], filesChanged: [], decisions: [] };
         checkpoint.unverified = [...(checkpoint.unverified ?? []), ...extra].slice(0, RESUME_UNVERIFIED_MAX);
@@ -568,6 +577,40 @@ export class HandoffService {
     });
   }
 
+  async expireStalePending(now = Date.now(), ttlMs = pendingHandoffTtlMs()): Promise<string[]> {
+    const expired: string[] = [];
+    let mutated = false;
+    for (const handoff of [...this.ctx.handoffs.values()]) {
+      if (!isPendingHandoffExpired(handoff, now, ttlMs)) continue;
+      try {
+        await this._withLock(handoff.id, async () => {
+          const live = this.ctx.handoffs.get(handoff.id);
+          if (!live || !isPendingHandoffExpired(live, now, ttlMs)) return;
+          await this.ctx.fileLocks.releaseAllForHandoff(live.id);
+          this.ctx.taskPriority.removeFromQueue(live.id);
+          clearRunFlags(live);
+          await clearOwner(live.id);
+          live.status = "closed";
+          mutated = true;
+          expired.push(live.id);
+        });
+      } catch (e) {
+        logger.warn(`[tawassul] failed to expire pending handoff ${handoff.id}:`, e);
+      }
+    }
+    if (mutated) {
+      try {
+        await this.ctx.flushSaves();
+      } catch (e) {
+        logger.error("[tawassul] flushSaves failed after pending-handoff expiry:", e);
+      }
+      if (expired.length > 0) {
+        logger.info(`[tawassul] expired ${expired.length} stale pending handoff(s): ${expired.join(", ")}`);
+      }
+    }
+    return expired;
+  }
+
   async undoHandoff(handoffId: string, undoneBy: string): Promise<HandoffCompletionResult> {
     return this._withLock(handoffId, async (_signal) => {
       const h = this.ctx.handoffs.get(handoffId);
@@ -589,6 +632,7 @@ export class HandoffService {
       const wasCompleted = h.status === "completed";
       const wasRescued = h.rescue === true;
       h.status = "pending";
+      h.pendingSince = new Date().toISOString();
       if (wasCompleted) {
         const from = normalizeName(h.from);
         if (h.senderErrorCleared) {

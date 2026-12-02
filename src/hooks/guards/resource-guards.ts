@@ -10,20 +10,29 @@ import {
   isTawaAgent,
   isTawassulTool,
   isRootLikeAgent,
+  extractTaskTargets,
+  targetsAreExploreOrGeneral,
 } from "./shared.ts";
 import { TASK_TOOL_NAMES } from "../../security-policy.ts";
 import { allowedTaskTargetsText } from "./shared/task-targets.ts";
 import { defaultRoutingRecord } from "../routing.ts";
+import { isManagedAgent } from "../../utils/agent.ts";
 
-export const firstResponseGuard = guard("first-response-guard", (ctx, input) => {
+export const firstResponseGuard = guard("first-response-guard", (ctx, input, output) => {
   if (!input.agent || !input.sessionID) return null;
   const agent = getCurrentAgent(input);
   if (!agent || agent === "tawa") return null;
+  if (!isManagedAgent(input.agent)) return null;
   const record = ctx.pipelineState?.routing.get(input.sessionID);
   const preferred = record?.preferredAgent ?? record?.directAgent ?? null;
   if (preferred && normalizeName(agent) === normalizeName(preferred)) return null;
-  if (TASK_TOOL_NAMES.includes(input.tool) && !ps(ctx).hasAgentResponded(input.sessionID, agent))
+  if (TASK_TOOL_NAMES.includes(input.tool) && !ps(ctx).hasAgentResponded(input.sessionID, agent)) {
+    if (input.tool !== "task") {
+      return null;
+    }
+    if (targetsAreExploreOrGeneral(extractTaskTargets(output.args))) return null;
     return `🚫 Agent "${input.agent}" has not produced their analysis yet. Produce your analysis first, then dispatch.`;
+  }
   return null;
 });
 

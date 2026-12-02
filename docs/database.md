@@ -135,6 +135,67 @@ vacuum.
 The legacy archive database is never an implicit target. Selecting it requires
 `--allow-archive` and an interactive confirmation.
 
+## Lane capability matrix
+
+Four lanes can start maintenance. Only a run that begins while no process holds
+the database can shrink it.
+
+| Lane | Where it runs | App state at start | Can VACUUM / shrink? | Role |
+| --- | --- | --- | --- | --- |
+| In-process trigger (`armDbMaintenanceTrigger`) | host process, boot and every 24 h | always open (the host holds the DB) | no | WAL checkpoint attempt; at db+wal >= 2 GiB, verified backup + bounded read/reasoning retention; never the cap rung |
+| systemd user timer (`tawassul-db-maintenance.timer`) | user systemd, 04:17 UTC + <= 10 min, `Persistent=true` | whatever it is at that moment | only when the app is closed at start | full ladder; at db+wal >= 4 GiB and quiet: backup, prune, checkpoint, VACUUM |
+| cron fallback (tagged line) | cron daemon, 04:17 local | whatever it is at that moment | only when the app is closed at start | same ladder as systemd |
+| manual / external scheduler | operator or any external runner | closed by instruction | yes, only when closed at start | same ladder; `--cap-bytes` / `--target-bytes` select the target |
+
+Invariants:
+
+- The scheduled script samples `HELD` once, at start, with `fuser`; it does not
+  re-sample for rung selection.
+- The cap rung requires `HELD=0` and `db+wal >= 4 GiB`. A held database never
+  reaches it.
+- The maintenance script re-checks `fuser` immediately before VACUUM and skips
+  it when the database is held. `--allow-in-use` authorizes backup and prune
+  only; a live VACUUM is always skipped.
+- The in-process trigger spawns a detached child, but the child decides `HELD`
+  at its own start, while the host still holds the database. It does not retry
+  after the app exits; closing the app does not turn a held run into a shrink.
+- Only a run that starts after the app has fully exited can shrink: the systemd
+  timer, the cron line, a manual run, or another external scheduler.
+- The in-process trigger and an external schedule share `trigger.lock` (global,
+  so one maintenance run holds the database at a time), while `last-run.stamp`
+  is keyed to the canonical database path. At most one
+  successful run occurs per gap (24 h), and a run from either lane suppresses
+  the other for that window.
+- An external schedule is not limited to a closed app: it fires at its
+  scheduled time regardless and takes the in-use rung when the app holds the
+  database. Only its VACUUM branch requires the app to be closed. A containment
+  run from the trigger can consume the 24 h slot and make the next timer run
+  skip, so the timer is not guaranteed to run daily.
+- A globally installed runtime is a snapshot; the workspace copy is live.
+  Reinstall to update a global snapshot.
+- When `install-global` registers a schedule, `OPENCODE_DB` must be exported.
+  Without it the unit or cron line resolves the shared
+  `.../opencode/opencode.db`, not the sidecar
+  `.../opencode/tawassul-v2/opencode.db`.
+- "Repair" in this lane means full maintenance (backup, prune, checkpoint,
+  VACUUM). `quick_check` verifies a backup; it does not repair corruption.
+
+Common misreadings:
+
+- "The trigger vacuums at 4 GiB." False while the app runs; it cannot reach
+  the cap rung.
+- "The trigger runs after the app closes." False; its timer lives in the host
+  process, and a detached child does not re-sample `HELD`.
+- "The systemd timer guarantees the shrink." False; it shrinks only when the
+  app is closed at the moment it fires.
+- "The timer only runs when the app is closed." False; it fires at its
+  scheduled time regardless. Only its VACUUM branch requires a closed app.
+- "2 GiB is the cap." False; 2 GiB is the in-use soft threshold, the cap is
+  4 GiB.
+- "The installed script tracks the repository." False; a global install is a
+  snapshot.
+- "`--allow-in-use` permits VACUUM." False; a live VACUUM is always skipped.
+
 ## Scheduled ladder
 
 `scripts/opencode-db-scheduled.sh` is the entry point a schedule calls. One
@@ -225,7 +286,8 @@ the gap schedules a full gap. Both the trigger and the lane allow a scheduling
 tolerance of up to 15 minutes (at most 10% of the gap), so a daily timer that
 fires a few minutes early still runs instead of skipping to the next day. It
 does nothing when the database file is absent or when the lane script cannot be
-found.
+found. This lane is a held-DB lane: it never reaches the cap rung (see Lane
+capability matrix).
 
 Resolution order for the script:
 

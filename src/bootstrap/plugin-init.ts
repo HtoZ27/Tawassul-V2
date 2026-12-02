@@ -926,6 +926,12 @@ export function initPlugin(ctx: PluginInput, deps?: { TawassulContext?: typeof T
         logger.warn("[tawassul] P2.3: saga resume skipped:", (e as Error)?.message ?? e);
       }
 
+      try {
+        await (services?.handoffService ?? tawaCtx.handoffService)?.expireStalePending();
+      } catch (e) {
+        logger.warn("[tawassul] pending-handoff expiry skipped:", (e as Error)?.message ?? e);
+      }
+
       
       const discussionManager = tawaCtx.discussionManager;
 

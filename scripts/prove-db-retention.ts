@@ -18,6 +18,7 @@ function assert(cond: boolean, name: string): void {
 
 const repo = dirname(fileURLToPath(import.meta.url));
 const maintenance = join(repo, "opencode-db-maintenance.sh");
+const scheduled = join(repo, "opencode-db-scheduled.sh");
 const work = mkdtempSync(join(tmpdir(), "tawassul-v2-retention-"));
 const db = join(work, "opencode.db");
 const backups = join(work, "backups");
@@ -510,6 +511,49 @@ assert(!rcRun.includes("prune: deleted"), "the reclaim run deletes no message ro
 assert(sqlite(rcDb, "PRAGMA freelist_count;") === "0", "the reclaim VACUUM returns every free page");
 assert(statSync(rcDb).size < rcBefore, "the reclaim VACUUM shrinks the file");
 assert(readdirSync(rcBackups).filter((name) => name.endsWith(".db")).length === 1, "the reclaim run writes one backup");
+
+const capWork = mkdtempSync(join(tmpdir(), "tawassul-cap-rung-"));
+const capDb = join(capWork, "opencode.db");
+const capBackups = join(capWork, "backups");
+mkdirSync(capBackups, { recursive: true });
+sqlite(
+  capDb,
+  `CREATE TABLE session_v2 (id TEXT PRIMARY KEY);
+   CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT NOT NULL, type TEXT NOT NULL, seq INTEGER NOT NULL, time_created INTEGER NOT NULL, time_updated INTEGER NOT NULL, data TEXT NOT NULL);
+   CREATE TABLE filler (id TEXT PRIMARY KEY, payload BLOB);
+   INSERT INTO session_v2 VALUES ('cap1');
+   INSERT INTO session_message VALUES ('capm', 'cap1', 'text', 0, 1, 1, 'x');
+   INSERT INTO filler VALUES ('big', zeroblob(3145728));
+   DELETE FROM filler WHERE id='big';`,
+);
+const capBefore = statSync(capDb).size;
+const capRun = execFileSync("bash", [scheduled, "--run"], {
+  encoding: "utf8",
+  stdio: "pipe",
+  env: {
+    ...process.env,
+    XDG_DATA_HOME: join(capWork, "data"),
+    TAWASSUL_BACKUP_DIR: capBackups,
+    OPENCODE_DB: capDb,
+    TAWASSUL_CAP_BYTES: "1048576",
+    TAWASSUL_TARGET_BYTES: "524288",
+    TAWASSUL_RECLAIM_MIN_FREE: "1048576",
+    TAWASSUL_TOOL_RETENTION_DAYS: "0",
+    TAWASSUL_REASONING_RETENTION_DAYS: "0",
+  },
+});
+const capLog = readFileSync(join(capBackups, "opencode-db-scheduled.log"), "utf-8");
+assert(capRun.includes("complete") || capLog.includes("scheduled run complete"), "the scaled cap run completes");
+assert(capLog.includes("cap rung: total"), "the scaled cap reaches the cap rung");
+assert(capLog.includes("vacuum into-swap"), "the scaled cap rung vacuums");
+assert(statSync(capDb).size < capBefore, "the scaled cap rung shrinks the database");
+assert(sqlite(capDb, "PRAGMA freelist_count;") === "0", "the scaled cap rung returns every free page");
+assert(sqlite(capDb, "PRAGMA quick_check;") === "ok", "the scaled cap shrink leaves an intact database");
+assert(
+  readdirSync(capBackups).filter((name) => name.endsWith(".db")).length === 1,
+  "the scaled cap rung writes one verified backup",
+);
+rmSync(capWork, { recursive: true, force: true });
 
 rmSync(work, { recursive: true, force: true });
 rmSync(v2work, { recursive: true, force: true });

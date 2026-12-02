@@ -35,6 +35,8 @@ if (REPORT_CLAUSE_BYTES > INJECTION_BUDGETS.r1) {
   logger.warn(`[tawassul] the report path clause is ${REPORT_CLAUSE_BYTES} B, over the ${INJECTION_BUDGETS.r1} B budget`);
 }
 
+const HOST_TASK_CALLERS: ReadonlySet<string> = new Set(["build", "plan"]);
+
 export const callDepthGuard = guard("call-depth", (ctx, input, output) => {
   if (input.tool !== "task" || !input.sessionID) return null;
   if (isRootLikeAgent(input.agent)) return null;
@@ -201,7 +203,11 @@ export const taskToolAuthorizationGuard = guard("task-tool-authorization", (_ctx
   const targets = extractTaskTargets(output.args);
   const allowed = TASK_PERMISSIONS[callerRole];
   const allowedText = allowed ? allowed.map((target) => `@${target}`).join(" or ") : "";
-  if (!TAWASSUL_ROLES.includes(callerRole) || !allowed) {
+  if (!TAWASSUL_ROLES.includes(callerRole)) {
+    if (HOST_TASK_CALLERS.has(callerRole) && targetsAreExploreOrGeneral(targets)) return null;
+    return `🚫 Agent "${input.agent}" cannot use task() in this session. Return your result to your caller for any other agent.`;
+  }
+  if (!allowed) {
     return `🚫 Agent "${input.agent}" cannot use task() in this session. Return your result to your caller for any other agent.`;
   }
   if (targets.length === 0) {

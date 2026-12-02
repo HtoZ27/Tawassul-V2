@@ -32,9 +32,18 @@ another agent.
    checkpoint when the context is large.
 
 Configured variants of a base role take priority during matching. If `dev-beam`
-is available, a development assignment goes to `dev-beam`; the base `dev` is
-used only when no derived variant of that role is available. An explicit
-`subagent` or handoff target is still honoured.
+exists, a development assignment goes to `dev-beam`; the base `dev` is used only
+when no derived variant of that role exists at all. A variant that is paused,
+stuck, or at its pending ceiling stays the only candidate for its role — the
+base role is not used as a substitute. An explicit `subagent` or handoff target
+is still honoured.
+
+A handoff that stays pending for 10 minutes becomes stale: no agent accepts it,
+and the next agent message or status check closes it without a completion
+credit, so an obsolete request never reopens work that has already finished.
+The sender or `@analyst` can reopen it with `handoff(undo)`, which restarts the
+clock. The window is controlled by `TAWASSUL_HANDOFF_TTL_MINUTES`, and `0`
+disables it.
 
 `tawa` is an intermediary, not an implementer. If you want the work done rather
 than routed, ask the specialist directly.

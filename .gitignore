@@ -1,4 +1,5 @@
 .opencode/
+auth.json
 opencode.json
 opencode.json.bak.*
 goals/

@@ -48,6 +48,7 @@ export type HandoffEntry = {
   context: string;
   files: string[];
   timestamp: string;
+  pendingSince?: string;
   status: "pending" | "accepted" | "completed" | "cancelled" | "paused" | "closed";
   checkpoint?: Checkpoint;
   rescue?: boolean;

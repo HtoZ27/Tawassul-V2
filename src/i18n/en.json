@@ -71,6 +71,8 @@
   "checkDynamicSection": "dynamic (internal, not mentionable)",
   "checkHighErrors": "{agent} has {count} errors — review workflow or model capability",
   "checkModelConfigured": "configured: {model} ({source})",
+  "checkModelCustomRequest": "custom request: {model} (configured: {configured})",
+  "checkModelCustomRequestHost": "host-selected model: {model} (configured: {configured}; no recorded preference)",
   "checkModelLastUsed": "last used: {model}",
   "checkModelLastUsedStale": "last used (stale): {model}",
   "checkModelMismatch": "expected: {expected}, got: {got}",

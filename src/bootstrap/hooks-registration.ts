@@ -168,6 +168,7 @@ export function createHooks(
     seenAgents: tawaCtx.seenAgents,
     onboardedAgents: tawaCtx.onboardedAgents,
     handoffs: tawaCtx.handoffs,
+    handoffService: tawaCtx.handoffService,
     records: tawaCtx.records,
     config: tawaCtx.configManager.config,
     agentErrors: tawaCtx.errorManager.agentErrors,

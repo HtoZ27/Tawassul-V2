@@ -479,6 +479,7 @@ export function buildHandoffTool(ctx: TawassulContext): ToolDefinition {
           rescue: true,
         };
         ctx.handoffs.set(rescueEntry.id, rescueEntry as HandoffEntry);
+        ctx.pipelineState?.markAgentResponded(cctx.sessionID, cctx.agent);
         ctx.recordHandoffInitiated(cctx.agent, rescueEntry.context, rescueEntry.task, !!rescueEntry.checkpoint, false);
         ctx.updateLastActive(cctx.agent);
         ctx.saveState();
@@ -861,6 +862,7 @@ export function buildHandoffTool(ctx: TawassulContext): ToolDefinition {
 
       if (cctx.abort?.aborted) return cancelledResult();
       ctx.handoffs.set(entry.id, entry as HandoffEntry);
+      ctx.pipelineState?.markAgentResponded(cctx.sessionID, cctx.agent);
 
       try {
         const pack = await attachPackToHandoff({

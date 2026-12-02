@@ -24,6 +24,7 @@ export interface MessageUpdatedContext {
   
   onboardedAgents: Set<string>;
   handoffs: Map<string, HandoffEntry> | HandoffEntry[];
+  handoffService: { expireStalePending: (now?: number, ttlMs?: number) => Promise<string[]> } | undefined;
   records: RecordEntry[];
   config: import("../context/types.ts").TawassulConfig;
   agentErrors: Record<string, number>;

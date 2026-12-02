@@ -115,7 +115,10 @@ fi
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/tawassul-release-smoke-XXXXXX")"
 KEEP=0
-cleanup() { if [ "$KEEP" = "1" ]; then echo "release-smoke: logs kept at $WORK" >&2; else rm -rf "$WORK"; fi; }
+cleanup() {
+  rm -f "$WORK/home/.local/share/opencode/auth.json"
+  if [ "$KEEP" = "1" ]; then echo "release-smoke: logs kept at $WORK" >&2; else rm -rf "$WORK"; fi
+}
 trap cleanup EXIT
 
 mkdir -p "$WORK/.opencode/plugins" "$WORK/dist"
