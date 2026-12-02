@@ -1039,9 +1039,13 @@ group then landed as `3c354c8` and a full `ci` at that commit passed all three
 stages (fast 16, proofs 194, smoke 6; transcript `head: 3c354c8`), with
 `H-2547` closed SAFE after one documentation overclaim was corrected. The
 release verdict is **SAFE on `3c354c8`**; the owner acceptance remains. The
-audit requires no real global install: an isolated install/verify/boot/uninstall
-run passed on 2026-11-30, a leaked real-HOME copy and an enabled timer were
-removed, and the live host continues to load this tree's project entry.
+audit requires no real global plugin install: an isolated
+install/verify/boot/uninstall run passed on 2026-11-30, and the leaked real-HOME
+plugin copy found that day was removed. The standalone database lane was then
+installed deliberately with `install.sh --db-maintenance` (`MAINTENANCE`
+`installedAt` 2026-11-30T19:55:59Z, version 0.1.8-experimental); its
+`tawassul-db-maintenance.timer` is enabled and active, and the live host
+continues to load this tree's project entry.
 
 ### G.6 Owner correction — browser access for every agent (2026-11-30)
 
@@ -1132,6 +1136,7 @@ Every row is a command that ran in this tree, not an inference.
 | Commit and full `ci` | `git commit` then `npm run ci` with isolated `HOME`, `XDG_*` and no `OPENCODE_DB`/`OPENCODE_SESSION_ID` inherited | PASS at `3c354c8`: fast 16/16 (20589 ms), proofs 194/194 steps (486301 ms), smoke 6/6 (46562 ms), transcript `head: 3c354c8`, `GATE PASS: fast + proofs + smoke`. The isolated run did not touch the live host DB or session; it rewrote only `docs/CI-TRANSCRIPT.md`, which this follow-up commit records. |
 | Isolated global install (manual) | scratch `HOME`/`XDG_*`, `TAWASSUL_REGISTER_TRIGGERS=manual`, `bun scripts/install-global.ts` then `--verify`, host boot, then `--uninstall` | PASS: install rc=0, target 2,862,753 bytes equal to `dist/global.js`, four wasm assets staged, verify rc=0; the host booted rc=0, its log recorded loading the scratch target, and the plugin registered 44 tools; uninstall rc=0 removed the bundle and runtime, leaving target and runtime absent; the real HOME target and VERSION hashes were unchanged. |
 | Real-HOME leak cleanup | inventory of `~/.config/opencode` and `systemctl --user`, then `npm run uninstall:global` and removal of the install.sh-owned DB lane | The real HOME held a flat bundle installed at 2026-11-30T09:48:42Z (2,861,676 bytes, older than this build; trigger manual, cron none) and an enabled/active `tawassul-db-maintenance.timer` from 03:58 pointing into the same runtime. The timer was disabled, `uninstall:global` removed the bundle and 5 runtime files, and the two unit files plus the 6 remaining DB runtime files were removed after their owner stamps were checked; `systemctl --user list-unit-files 'tawassul*'` is empty, and the roster, `tawassul-state.json`, state and data namespaces were kept. |
+| DB lane reinstall (post-cleanup) | inventory of `~/.config/opencode/tawassul-runtime/db/MAINTENANCE` and `systemctl --user` on 2026-12-02 | The lane records `install.sh --db-maintenance`, version 0.1.8-experimental, trigger systemd, `installedAt` 2026-11-30T19:55:59Z. Both units carry the `install.sh-db-maintenance` owner stamp; `tawassul-db-maintenance.timer` is enabled and active (`OnCalendar=*-*-* 04:17:00 UTC`, `Persistent=true`) and the service reports `Result=success` and `ExecMainStatus=0`. The plugin bundle path stays absent, so this is the standalone lane, not a global plugin install; the empty unit list above is the cleanup-time snapshot. |
 
 The three-anchor change trades two extra retained messages per dormant session
 for reopening context. The tool/reasoning rewrite still scans every old
