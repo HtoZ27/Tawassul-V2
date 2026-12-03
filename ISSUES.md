@@ -3354,6 +3354,19 @@ seven-location trial measured `0.51-0.75 MiB/cycle` over 3 and 5 cycles, with a
 `TOOL_DISPOSED` after cleanup. R-23 is verified; live RSS stayed under the
 1,500 MiB cap.
 
+### E-67 2.4.4 stops unarchiving on send, so revive must unarchive explicitly — guarded (2026-12-03)
+
+OpenCode 2.4.4 changed prompt, command, skill, and shell sends so they no
+longer unarchive the target session. `task_control` revived a child by sending
+`resume: true` through `ctx.session.prompt`; on 2.4.4 that send would leave the
+child archived. The revive path now reads the child with `ctx.session.get`,
+checks `time.archived`, and clears the flag with
+`ctx.session.update({ sessionID, archived: false })` before prompting, so the
+child is revived on 2.4.4 exactly as it was on earlier hosts. `V2SessionInfo.time`
+carries the host field, `V2Session` exposes `update`, and `prove-task-control`
+asserts the unarchive. The field exists on 2.3.0 and 2.4.3 too, so the explicit
+unarchive preserves the old behaviour rather than refusing it.
+
 ### Corrections to existing entries
 
 - **B-12**: `src/tools/system-controls.ts:232` appends

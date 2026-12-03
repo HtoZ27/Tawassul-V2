@@ -1,6 +1,6 @@
 # Upstream Watch — OpenCode Compatibility
 
-Status: 2026-11-30 · audited through v2.4.3 · built host contract 2.4.3
+Status: 2026-12-03 · audited through v2.4.4 · built host contract 2.4.4
 
 Purpose: one standing section that answers, for every OpenCode release, four
 questions — what changed, does it touch Tawassul, what did we do about it, and
@@ -59,7 +59,7 @@ the legacy rate-limit path (`E-44`). The launcher, the global installer,
 an exact pin:
 
 - accepted: any host at or above `2.3.0`; the code has no upper gate;
-- a host newer than the audited `2.4.3` runs with a warning and the audited
+- a host newer than the audited `2.4.4` runs with a warning and the audited
   ceiling stays visible;
 - a host of a newer major runs in untested mode with a warning, because a
   major release can change the plugin API and the database contract; the
@@ -71,7 +71,7 @@ an exact pin:
 
 `auditedThrough` is the newest *assessed* release, not the installed one, so a
 patch release on a user machine never turns into a hard failure. The build
-dependency uses a caret range (`^2.4.3`), never an exact pin; the lockfile
+dependency uses a caret range (`^2.4.4`), never an exact pin; the lockfile
 supplies reproducibility and `check-sdk-pins` keeps the range, the lock, the
 installed package, and the audited ceiling in agreement.
 
@@ -97,6 +97,7 @@ still running), or `blocked` (a host defect prevents the work).
 
 | Release | Date | Audited | Host contract | Status | Summary |
 | --- | --- | --- | --- | --- | --- |
+| v2.4.4 | 2026-12-03 | 2026-12-03 | 2.4.4 | aligned | 13 recorded changes: one guarded (`E-67` archived-session send), seven aligned, five ignored |
 | v2.4.3 | 2026-11-29 | 2026-11-30 | 2.4.3 | aligned | 13 recorded changes: two candidates, five aligned, six ignored |
 | v2.4.2 | 2026-11-26 | 2026-11-30 | 2.4.3 | aligned | 9 recorded changes: one candidate, six aligned, two ignored |
 | v2.4.1 | 2026-11-23 | 2026-11-24 | 2.4.1 | aligned | 5 recorded changes: three aligned, one candidate, one ignored |
@@ -221,6 +222,35 @@ handoff plan cannot use them.
 | #59072 | Experimental client method grouping | No generated client calls |
 | #59987 | Compaction through the Promise AI client | Requires `@opencode/ai`, which is not imported |
 | #59948 | Code Mode extension globals | The plugin declares none |
+
+## v2.4.4 — what changed for us
+
+Audited 2026-12-03 against the GitHub release feed. 2.4.4 is a plugin-API,
+Desktop, model-provider, and MCP reliability release. The build dependency
+moves from 2.4.3 to 2.4.4. The Promise type surface adds
+`ctx.experimental.push` and `SessionHttpRequestEvent.response`; neither is
+used by this plugin. The one behavior change that touches the plugin is the
+end of auto-unarchive on send (#67365): `reviveSubagent` now reads the child,
+clears `time.archived` with `session.update`, and then prompts (`E-67`).
+Typecheck passes on 2.4.4.
+
+### v2.4.4
+
+| PR | Change | Verdict | Issue | Action |
+| --- | --- | --- | --- | --- |
+| #67365 | Sending to an archived session no longer unarchives it | guarded | `E-67` | `reviveSubagent` reads the child, unarchives it with `session.update`, then prompts |
+| #63416 | A subagent report recovers the parent wake | aligned | | Task finalize keys off session ids and tolerates the extra wake |
+| #67635 | `session.http.request` can answer model HTTP requests | ignored | | The plugin registers no such hook and uses its own web transport |
+| #67250 | The host applies each model's recommended API and drops `recommended_api` | ignored | | The plugin never reads the flag; availability comes from the provider list |
+| #67159 | Saved shell output is `fullOutputPath` | ignored | | Task control reads the command and id, never the saved-output field |
+| #67687 | Managed policy actions and required prompts for unparseable shell commands | aligned | | The plugin writes ordinary allow/deny bash rules and never sets `metadata.required` |
+| #67243 | Gemini and DeepSeek header timeout is 10 minutes | aligned | | Host transport only; the plugin's request budgets are unchanged |
+| #67833 | Token counts stay context-accurate across fallback and compaction | aligned | | The context nudge reads the host-reported usage and accepts the corrected counts |
+| #67852 | MCP calls retry after a session-expiry reconnect | ignored | | The plugin registers no MCP client or server |
+| #67091 | Whole-file writes serialize with concurrent edits | aligned | | The plugin's config writers already hold their own lock |
+| #67420 | Loopback URL detection covers trailing dots and all `127.*` | aligned | | The SSRF preflight already strips a trailing dot and blocks `127.0.0.0/8` and `::1` |
+| #66845, #66847–#66850 | The Desktop model picker adds a Free section and hidden-model filtering | aligned | | Availability still comes from the provider list; the free roles are unaffected |
+| #62756 | `mcp_resilience` and Code Mode durability stay behind flags | ignored | | The plugin enables neither flag |
 
 ## v2.4.2 – v2.4.3 — what changed for us
 

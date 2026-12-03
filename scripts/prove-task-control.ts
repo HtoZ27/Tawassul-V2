@@ -352,5 +352,9 @@ assert(
 assert(setup.includes("installBackgroundControl({"), "setup installs the background control");
 assert(setup.includes("uninstallBackgroundControl()"), "cleanup removes the background control");
 assert(setup.includes("resume: true"), "revive resumes the child through the host prompt");
+assert(
+  setup.includes("time?.archived") && setup.includes("archived: false") && setup.includes("ctx.session.update"),
+  "revive unarchives an archived child before prompting",
+);
 
 console.log("PROOF PASS: task control reads the idle snapshot and never invents a child id");

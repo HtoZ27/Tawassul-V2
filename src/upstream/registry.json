@@ -1,8 +1,97 @@
 {
   "source": "https://opencode.ai/changelog",
   "releasesUrl": "https://github.com/anomalyco/opencode/releases",
-  "auditedThrough": "2.4.3",
+  "auditedThrough": "2.4.4",
   "releases": [
+    {
+      "version": "2.4.4",
+      "date": "2026-12-03",
+      "auditedAt": "2026-12-03",
+      "hostContract": "2.4.4",
+      "notesUrl": "https://github.com/anomalyco/opencode/releases/tag/v2.4.4",
+      "status": "aligned",
+      "items": [
+        {
+          "pr": 67365,
+          "topic": "archived-session-send",
+          "verdict": "guarded",
+          "issue": "E-67",
+          "note": "Prompts, commands, skills, and shell calls no longer unarchive a session; the revive path reads the child, clears time.archived through session.update, and then prompts, so revive still works."
+        },
+        {
+          "pr": 63416,
+          "topic": "subagent-parent-wake",
+          "verdict": "aligned",
+          "note": "The host recovers the parent wake after a subagent report; the task finalize path keys off session ids and already tolerates a late or repeated parent event."
+        },
+        {
+          "pr": 67635,
+          "topic": "session-http-response",
+          "verdict": "ignored",
+          "note": "The plugin registers no session.http.request hook and uses its own web transport; the new response field is additive and unused."
+        },
+        {
+          "pr": 67250,
+          "topic": "recommended-api-default",
+          "verdict": "ignored",
+          "note": "The host applies each model's recommended API from models.dev and drops recommended_api; the plugin never reads the flag and resolves availability from the provider list."
+        },
+        {
+          "pr": 67159,
+          "topic": "shell-full-output-path",
+          "verdict": "ignored",
+          "note": "The host renamed the saved shell-output field to fullOutputPath; task control reads the command, id, and status, never the saved-output field."
+        },
+        {
+          "pr": 67687,
+          "topic": "managed-policy-prompts",
+          "verdict": "aligned",
+          "note": "The new managed policy actions and required prompts for unparseable shell commands are host-side; the plugin writes ordinary allow and deny bash rules and never sets metadata.required."
+        },
+        {
+          "pr": 67243,
+          "topic": "long-model-header-timeout",
+          "verdict": "aligned",
+          "note": "Gemini and DeepSeek model calls may wait up to ten minutes for response headers; the host owns model transport and the plugin's own request budgets are unchanged."
+        },
+        {
+          "pr": 67833,
+          "topic": "token-count-accuracy",
+          "verdict": "aligned",
+          "note": "Assistant token counts now track context size across fallback and compaction; the context nudge reads the host-reported usage and accepts the corrected counts."
+        },
+        {
+          "pr": 67852,
+          "topic": "mcp-reconnect-retry",
+          "verdict": "ignored",
+          "note": "The host retries in-flight MCP calls after a session-expiry reconnect; the plugin registers no MCP client or server, so the retry path is outside its surface."
+        },
+        {
+          "pr": 67091,
+          "topic": "serialized-file-writes",
+          "verdict": "aligned",
+          "note": "Whole-file writes serialize with concurrent edits; the plugin's config writers already hold their own write lock and do not rely on host timing."
+        },
+        {
+          "pr": 67420,
+          "topic": "loopback-host-forms",
+          "verdict": "aligned",
+          "note": "The host recognizes localhost. and all 127.* forms as loopback; the plugin's SSRF preflight already strips a trailing dot and blocks 127.0.0.0/8 and ::1."
+        },
+        {
+          "pr": 66845,
+          "topic": "desktop-model-picker-free",
+          "verdict": "aligned",
+          "note": "The Desktop model-picker group adds a Free section and hidden-model filtering; model availability still comes from the provider list, so the plugin's free roles are unaffected."
+        },
+        {
+          "pr": 62756,
+          "topic": "experimental-mcp-durability",
+          "verdict": "ignored",
+          "note": "The mcp_resilience and Code Mode durability work stays behind feature flags; the plugin enables neither flag and has no Code Mode worker."
+        }
+      ]
+    },
     {
       "version": "2.4.3",
       "date": "2026-11-29",

@@ -84,7 +84,7 @@ export type V2SessionInfo = {
     reasoning?: number;
     cache?: { read?: number; write?: number } | null;
   } | null;
-  time?: { created?: number; updated?: number } | null;
+  time?: { created?: number; updated?: number; archived?: number } | null;
 };
 
 export type V2SessionListInput = {
@@ -101,6 +101,7 @@ export type V2SessionList = {
 export type V2Session = {
   create: (input: V2SessionCreateInput) => Promise<{ id: string; [key: string]: unknown }>;
   get: (input: { sessionID: string }) => Promise<V2SessionInfo>;
+  update: (input: { sessionID: string; archived?: boolean }) => Promise<void>;
   list: (input?: V2SessionListInput) => Promise<V2SessionList>;
   switchModel: (input: {
     sessionID: string;

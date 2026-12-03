@@ -199,7 +199,7 @@ try {
   assert(actual.length > 0, `host version readable (${actual || "unknown"})`);
   assert(
     versionAtLeast(actual, "2.3.0"),
-    `host ${actual} is inside the supported range (>=2.3.0; audited 2.4.3)`,
+    `host ${actual} is inside the supported range (>=2.3.0; audited 2.4.4)`,
   );
 
   const ROOT = mkdtempSync(join(tmpdir(), "tawassul-global-boot-"));

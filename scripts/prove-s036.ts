@@ -1,6 +1,8 @@
 import "./proof-log-isolate.ts";
-import { readFileSync } from "node:fs";
-import { deriveVariantSpec, parseAddInput } from "../src/tools/agent-add-helpers.ts";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { deriveVariantSpec, parseAddInput, qualifyTombstonedDerived, validateAddInput } from "../src/tools/agent-add-helpers.ts";
 import { buildAgents } from "../src/scripts/gen-opencode-config.ts";
 
 let passed = 0;
@@ -31,9 +33,94 @@ assert(parsed !== null && parsed.derived["analyst-exo-free"] === "analyst", "the
 const explicit = parseAddInput("analyst-mimo with model Exo Free from opencode");
 assert(explicit !== null && Object.keys(explicit.derived).length === 0, "an explicit suffix records no derivation");
 
+const tombstoned = new Set(["analyst-inkling-2-small"]);
+const qualified = qualifyTombstonedDerived(
+  ["analyst-inkling-2-small"],
+  { "analyst-inkling-2-small": "analyst" },
+  "nvidia/thinkingmachines/inkling-2-small",
+  tombstoned,
+);
+assert(
+  qualified.specs.join(",") === "analyst-nvidia-inkling-2-small",
+  "a tombstoned derived tag gains the provider prefix",
+);
+assert(
+  qualified.derived["analyst-nvidia-inkling-2-small"] === "analyst",
+  "the provider-qualified tag keeps its derivation source",
+);
+const freeDerived = qualifyTombstonedDerived(
+  ["analyst-inkling-2-small"],
+  { "analyst-inkling-2-small": "analyst" },
+  "nvidia/thinkingmachines/inkling-2-small",
+  new Set(),
+);
+assert(freeDerived.specs.join(",") === "analyst-inkling-2-small", "a non-tombstoned derived tag is unchanged");
+assert(
+  validateAddInput(["analyst-inkling-2-small"], "nvidia/thinkingmachines/inkling-2-small") !== null,
+  "an unlisted custom suffix is rejected without history",
+);
+assert(
+  validateAddInput(["analyst-inkling-2-small"], "nvidia/thinkingmachines/inkling-2-small", {}, tombstoned) === null,
+  "a deleted variant can be restored by name",
+);
+const duplicate = qualifyTombstonedDerived(
+  ["analyst-inkling-2-small", "analyst-inkling-2-small"],
+  { "analyst-inkling-2-small": "analyst" },
+  "nvidia/thinkingmachines/inkling-2-small",
+  tombstoned,
+);
+assert(
+  duplicate.specs.join(",") === "analyst-nvidia-inkling-2-small,analyst-nvidia-inkling-2-small",
+  "a repeated spec reuses one qualified tag",
+);
+
+const fixtureDir = mkdtempSync(join(tmpdir(), "tawassul-s036-"));
+const fixture = join(fixtureDir, "models.json");
+writeFileSync(fixture, JSON.stringify({ google: { models: { "gemini-flash-lite-latest": {} } } }));
+const previousModels = process.env.TAWASSUL_MODELS_JSON;
+process.env.TAWASSUL_MODELS_JSON = fixture;
+try {
+  const servedModel = "google/gemini-flash-lite-latest";
+  const servedDerived = deriveVariantSpec("analyst", servedModel, "google");
+  assert(
+    servedDerived !== null && servedDerived.tag === "analyst-gemini",
+    "a served catalog model derives its short suffix",
+  );
+  const servedQualified = qualifyTombstonedDerived(
+    [servedDerived!.tag],
+    { [servedDerived!.tag]: "analyst" },
+    servedModel,
+    new Set([servedDerived!.tag]),
+  );
+  assert(
+    servedQualified.specs.join(",") === "analyst-google-gemini",
+    "a served tombstoned tag gains the provider prefix",
+  );
+  assert(
+    validateAddInput(servedQualified.specs, servedModel, servedQualified.derived, new Set([servedDerived!.tag])) === null,
+    "a provider-qualified derived tag survives validation while the provider serves the model",
+  );
+  assert(
+    validateAddInput(["analyst-google-gemini"], servedModel) === null,
+    "an explicitly re-added provider-qualified tag is governed by the provider's model",
+  );
+} finally {
+  if (previousModels === undefined) delete process.env.TAWASSUL_MODELS_JSON;
+  else process.env.TAWASSUL_MODELS_JSON = previousModels;
+  rmSync(fixtureDir, { recursive: true, force: true });
+}
+
 const management = readFileSync("src/tools/agent-management.ts", "utf8");
 assert(management.includes('t("addagentBareBaseRefused"'), "the add write path refuses a bare base");
 assert(management.includes("parsed.derived"), "the add output reports each derived variant");
+assert(
+  management.includes("qualifyTombstonedDerived(parsed.specs, parsed.derived, parsed.model, deletedNames)"),
+  "the add handler qualifies a tombstoned derived tag before validation",
+);
+assert(
+  management.includes("unpersistDeletedAgents(ctx, variantUndo)"),
+  "the add handler clears the deletion entry for a restored variant",
+);
 assert(
   management.includes('channel.askForRoot(title, { type: "confirm", default: false }, cctx.sessionID)'),
   "kick bulk routes approval to the root session",

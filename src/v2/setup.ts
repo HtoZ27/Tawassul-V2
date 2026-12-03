@@ -1010,6 +1010,11 @@ export function createV2Setup(deps: V2SetupDeps = {}) {
           await ctx.session.interrupt({ sessionID: childSessionID });
         },
         reviveSubagent: async (childSessionID, text) => {
+          const child = await ctx.session.get({ sessionID: childSessionID });
+          const archived = child.time?.archived;
+          if (typeof archived === "number" && archived > 0) {
+            await ctx.session.update({ sessionID: childSessionID, archived: false });
+          }
           await ctx.session.prompt({ sessionID: childSessionID, text, resume: true });
         },
       });

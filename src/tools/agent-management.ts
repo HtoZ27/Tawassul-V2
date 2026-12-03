@@ -44,7 +44,7 @@ import {
   BASE_ROLE_NAMES,
   SPECIALIZATIONS,
   examplesText,
-  isVariantName,
+  qualifyTombstonedDerived,
   parseCompoundSpec,
   agentConfigFor,
   parseAddInput,
@@ -519,9 +519,9 @@ export function buildAddAgentTool(ctx: TawassulContext): ToolDefinition {
       "Add or patch a specialist agent definition.",
       "Format: add spec1 spec2 ... with model model from provider",
       "Shorthand: add all / all / * with model model from provider — adds all seven agents at once",
-      "Model: alias (gemini, mimo, big-pickle, deep, minimax) or provider/model (fail-open with warning if not in catalog)",
+      "Model: alias (gemini, mimo, big-pickle, deep, minimax) or provider/model (the provider list decides availability; unconfirmed models are accepted with a warning)",
       "Behavior: writes .opencode/agents/<tag>.md and opencode.json/roster programmatically (no edit/bash, no delegation to dev).",
-      "Bare base + model (e.g. analyst with model M): the base is never touched — a variant <base>-<suffix> is derived automatically (short catalog suffix for known models, full model slug for provider-offered customs; unoffered suffixes are rejected fail-closed) and created; an explicit suffix (e.g. analyst-mimo) creates <base>-<suffix>.md + new entry; identical re-add = zero writes; a different model on the same suffix = announced update",
+      "Bare base + model (e.g. analyst with model M): the base is never touched — a variant <base>-<suffix> is derived automatically (a short alias suffix when one is known, otherwise the provider's model id; suffixes the provider does not offer are rejected fail-closed) and created; an explicit suffix (e.g. analyst-mimo) creates <base>-<suffix>.md + new entry; identical re-add = zero writes; a different model on the same suffix = announced update",
       "tawa: singular only (tawa with model X from Y) preserves mode:all; tawa-* is blocked",
       examplesText(),
     ].join("\n"),
@@ -574,7 +574,18 @@ export function buildAddAgentTool(ctx: TawassulContext): ToolDefinition {
       if (!parsed) {
         return { output: t("addagentBadFormat") + "\n\n" + examplesText() };
       }
-      const validationErr = validateAddInput(parsed.specs, parsed.model, parsed.derived);
+      let deletedNames = new Set<string>();
+      try {
+        deletedNames = await readDeletedAgentNames(ctx);
+      } catch (e) {
+        logger.warn(
+          `addagent: reading the deletion list failed — continuing without tombstone qualification: ${(e as Error).message}`,
+        );
+      }
+      const qualified = qualifyTombstonedDerived(parsed.specs, parsed.derived, parsed.model, deletedNames);
+      parsed.specs = qualified.specs;
+      parsed.derived = qualified.derived;
+      const validationErr = validateAddInput(parsed.specs, parsed.model, parsed.derived, deletedNames);
       if (validationErr) return { output: validationErr };
       const fullModel = resolveModelAlias(parsed.model)!;
       const usedAlias = Boolean(MODEL_ALIASES[parsed.model.toLowerCase()]);
@@ -846,7 +857,11 @@ export function buildAddAgentTool(ctx: TawassulContext): ToolDefinition {
             );
           }
         }
-        const variantUndo = result.added.map((tag) => normalizeName(tag)).filter(isVariantName);
+        const variantUndo = [
+          ...new Set([...result.added, ...(result.updated ?? []).map((u) => u.tag), ...result.skipped]),
+        ]
+          .map((tag) => normalizeName(tag))
+          .filter((name) => parseCompoundSpec(name) !== null && deletedNames.has(name));
         if (variantUndo.length > 0) {
           try {
             await withConfigWriteLock(ctx, async () => {

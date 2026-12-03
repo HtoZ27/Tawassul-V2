@@ -173,6 +173,7 @@ export function validateAddInput(
   specs: string[],
   model: string,
   derived: Record<string, string> = {},
+  known: ReadonlySet<string> = new Set(),
 ): string | null {
   const resolved = resolveModelAlias(model);
   if (!resolved) {
@@ -216,11 +217,19 @@ export function validateAddInput(
     if (compound) {
       const suffixLower = compound.suffix.toLowerCase();
       const providerOf = model.includes("/") ? model.split("/")[0]!.toLowerCase() : "";
+      const providerQualified =
+        providerOf !== "" && suffixLower.startsWith(`${providerOf}-`)
+          ? suffixLower.slice(providerOf.length + 1)
+          : "";
       const autoDerived = Object.prototype.hasOwnProperty.call(derived, spec);
       const governed =
+        known.has(normalized) ||
         KNOWN_MODEL_SUFFIXES.has(suffixLower) ||
         (providerOf !== "" && getProviderModelTokens(providerOf).has(suffixLower)) ||
-        (autoDerived && availability === "unknown");
+        (providerQualified !== "" &&
+          (KNOWN_MODEL_SUFFIXES.has(providerQualified) ||
+            getProviderModelTokens(providerOf).has(providerQualified))) ||
+        autoDerived;
       if (!governed) {
         const key =
           availability === "unknown" ? "addagentCompoundInvalidSuffixNoCache" : "addagentCompoundInvalidSuffix";
@@ -252,4 +261,47 @@ export function validateAddInput(
     }
   }
   return null;
+}
+
+export function qualifyTombstonedDerived(
+  specs: readonly string[],
+  derived: Readonly<Record<string, string>>,
+  model: string,
+  deleted: ReadonlySet<string>,
+): { specs: string[]; derived: Record<string, string> } {
+  const provider = (model.includes("/") ? model.split("/")[0]! : "").toLowerCase();
+  if (provider === "" || deleted.size === 0) {
+    return { specs: [...specs], derived: { ...derived } };
+  }
+  const taken = new Set(specs.map((spec) => normalizeName(spec)));
+  const reused = new Map<string, string>();
+  const out: string[] = [];
+  const nextDerived: Record<string, string> = {};
+  for (const spec of specs) {
+    const name = normalizeName(spec);
+    const autoDerived = Object.prototype.hasOwnProperty.call(derived, spec);
+    const compound = parseCompoundSpec(name);
+    if (!autoDerived || compound === null || !deleted.has(name)) {
+      out.push(spec);
+      if (autoDerived) nextDerived[spec] = derived[spec]!;
+      continue;
+    }
+    const reusedTag = reused.get(name);
+    if (reusedTag !== undefined) {
+      out.push(reusedTag);
+      nextDerived[reusedTag] = derived[spec]!;
+      continue;
+    }
+    let tag = `${compound.base}-${provider}-${compound.suffix}`;
+    let index = 2;
+    while (taken.has(tag) || deleted.has(tag)) {
+      tag = `${compound.base}-${provider}-${compound.suffix}-${index}`;
+      index += 1;
+    }
+    taken.add(tag);
+    reused.set(name, tag);
+    out.push(tag);
+    nextDerived[tag] = derived[spec]!;
+  }
+  return { specs: out, derived: nextDerived };
 }

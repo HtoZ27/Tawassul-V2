@@ -197,10 +197,10 @@ try {
   }
 
   {
-    const future = versionBinary(lBin, "opencode-future", "2.4.4");
+    const future = versionBinary(lBin, "opencode-future", "2.4.5");
     const newer = runLauncher(lHome, { TAWASSUL_OPENCODE_BIN: future, TAWASSUL_WATCHER: "off" });
     assert(newer.status === 0, "a newer 2.x host is accepted");
-    assert(newer.stderr.includes("newer than the audited v2.4.3"), "a newer 2.x host warns about the audited ceiling");
+    assert(newer.stderr.includes("newer than the audited v2.4.4"), "a newer 2.x host warns about the audited ceiling");
 
     const major = versionBinary(lBin, "opencode-major", "3.0.0");
     const acceptedMajor = runLauncher(lHome, { TAWASSUL_OPENCODE_BIN: major, TAWASSUL_WATCHER: "off" });
@@ -217,7 +217,7 @@ try {
 
     const pinned = runLauncher(lHome, {
       TAWASSUL_OPENCODE_BIN: future,
-      TAWASSUL_OPENCODE_VERSION: "2.4.4",
+      TAWASSUL_OPENCODE_VERSION: "2.4.5",
       TAWASSUL_WATCHER: "off",
     });
     assert(pinned.status === 0, "an explicit pin accepts its exact version");
@@ -227,8 +227,8 @@ try {
       TAWASSUL_WATCHER: "off",
     });
     assert(pinnedMajor.status === 0, "an explicit pin accepts an untested major exactly");
-    const pinnedMismatch = runLauncher(lHome, { TAWASSUL_OPENCODE_BIN: supported, TAWASSUL_OPENCODE_VERSION: "2.4.4" });
-    assert(pinnedMismatch.status === 2 && pinnedMismatch.stderr.includes("pinned v2.4.4"), "an explicit pin refuses another version");
+    const pinnedMismatch = runLauncher(lHome, { TAWASSUL_OPENCODE_BIN: supported, TAWASSUL_OPENCODE_VERSION: "2.4.5" });
+    assert(pinnedMismatch.status === 2 && pinnedMismatch.stderr.includes("pinned v2.4.5"), "an explicit pin refuses another version");
 
     const pinBelowRange = runLauncher(lHome, { TAWASSUL_OPENCODE_BIN: old, TAWASSUL_OPENCODE_VERSION: "2.1.4" });
     assert(pinBelowRange.status === 2, "an explicit pin below the supported range is refused");

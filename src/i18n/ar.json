@@ -43,7 +43,7 @@
   "addagentTitle": "➕ {count} وكيل",
   "addagentUnknownModel": "❌ الطراز \"{model}\" غير معروف.\nالمقبول: alias أو provider/model (مثل openai/gpt-4o)",
   "addagentUnknownSpec": "❌ التخصص \"{spec}\" غير موجود.\nالمتاح: {available}",
-  "addagentUnverifiedModel": "⚠️ الطراز {model} خارج الكتالوج المعروف — قُبل على قاعدة fail-open؛ إن كان خطأ إملائيًا سيفشل أول تشغيل، فأعد المحاولة بالاسم الصحيح.",
+  "addagentUnverifiedModel": "⚠️ لم يؤكد المزود {model} — قُبل على قاعدة fail-open؛ إن كان خطأ إملائيًا سيفشل أول تشغيل، فأعد المحاولة بالاسم الصحيح.",
   "addagentVariantUpdated": "🔄 حُدِّثت النسخ ({count}) إلى الطراز الجديد:",
   "apFileLocked": "⛔ الملف مقفل حاليًا بواسطة عملية أخرى",
   "astQueryError": "⚠️ خطأ في استعلام AST: {error}",
