@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 
+process.env.TAWASSUL_CONSENT_GATE = "on";
+
 let passed = 0;
 
 function fail(msg: string): never {

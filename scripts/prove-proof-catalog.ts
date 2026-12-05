@@ -90,6 +90,7 @@ const PINNED_PROOF_FILES = [
   "prove-cleanup-bound.ts",
   "prove-closure-artifacts.ts",
   "prove-concordance.ts",
+  "prove-consent-bypass.ts",
   "prove-constraint-retention.ts",
   "prove-context-accounting.ts",
   "prove-context-baseline.ts",
@@ -268,7 +269,7 @@ const PINNED_PROOF_FILES = [
   "prove-web-ssrf.ts",
 ];
 
-const PINNED_PROOF_STEPS = 194;
+const PINNED_PROOF_STEPS = 195;
 const SMOKE_PROOFS = new Set(["prove-global-boot.ts", "prove-independence-boot.ts"]);
 
 const proofFiles = readdirSync(join(repo, "scripts"))

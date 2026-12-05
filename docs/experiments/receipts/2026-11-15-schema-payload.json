@@ -15,8 +15,8 @@
     "bytes": 24740,
     "estimatedTokens": 6185
   },
-  "descriptionBytes": 15807,
-  "revised": "2026-11-21: the goal delete line lost the owner restriction (25 B); goal 1510 B, total 15807 B.",
+  "descriptionBytes": 15861,
+  "revised": "2026-11-21: the goal delete line lost the owner restriction (25 B); goal 1510 B, total 15807 B. 2026-12-05: the provider-availability wording in the addagent description grew it by 54 B; addagent 1127 B, total 15861 B. 2026-12-05: the model alias list traded gemini for inkling (+1 B); total 15862 B.",
   "schemaLines": [
     {
       "name": "addagent",
@@ -242,8 +242,8 @@
   "descriptionLines": [
     {
       "name": "addagent",
-      "bytes": 1073,
-      "estimatedTokens": 269
+      "bytes": 1127,
+      "estimatedTokens": 282
     },
     {
       "name": "astquery",

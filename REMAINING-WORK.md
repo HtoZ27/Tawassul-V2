@@ -1,7 +1,7 @@
 # Remaining Work Ledger
 
-Status: 2026-11-30 · endpoint `e97dd20` · `npm run verify` green (fast 16/16, 197 proof files,
-194 proofs-stage steps, 6 smoke steps). Dependency rows refreshed 2026-12-03
+Status: 2026-11-30 · endpoint `e97dd20` · `npm run verify` green (fast 16/16, 198 proof files,
+195 proofs-stage steps, 6 smoke steps). Dependency rows refreshed 2026-12-03
 (`@opencode/plugin` 2.4.4); open work is tracked in the audit remediation register.
 
 Purpose: one list of every open or partially closed item in `SCRIPT-PARITY.md`,

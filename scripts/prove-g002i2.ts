@@ -8,6 +8,8 @@ import { requiresConsent, isDangerousCommand } from "../src/hooks/guards/shared/
 import { VALIDATION_PIPELINE, DISCUSSION_PIPELINE } from "../src/hooks/validation-pipeline.ts";
 import { resetConsentApprovals } from "../src/hooks/guards/consent-gate-guard.ts";
 
+process.env.TAWASSUL_CONSENT_GATE = "on";
+
 let passed = 0;
 
 function fail(msg: string): never {

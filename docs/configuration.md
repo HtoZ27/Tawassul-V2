@@ -271,6 +271,7 @@ is not here is either internal to a proof or has no documented contract.
 | --- | --- |
 | `TAWASSUL_HMAC_KEY_DIR` | Key directory; wins over the default beside the config root |
 | `TAWASSUL_CONSENT_TOKENS` | Path to `consent-tokens.json` |
+| `TAWASSUL_CONSENT_GATE` | `auto` (default), `on`, or `off`; `on` keeps the question everywhere, `off` skips it, `auto` skips it only in a disposable runtime |
 
 ### Logging
 

@@ -56,8 +56,8 @@ async function main(): Promise<void> {
   assert(parseModelTarget(undefined) === undefined, "a missing reference is rejected");
 
   assert(
-    FREE_FALLBACK_MODEL === "google/gemini-flash-lite-latest",
-    "the free fallback is gemini flash-lite latest",
+    FREE_FALLBACK_MODEL === "nvidia/thinkingmachines/inkling-2-small",
+    "the free fallback is thinkingmachines inkling 2 small",
   );
   for (const [role, chain] of Object.entries(FALLBACK_CHAINS)) {
     const free = chain.indexOf(FREE_FALLBACK_MODEL);

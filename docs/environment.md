@@ -37,6 +37,15 @@ the current process only. See [state](state.md) for the full topology.
 | --- | --- |
 | `TAWASSUL_HMAC_KEY_DIR` | Key directory; wins over the default beside the config root |
 | `TAWASSUL_CONSENT_TOKENS` | Path to `consent-tokens.json` |
+| `TAWASSUL_CONSENT_GATE` | `auto` (default), `on`, or `off`; see below |
+
+`TAWASSUL_CONSENT_GATE=on` keeps the consent question in every runtime.
+`off` skips it everywhere. `auto` (the default) skips it only when the runtime
+is disposable: a detected VM, a container, a CI runner, or
+`TAWASSUL_ISOLATED=1`. Any other value is treated as `on`. Every automatic
+skip is audited as `CONSENT_AUTOAPPROVED` with the detection reason. Detection
+is in-process and fail-closed: a probe that cannot read its source never
+skips the question.
 
 `TAWASSUL_HMAC_KEY_DIR` is read-only: the directory must already contain
 `.tawassul-hmac-key`. Tawassul never generates or replaces a key there. Key

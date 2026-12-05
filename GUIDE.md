@@ -877,6 +877,11 @@ answer works. Add your own words in `consent-tokens.json` under
 `$XDG_CONFIG_HOME/tawassul-v2/`, or point `TAWASSUL_CONSENT_TOKENS` at a file. A
 custom word extends the list; a deny word always wins.
 
+In a disposable runtime (a detected VM, a container, a CI runner, or
+`TAWASSUL_ISOLATED=1`) the question is skipped and the call proceeds; each skip
+is audited. `TAWASSUL_CONSENT_GATE=on` restores the question everywhere, and
+the parked question stays open for three minutes before it expires.
+
 Relative paths resolve against the workspace. A path that escapes through `..` or
 a symlink, or that targets a protected root such as `/etc`, is refused. `web`
 refuses private, loopback, link-local, and unique-local targets before a request

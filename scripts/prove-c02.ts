@@ -9,6 +9,8 @@ import type { V2Context, V2SessionEvent } from "../src/v2/types.ts";
 
 const repo = dirname(dirname(fileURLToPath(import.meta.url)));
 
+process.env.TAWASSUL_CONSENT_GATE = "on";
+
 let passed = 0;
 
 function fail(msg: string): never {

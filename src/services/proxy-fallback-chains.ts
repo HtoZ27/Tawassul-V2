@@ -2,12 +2,12 @@ import { RETIRED_MODEL_IDS, modelAvailability } from "../core/model-registry.ts"
 import { normalizeName } from "../utils/name-utils.ts";
 import { resolveRole } from "../utils/agent.ts";
 
-export const FREE_FALLBACK_MODEL = "google/gemini-flash-lite-latest";
+export const FREE_FALLBACK_MODEL = "nvidia/thinkingmachines/inkling-2-small";
 
 export const FALLBACK_CHAINS: Record<string, string[]> = {
   tawa: ["opencode/big-pickle", FREE_FALLBACK_MODEL, "opencode/mimo-v2.6-flash-free"],
   dev: ["opencode/mimo-v2.6-flash-free", FREE_FALLBACK_MODEL, "opencode/big-pickle"],
-  analyst: [FREE_FALLBACK_MODEL, "nvidia/stepfun-ai/step-5-preview", "opencode/mimo-v2.6-flash-free", "opencode/big-pickle"],
+  analyst: ["google/gemini-flash-lite-latest", FREE_FALLBACK_MODEL, "nvidia/stepfun-ai/step-5-preview", "opencode/mimo-v2.6-flash-free", "opencode/big-pickle"],
   tester: ["opencode/mimo-v2.6-flash-free", FREE_FALLBACK_MODEL, "opencode/big-pickle"],
   reviewer: ["opencode/big-pickle", FREE_FALLBACK_MODEL, "opencode/mimo-v2.6-flash-free"],
   architect: ["opencode/big-pickle", FREE_FALLBACK_MODEL, "opencode/mimo-v2.6-flash-free"],
@@ -46,7 +46,7 @@ export function getDynamicFallbackChainForRole(
 export const DYNAMIC_MODEL_SENTINEL = "dynamic";
 
 export function defaultAgentModelForRole(role: string): string {
-  return getFallbackChain(role)[0] ?? getFallbackChain("dev")[0] ?? "google/gemini-flash-lite-latest";
+  return getFallbackChain(role)[0] ?? getFallbackChain("dev")[0] ?? "nvidia/thinkingmachines/inkling-2-small";
 }
 
 export interface RetiredPinReassignment {

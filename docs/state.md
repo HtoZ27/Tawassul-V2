@@ -127,6 +127,10 @@ directory when you test a cycle; a test then never archives your profile.
 read-only for persistence. It exists for tests and experiments: an isolated run
 cannot read or write a real workspace's state.
 
+It is state isolation, not a filesystem sandbox. The consent gate treats
+`TAWASSUL_ISOLATED=1` as a disposable-runtime signal and skips its question;
+`TAWASSUL_CONSENT_GATE=on` keeps the question in an isolated run.
+
 ## Environment overrides
 
 | Variable | Affects |

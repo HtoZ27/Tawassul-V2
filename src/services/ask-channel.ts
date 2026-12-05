@@ -104,10 +104,11 @@ export class AskChannel {
     toolSessionID: string,
     onResolve?: AskResolveCallback,
     onTimeout?: () => void,
+    timeoutMs?: number,
   ): typeof ASK_PENDING | undefined {
     const target = this.rootTarget(toolSessionID);
     if (this.disposed || !this._capacityOk(target)) return undefined;
-    this._register(title, kind, "defer", target, onResolve, onTimeout);
+    this._register(title, kind, "defer", target, onResolve, onTimeout, timeoutMs);
     return ASK_PENDING;
   }
 
@@ -232,6 +233,7 @@ export class AskChannel {
     sessionID: string,
     onResolve?: AskResolveCallback,
     onTimeout?: () => void,
+    timeoutMs?: number,
   ): Promise<AskOutcome | typeof ASK_PENDING> | typeof ASK_PENDING {
     if (this.disposed) return Promise.resolve(this._unavailable("disposed", sessionID, kind));
 
@@ -257,13 +259,13 @@ export class AskChannel {
         onResolve,
         onTimeout,
       };
-      const timeoutMs =
+      const effectiveTimeoutMs =
         mode === "blocking"
-          ? (this.deps.blockingTimeoutMs ?? this.deps.timeoutMs ?? 60_000)
-          : (this.deps.deferredTimeoutMs ?? this.deps.timeoutMs ?? DEFERRED_TIMEOUT_MS);
+          ? (timeoutMs ?? this.deps.blockingTimeoutMs ?? this.deps.timeoutMs ?? 60_000)
+          : (timeoutMs ?? this.deps.deferredTimeoutMs ?? this.deps.timeoutMs ?? DEFERRED_TIMEOUT_MS);
       slot.timer = this.deps.timers.setTimeout(() => {
         if (slot.settled) return;
-        logger.debug(`AskChannel: ask "${title}" timed out after ${timeoutMs}ms`);
+        logger.debug(`AskChannel: ask "${title}" timed out after ${effectiveTimeoutMs}ms`);
         try {
           slot.onTimeout?.();
         } catch (timeoutErr) {
@@ -272,7 +274,7 @@ export class AskChannel {
           this._settle(slot, defaultFor(kind));
           this._shift(sessionID);
         }
-      }, timeoutMs);
+      }, effectiveTimeoutMs);
       this.slots.set(id, slot);
       queue.push(id);
       this.perSession.set(sessionID, queue);

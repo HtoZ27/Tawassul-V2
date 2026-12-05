@@ -1,7 +1,7 @@
 # Tawassul V2 — Stability Triage
 
-Status: 2026-12-03 · audited host 2.4.4 · 194 proof steps
-across 197 files in the generated catalog · tracked entries remain open in
+Status: 2026-12-03 · audited host 2.4.4 · 195 proof steps
+across 198 files in the generated catalog · tracked entries remain open in
 `ISSUES.md` and the audit register · pinned dependency `@opencode/plugin`
 2.4.4, 44 tools
 

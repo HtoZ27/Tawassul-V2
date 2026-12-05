@@ -795,6 +795,13 @@
       ]
     },
     {
+      "name": "consent-bypass",
+      "cmd": [
+        "bun",
+        "scripts/prove-consent-bypass.ts"
+      ]
+    },
+    {
       "name": "e28-blocked-tools",
       "cmd": [
         "bun",

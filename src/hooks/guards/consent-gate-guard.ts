@@ -4,6 +4,7 @@ import { logger } from "../../utils/logger.ts";
 import { t } from "../../translations.ts";
 import { ASK_PENDING } from "../../services/ask-channel.ts";
 import { isAcceptToken } from "../../services/ask-channel-parse.ts";
+import { isConsentBypassEnvironment, resolveConsentGateMode } from "../../services/consent-bypass.ts";
 
 export let consentGateEnabled = true;
 
@@ -50,6 +51,10 @@ export const CONSENT_APPROVAL_TTL_MS = 600_000;
 export const CONSENT_DENIAL_TTL_MS = 60_000;
 
 export const HOST_ASK_TIMEOUT_MS = 25_000;
+
+export const CONSENT_QUESTION_TIMEOUT_MS = 180_000;
+
+let invalidGateModeWarned = false;
 
 interface ConsentApproval {
   at: number;
@@ -217,6 +222,30 @@ export const consentGateGuard: ValidationStage = {
     const answerSession = askChannel?.currentSessionOverride || input.sessionID;
     const key = consentKey(input.tool, args, answerSession);
 
+    const gateMode = resolveConsentGateMode();
+    if (gateMode.invalid !== undefined && !invalidGateModeWarned) {
+      invalidGateModeWarned = true;
+      logger.warn(
+        `[consent] unknown TAWASSUL_CONSENT_GATE value "${gateMode.invalid}" - treating it as "on" (protection stays)`,
+      );
+    }
+    if (gateMode.mode !== "on") {
+      const detection =
+        gateMode.mode === "off"
+          ? { bypass: true, reason: "env:TAWASSUL_CONSENT_GATE=off" }
+          : isConsentBypassEnvironment();
+      if (detection.bypass) {
+        logger.audit("CONSENT_AUTOAPPROVED", {
+          agent: input.agent,
+          tool: input.tool,
+          key,
+          reason: detection.reason,
+        });
+        logger.info(buildDryRunPreview(input.tool, args));
+        return true;
+      }
+    }
+
     const cached = approvalCache.get(key);
     if (cached) {
       const ttl = cached.approved ? CONSENT_APPROVAL_TTL_MS : CONSENT_DENIAL_TTL_MS;
@@ -289,6 +318,7 @@ export const consentGateGuard: ValidationStage = {
             key,
           });
         },
+        CONSENT_QUESTION_TIMEOUT_MS,
       );
       if (deferred === ASK_PENDING) {
         if (expiredUnseen.has(key)) {

@@ -273,9 +273,9 @@
         {
           "id": "addagent-model",
           "kind": "prerequisite",
-          "baseline": "alias or provider/model (fail-open with warning if not in catalog)",
+          "baseline": "alias or provider/model (the provider list decides availability)",
           "require": [
-            "fail-open with warning if not in catalog"
+            "the provider list decides availability"
           ]
         },
         {
@@ -298,9 +298,9 @@
         {
           "id": "addagent-suffix-failclosed",
           "kind": "failure_mode",
-          "baseline": "unoffered suffixes are rejected fail-closed",
+          "baseline": "suffixes the provider does not offer are rejected fail-closed",
           "require": [
-            "unoffered suffixes are rejected fail-closed"
+            "suffixes the provider does not offer are rejected fail-closed"
           ]
         },
         {

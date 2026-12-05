@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "totalEstimateMs": 430341,
+  "totalEstimateMs": 431841,
   "shards": [
     {
       "name": "1",
@@ -110,7 +110,7 @@
     },
     {
       "name": "3",
-      "estimateMs": 105502,
+      "estimateMs": 107002,
       "steps": [
         "event-trust",
         "s017",
@@ -161,7 +161,8 @@
         "task-context-budget",
         "continuity-resume",
         "state-manager-release",
-        "event-ownership"
+        "event-ownership",
+        "consent-bypass"
       ]
     },
     {

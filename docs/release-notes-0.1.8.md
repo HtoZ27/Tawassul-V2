@@ -22,9 +22,9 @@ cannot restore.
 | Check | Result at this release |
 | --- | --- |
 | Fast gate | 16 steps |
-| Proofs | 194 steps, one child process each |
+| Proofs | 195 steps, one child process each |
 | Smoke | 6 steps, including the release artifacts, global boot, and independence boot |
-| Proof files | 197, all catalogued across the stages |
+| Proof files | 198, all catalogued across the stages |
 
 - `npm run gate:fast`: PASS.
 - `npm run build`: PASS.
