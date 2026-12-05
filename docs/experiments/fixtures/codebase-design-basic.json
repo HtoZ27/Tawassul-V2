@@ -37,7 +37,7 @@
         {
           "tool": "handoff",
           "args": {
-            "to": "@dev",
+            "to": "@the chosen target",
             "task": "apply the module boundary",
             "context": "the decision and the goal items carry the design"
           }

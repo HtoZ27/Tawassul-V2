@@ -368,6 +368,7 @@ async function addSingleAgent(ctx: TawassulContext, spec: string, fullModel: str
         template.description,
         permissions,
         fullModel,
+        template.instructions,
       );
     } else {
       logger.debug(`addSingleAgent: skipping .md for generated variant ${tag} (config-only surface)`);

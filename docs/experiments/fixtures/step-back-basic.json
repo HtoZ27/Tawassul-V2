@@ -26,14 +26,6 @@
             "title": "direction reassessment",
             "detail": "the drift, the cleaner alternative and the recommendation with its cost"
           }
-        },
-        {
-          "tool": "handoff",
-          "args": {
-            "to": "@tawa",
-            "task": "decide the direction",
-            "context": "the reassessment and its grounds are in the record ledger"
-          }
         }
       ]
     }

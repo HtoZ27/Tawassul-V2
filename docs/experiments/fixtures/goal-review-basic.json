@@ -9,12 +9,12 @@
       "loaded": true,
       "calls": [
         { "tool": "goal", "args": { "board": true } },
-        { "tool": "goal", "args": { "get": "G-001" } },
-        { "tool": "goal", "args": { "evidence": "G-001", "evidenceText": "the item finished with a receipt" } },
-        { "tool": "goal", "args": { "update": "G-001", "itemId": "G-001-I1", "itemEvidence": [{ "itemId": "G-001-I1", "text": "the item finished with a receipt" }], "itemState": "done" } },
-        { "tool": "goal", "args": { "update": "G-001", "acceptId": "the criterion text", "acceptState": "met", "acceptEvidence": "the receipt" } },
-        { "tool": "goal", "args": { "close": "G-001" } },
-        { "tool": "record", "args": { "type": "note", "title": "goal review", "detail": "G-001 closed after its items and criteria were met" } },
+        { "tool": "goal", "args": { "get": "the value from the previous call" } },
+        { "tool": "goal", "args": { "evidence": "the value from the previous call", "evidenceText": "the item finished with a receipt" } },
+        { "tool": "goal", "args": { "update": "the value from the previous call", "itemId": "the value from the previous call", "itemEvidence": [{ "itemId": "the value from the previous call", "text": "the item finished with a receipt" }], "itemState": "done" } },
+        { "tool": "goal", "args": { "update": "the value from the previous call", "acceptId": "the criterion text", "acceptState": "met", "acceptEvidence": "the receipt" } },
+        { "tool": "goal", "args": { "close": "the value from the previous call" } },
+        { "tool": "record", "args": { "type": "note", "title": "goal review", "detail": "the goal closed after its items and criteria were met" } },
         { "tool": "show_board", "args": {} }
       ]
     }

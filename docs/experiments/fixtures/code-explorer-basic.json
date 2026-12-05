@@ -30,7 +30,7 @@
         {
           "tool": "handoff",
           "args": {
-            "to": "@dev",
+            "to": "@the chosen target",
             "task": "change the traced area",
             "context": "the feature map and the essential files are in the record ledger"
           }

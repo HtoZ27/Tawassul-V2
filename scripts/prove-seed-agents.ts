@@ -1,9 +1,12 @@
 import "./proof-log-isolate.ts";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { ALL_AGENTS } from "../src/core/agent-data.ts";
-import { generateAgentMd } from "../src/core/render-agent.ts";
+import { buildSynthAgentTemplate, generateAgentMd } from "../src/core/render-agent.ts";
 import { AgentManager } from "../src/context/managers/AgentManager.ts";
 import { SecurityPolicy, setDynamicDeletedAgents } from "../src/security-policy.ts";
 import { buildCheckTool } from "../src/tools/diagnostics.ts";
@@ -606,6 +609,166 @@ async function proveDiagnosticsRows(): Promise<void> {
   }
 }
 
+const REPO_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
+
+function variantContent(baseName: string, variantName: string, model: string, instructions: string): string {
+  const base = ALL_AGENTS.find((agent) => agent.name === baseName);
+  if (!base) fail(`base ${baseName} missing`);
+  return generateAgentMd(
+    buildSynthAgentTemplate({
+      name: variantName,
+      tag: variantName,
+      role: base.role,
+      responsibilities: base.responsibilities,
+      capability: base.capability,
+      description: base.description,
+      permissions: base.permissions,
+      instructions,
+    }),
+    model,
+  );
+}
+
+async function proveFallbackAndSync(): Promise<void> {
+  const root = tempDir("fallback-sync");
+  try {
+    const agentsDir = join(root, ".opencode", "agents");
+    mkdirSync(agentsDir, { recursive: true });
+    for (const agent of ALL_AGENTS) {
+      writeFileSync(join(agentsDir, `${agent.name}.md`), generateAgentMd(agent), "utf-8");
+    }
+    const analyst = ALL_AGENTS.find((agent) => agent.name === "analyst");
+    if (!analyst) fail("analyst template missing");
+
+    const manager = new AgentManager(root, undefined, "project");
+    manager.stopRefresh();
+    const inherited = manager.readAgentMd("analyst-hy4-flash-free");
+    assert(inherited?.capability === "strategic-review", "a variant without its own .md inherits the base capability");
+    assert(inherited?.name === "analyst-hy4-flash-free", "the inherited record keeps the variant name");
+
+    const hy4 = variantContent("analyst", "analyst-hy4-flash-free", "opencode/hy4-flash-free", analyst.instructions);
+    assert(hy4.includes("no issues found"), "a regenerated variant carries the corrected base contract");
+    assert(!hy4.includes("ONCE PER TASK"), "a regenerated variant drops the once-per-task mandate");
+    writeFileSync(join(agentsDir, "analyst-hy4-flash-free.md"), hy4, "utf-8");
+
+    const stale = variantContent(
+      "analyst",
+      "analyst-nemotron-3.5-super-vl-free",
+      "opencode/nemotron-3.5-super-vl-free",
+      analyst.instructions,
+    )
+      .replace(
+        /^- When the review carries an issue.*$/m,
+        "- ⚠️ **Mandatory**: call `evaluationreport` ONCE PER TASK — one call at completion, before the final summary (never one per step)",
+      )
+      .replace(/^- When the review is clean.*$/m, "- Use `evaluationreport` to document every analysis");
+    assert(stale.includes("ONCE PER TASK"), "the stale variant fixture carries the old mandate");
+    writeFileSync(join(agentsDir, "analyst-nemotron-3.5-super-vl-free.md"), stale, "utf-8");
+
+    const testerPath = join(agentsDir, "tester.md");
+    writeFileSync(testerPath, `${readFileSync(testerPath, "utf-8")}\nmanual note\n`, "utf-8");
+    const testerBefore = readFileSync(testerPath, "utf-8");
+
+    const dev = ALL_AGENTS.find((agent) => agent.name === "dev");
+    if (!dev) fail("dev template missing");
+    const staleDev = `${generateAgentMd(dev)}\nstale base line\n`;
+    writeFileSync(join(agentsDir, "dev.md"), staleDev, "utf-8");
+
+    const baselinePath = join(root, "baseline.json");
+    writeFileSync(
+      baselinePath,
+      JSON.stringify({
+        entries: [
+          { name: "dev", status: "pristine", sha256: createHash("sha256").update(staleDev, "utf-8").digest("hex") },
+          {
+            name: "tester",
+            status: "non-pristine",
+            sha256: createHash("sha256").update(testerBefore, "utf-8").digest("hex"),
+          },
+        ],
+      }),
+      "utf-8",
+    );
+
+    const script = join(REPO_ROOT, "scripts", "sync-generated-agents.ts");
+    const runSync = (...args: string[]): string =>
+      execFileSync(process.execPath, [script, ...args, "--baseline", baselinePath, "--root", root], {
+        cwd: REPO_ROOT,
+        encoding: "utf-8",
+      });
+
+    const dry = runSync("--dry-run");
+    assert(/^replace\tdev\t/m.test(dry), "the dry run replaces a pristine base");
+    assert(/^review\ttester\t/m.test(dry), "the dry run leaves a hand-edited base for review");
+    assert(
+      /^replace\tanalyst-nemotron-3\.5-super-vl-free\t/m.test(dry),
+      "the dry run regenerates the stale variant",
+    );
+    const applied = runSync("--apply");
+    assert(/^written\tdev\t/m.test(applied), "apply rewrites the pristine base");
+    assert(
+      /^written\tanalyst-nemotron-3\.5-super-vl-free\t/m.test(applied),
+      "apply regenerates the stale variant",
+    );
+    assert(readFileSync(join(agentsDir, "dev.md"), "utf-8") === generateAgentMd(dev), "the replaced base matches the generator");
+    assert(readFileSync(testerPath, "utf-8") === testerBefore, "the hand-edited base survives apply");
+    assert(
+      !readFileSync(join(agentsDir, "analyst-nemotron-3.5-super-vl-free.md"), "utf-8").includes("ONCE PER TASK"),
+      "the regenerated variant drops the old mandate",
+    );
+
+    const backups = join(root, ".opencode", "sync-backups");
+    assert(existsSync(backups), "apply writes a backup directory outside agents");
+    const backupFiles = readdirSync(backups, { recursive: true, encoding: "utf8" }).map(String);
+    assert(backupFiles.some((name) => name.endsWith("dev.md")), "the replaced base keeps a backup");
+    assert(
+      backupFiles.some((name) => name.endsWith("analyst-nemotron-3.5-super-vl-free.md")),
+      "the regenerated variant keeps a backup",
+    );
+    assert(!backupFiles.some((name) => name.endsWith("tester.md")), "the reviewed base is not backed up as replaced");
+
+    const second = runSync("--dry-run");
+    assert(/summary: .*replace=0/.test(second), "a second run replaces nothing");
+
+    const nemotronPath = join(agentsDir, "analyst-nemotron-3.5-super-vl-free.md");
+    const nemotron = readFileSync(nemotronPath, "utf-8");
+    const mutated = nemotron.replace(/^    "wc \*": allow$/m, '    "wc *": allow\n    "stale rule": allow');
+    assert(mutated !== nemotron, "the stale variant fixture gains a frontmatter change");
+    writeFileSync(nemotronPath, mutated, "utf-8");
+    const blocked = runSync("--dry-run");
+    assert(
+      /^blocked\tanalyst-nemotron-3\.5-super-vl-free\t/m.test(blocked),
+      "a frontmatter change keeps the stale variant blocked without approval",
+    );
+    const approved = runSync("--dry-run", "--approve-forced");
+    assert(
+      /^replace\tanalyst-nemotron-3\.5-super-vl-free\t/m.test(approved),
+      "the approval flag regenerates the stale variant anyway",
+    );
+    const forced = runSync("--apply", "--approve-forced");
+    assert(
+      /^written\tanalyst-nemotron-3\.5-super-vl-free\t/m.test(forced),
+      "approved apply rewrites the stale variant",
+    );
+    assert(
+      !readFileSync(nemotronPath, "utf-8").includes('"stale rule"'),
+      "the approved regeneration drops the changed frontmatter",
+    );
+
+    await manager.ensureDefaultAgentMds();
+    const devPath = join(agentsDir, "dev.md");
+    const before = readFileSync(devPath, "utf-8");
+    writeFileSync(devPath, `${before}\nmanual note\n`, "utf-8");
+    await manager.ensureDefaultAgentMds();
+    assert(readFileSync(devPath, "utf-8") === `${before}\nmanual note\n`, "a second boot keeps a base edit");
+    assert(!existsSync(join(agentsDir, "analyst-mimo.md")), "ensureDefaultAgentMds creates no generated variant");
+
+    console.log("fallback-sync ok");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
 async function provePartialRoster(): Promise<void> {
   const root = tempDir("roster-partial");
   try {
@@ -633,6 +796,7 @@ await proveSiblingIsolation();
 await proveReadFailureKeepsLastGood();
 await proveAuthoritativeEmptyCache();
 await provePartialRoster();
+await proveFallbackAndSync();
 await proveSlowReadBound();
 await proveWarmKick();
 await proveGlobalMalformedRoster();

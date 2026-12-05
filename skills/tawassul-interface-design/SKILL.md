@@ -39,7 +39,7 @@ The designer agent reads and judges; it does not edit files or run a browser. Th
 1. Read the mission board with `show_board()` and note the surfaces the work touches.
 2. Record the direction with `record(type: "decision", title: "design direction", detail: "the aesthetic direction, the tokens, the counter-default moves and the rationale for each")`.
 3. Record the critique with `record(type: "note", title: "interface critique", detail: "each dimension scored, its severity and the repair")`.
-4. Open the build handoff with `handoff(to: "@dev", task: "implement the interface spec", context: "the direction and the critique are in the record ledger")`.
+4. Open the build handoff when the user asked for the build, suggesting `@dev` or a suitable variant; the caller decides the target. `handoff(to: "@the chosen target", task: "implement the interface spec", context: "the direction and the critique are in the record ledger")`.
 
 ## When to skip
 

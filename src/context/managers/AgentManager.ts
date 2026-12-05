@@ -12,9 +12,9 @@ import {
   EVALUATION_DEFAULTS,
   AGENTS_MD_DEFAULT,
 } from "../constants.ts";
-import { generateAgentMd, ALL_AGENTS } from "../../agent-templates.ts";
+import { buildSynthAgentTemplate, generateAgentMd, ALL_AGENTS } from "../../agent-templates.ts";
+import { resolveRole } from "../../utils/agent.ts";
 import { normalizeName } from "../../utils/name-utils.ts";
-import type { AgentTemplate } from "../../agent-templates.ts";
 import type { BashPerm } from "../../permissions.ts";
 import { logger } from "../../utils/logger.ts";
 import type { TimerManagerLike } from "../../types/timer-types.ts";
@@ -461,8 +461,9 @@ export class AgentManager {
       if (opencodeAgents.has(tag)) return true;
       if (this.dynamicAgents.includes(tag)) return true;
       if ((this.config.team ?? []).includes(tag)) return true;
-      const mdExists = this.readAgentMd(tag) !== null;
-      return mdExists;
+      const name = this.sanitizeAgentName(normalizeName(tag));
+      if (name === null) return false;
+      return existsSync(resolve(this.agentsDir(), `${name}.md`));
     });
 
     return verified;
@@ -722,7 +723,21 @@ export class AgentManager {
     const finalName = this.sanitizeAgentName(name);
     if (finalName === null) return null;
     const mdPath = resolve(this.agentsDir(), `${finalName}.md`);
-    if (!existsSync(mdPath)) return null;
+    if (!existsSync(mdPath)) {
+      const base = resolveRole(finalName);
+      if (base === null || base === finalName) return null;
+      const basePath = resolve(this.agentsDir(), `${base}.md`);
+      if (!existsSync(basePath)) return null;
+      try {
+        const content = readFileSync(basePath, "utf-8");
+        const inherited = this.parseAgentMdFrontmatter(content);
+        const result = { ...inherited, name: finalName };
+        this._agentMdCache.set(tag, { result, ts: now });
+        return result;
+      } catch {
+        return null;
+      }
+    }
     try {
       const t0 = performance.now();
       const content = readFileSync(mdPath, "utf-8");
@@ -782,7 +797,7 @@ export class AgentManager {
         }
         try {
           const existing = await readFile(mdPath, "utf-8");
-          if (!existing.includes("### Responsibilities") || !existing.includes("\nresponsibilities:")) {
+          if (!existing.includes("### Responsibilities")) {
             await this.atomicWriteFile(mdPath, content);
             changed = true;
             logger.debug(`Updated ${name}.md with responsibilities section`);
@@ -810,6 +825,7 @@ export class AgentManager {
       task?: string | Record<string, string>;
     },
     model?: string,
+    instructions?: string,
   ): Promise<void> {
     try {
       const rawName = normalizeName(tag);
@@ -820,38 +836,16 @@ export class AgentManager {
       }
       const dir = await this.ensureAgentsDir();
 
-      const synthTemplate: AgentTemplate = {
+      const synthTemplate = buildSynthAgentTemplate({
         name: finalName,
-        role: role ?? "",
-        capability: capability ?? "",
-        description: description ?? `${tag} agent`,
-        mode: "subagent",
-        permissions: permissions ?? { edit: "ask", bash: "ask" },
-        responsibilities: responsibilities ?? [],
-        instructions: [
-          `You are **${tag}**, an automated agent in the Tawassul team.`,
-          role ? `Your role: ${role}` : "",
-          capability ? `Your capabilities: ${capability}` : "",
-          "",
-          "### Mode Awareness",
-          "- **Plan mode**: Record decisions, do not modify files",
-          "- **Build mode**: Execute changes",
-          "",
-          "### ⚠️ Return your result — do NOT delegate the task",
-          "- Your task/handoff tools are restricted to explore/general (read/reports) only — any distribution of execution work is rejected.",
-          "- Execute the task with your available tools. Do not hand off to an analyst or another agent as delegation.",
-          "- If you need reconnaissance, call task() only for @explore or @general where your role allows it.",
-          "- When the model fails or is unable to:",
-          '  1. Save a note via record(type: "note") with what was completed and what remains',
-          "  2. Return the result or the incomplete item to your caller — do not delegate to any other agent",
-          "  3. State what was accomplished and what remains",
-          "- If the configured model is unavailable:",
-          "  - Continue with the current model but note any limitations",
-          "  - If the task requires capabilities beyond your current model, return it to your caller as a documented note",
-        ]
-          .filter(Boolean)
-          .join("\n"),
-      };
+        tag,
+        role,
+        responsibilities,
+        capability,
+        description,
+        permissions,
+        instructions,
+      });
 
       const md = generateAgentMd(synthTemplate, model);
       await this.atomicWriteFile(resolve(dir, `${finalName}.md`), md);

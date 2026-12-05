@@ -106,7 +106,7 @@ export function buildThreadTool(ctx: TawassulContext): ToolDefinition {
         const lines = statuses.map((status) => {
           const state = status.revoked ? "revoked" : status.expired ? "expired" : "live";
           const handoff = status.handoffId ? ` handoff=${status.handoffId}` : "";
-          return `- ${status.digest.slice(0, 16)} ${state} bytes=${status.bytes} session=${status.sessionID}${handoff} transferred=${status.transferredTo.length}`;
+          return `- ${status.digest} ${state} bytes=${status.bytes} session=${status.sessionID}${handoff} transferred=${status.transferredTo.length}`;
         });
         return {
           title: `🧳 Context packs (${statuses.length})`,

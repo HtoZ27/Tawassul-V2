@@ -8,22 +8,22 @@ or into a user skills directory, and an uninstall leaves no skill files behind.
 
 | Skill | Use it when | What it walks through |
 | --- | --- | --- |
-| `tawassul-adversarial-review` | A diff is about to be accepted | Read the board, timeline and goals; write the coverage contract; record findings; open the repair; record the verdict |
-| `tawassul-code-explorer` | An unfamiliar area is about to change | Read the board and timeline; record the feature map; hand the traced area to dev |
-| `tawassul-codebase-design` | A module boundary is designed or reviewed | Read the board; record the module decision; create the depth goal; hand the boundary to dev |
+| `tawassul-adversarial-review` | A diff is about to be accepted | Read the board, timeline and goals; write the coverage contract; record findings; suggest the repair handoff; record the verdict |
+| `tawassul-code-explorer` | An unfamiliar area is about to change | Read the board and timeline; record the feature map; suggest the change handoff to dev |
+| `tawassul-codebase-design` | A module boundary is designed or reviewed | Read the board; record the module decision; create the depth goal; suggest the implementation handoff to dev |
 | `tawassul-context-continue` | A session is too long to continue in place | List packs, read the newest, pack the current session, continue it in a successor, and record the transfer |
-| `tawassul-diagnosing-bugs` | A failure resists the obvious fix | Read the timeline; record the red loop; rank the causes; open the regression handoff; record the root cause |
-| `tawassul-enrich-task` | A request arrives as a sentence or a screenshot | Read the goals and board; create the enriched goal; record the scope and open questions; open the design review |
+| `tawassul-diagnosing-bugs` | A failure resists the obvious fix | Read the timeline; record the red loop; rank the causes; suggest the regression handoff; record the root cause |
+| `tawassul-enrich-task` | A request arrives as a sentence or a screenshot | Read the goals and board; create the enriched goal; record the scope and open questions; suggest the design review |
 | `tawassul-goal-review` | Open goals need honest closure | Read the board, open one goal, attach evidence, mark items done, mark criteria met, close |
-| `tawassul-handoff-triage` | Handoffs are stale or misrouted | Read the board and timeline, match rows to records, complete delivered work, undo wrong accepts, rescue stalled work |
-| `tawassul-incident-response` | A severe regression or host failure lands | Read the board; open the incident; contain; preserve the timeline; close with the watch result |
+| `tawassul-handoff-triage` | Handoffs are stale or misrouted | Read the board and timeline, match rows to records, complete delivered work, undo wrong accepts, and rescue stalled work through analyst |
+| `tawassul-incident-response` | A severe regression or host failure lands | Read the board; open the incident; pass the containment decision to the caller; preserve the timeline; close with the watch result |
 | `tawassul-integration-engineer` | A change must land inside a running system | Map dependencies, trace execution, verify integration, and check for regressions |
-| `tawassul-interface-design` | A user-facing surface is designed or judged | Read the board; record the direction; record the critique; hand the spec to dev |
-| `tawassul-retro` | A session went badly | Read the day and board; record the candidates; create the improvement goal; hand the document changes to doc |
-| `tawassul-step-back` | Fixes keep stacking on one path | Read the repair history and board; record the reassessment; hand the direction decision to tawa |
-| `tawassul-to-tickets` | A goal is too large for one handoff | Read the goals; create the slice goal; record the blocking edges; open the first slice |
-| `tawassul-verification-planning` | A non-trivial change is planned | Read the goals; record the claim, failure modes, evidence path and budget; hand off; record the verdict; attach evidence |
-| `tawassul-writing-for-agents` | An agent-facing document is written or edited | Read the board; audit the pointer; record the shape; create the rewrite goal; hand off to doc |
+| `tawassul-interface-design` | A user-facing surface is designed or judged | Read the board; record the direction; record the critique; suggest the build handoff to dev |
+| `tawassul-retro` | A session went badly | Read the day and board; record the candidates; create the improvement goal; suggest the document handoff to doc |
+| `tawassul-step-back` | Fixes keep stacking on one path | Read the repair history and board; record the reassessment; pass the direction decision to the caller |
+| `tawassul-to-tickets` | A goal is too large for one handoff | Read the goals; create the slice goal; record the blocking edges; suggest the first slice handoff |
+| `tawassul-verification-planning` | A non-trivial change is planned | Read the goals; record the claim, failure modes, evidence path and budget; suggest the implementation handoff; record the result and attach the evidence after verification |
+| `tawassul-writing-for-agents` | An agent-facing document is written or edited | Read the board; audit the pointer; record the shape; create the rewrite goal; suggest the rewrite handoff to doc |
 
 Each skill is a short, ordered procedure. It names the tool calls it uses, so the
 model can follow it without guessing an argument shape.

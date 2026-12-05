@@ -39,7 +39,7 @@
         {
           "tool": "handoff",
           "args": {
-            "to": "@dev",
+            "to": "@the chosen target",
             "task": "start the unblocked slice",
             "context": "the slice edges are in the record ledger"
           }

@@ -42,7 +42,7 @@
         {
           "tool": "handoff",
           "args": {
-            "to": "@doc",
+            "to": "@the chosen target",
             "task": "apply the accepted document changes",
             "context": "the retro candidates and the goal items are the brief"
           }

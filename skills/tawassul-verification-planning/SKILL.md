@@ -30,9 +30,11 @@ Mark the criterion against the sentence written at the start. A rewritten claim 
 
 1. Read the open goals with `goal(list: true)` and note the criterion the change serves.
 2. Record the plan with `record(type: "note", title: "verification plan", detail: "claim, failure modes, evidence path, budget and owner")`.
-3. Open the implementation handoff with `handoff(to: "@dev", task: "implement the planned change", context: "the verification plan is in the record ledger")`.
-4. Record the result with `record(type: "note", title: "verification result", detail: "established, limited or refuted, with the evidence")`.
-5. Attach the evidence with `goal(evidence: "G-001", evidenceText: "the claim is established by the recorded run")`.
+3. Open the implementation handoff when the user asked for the change, suggesting `@dev` or a suitable variant; the caller decides the target. `handoff(to: "@the chosen target", task: "implement the planned change", context: "the verification plan is in the record ledger")`.
+
+## After verification
+
+Record the result when the verification has run: established, limited or refuted, with the evidence path. Attach the recorded run to the claim as the evidence.
 
 ## When to skip
 

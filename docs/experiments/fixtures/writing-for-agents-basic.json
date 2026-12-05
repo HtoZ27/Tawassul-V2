@@ -45,7 +45,7 @@
         {
           "tool": "handoff",
           "args": {
-            "to": "@doc",
+            "to": "@the chosen target",
             "task": "rewrite the document",
             "context": "the pointer audit and the document shape are in the record ledger"
           }

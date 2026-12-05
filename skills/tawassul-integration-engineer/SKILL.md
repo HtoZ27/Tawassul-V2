@@ -164,7 +164,7 @@ Declare VERIFIED after the checks have actually succeeded, and report the level 
 2. Read the mission board with `show_board()` and note the work already in flight around the same files.
 3. Read recent activity with `timeline(view: "recent", limit: 20)` to fix the baseline at the start.
 4. Record the impact map with `record(type: "note", title: "impact map", detail: "callers, contracts and invariants around the change")`.
-5. Open the verification handoff with `handoff(to: "@tester", task: "verify the integrated change", context: "the impact map is in the note ledger; trace interface to observable result", files: ["src/index.ts"])`.
+5. Open the verification handoff when the user asked for the verification, suggesting `@tester` or a suitable variant; the caller decides the target. `handoff(to: "@the chosen target", task: "verify the integrated change", context: "the impact map is in the note ledger; trace interface to observable result", files: ["src/index.ts"])`.
 6. Record the evidence with `record(type: "fix", title: "integration verified", detail: "traced path and regression checks recorded", severity: "minor")`.
 
 ## 15. Final directive

@@ -45,7 +45,7 @@
         {
           "tool": "handoff",
           "args": {
-            "to": "@architect",
+            "to": "@the chosen target",
             "task": "review the enriched scope",
             "context": "the goal carries items and acceptance criteria; the note carries the open questions"
           }

@@ -34,9 +34,10 @@ Close with a blameless summary: the trigger, the contributing conditions, the re
 
 1. Read the mission board with `show_board()` and note which agents and tasks share the blast radius.
 2. Open the incident record with `record(type: "incident", title: "incident opened", detail: "severity, blast radius and owner", severity: "severe")`.
-3. Open the containment handoff with `handoff(to: "@tawa", task: "contain the blast radius", context: "the incident record carries the severity and the blast radius")`.
-4. Read recent activity with `timeline(view: "recent", limit: 20)` and preserve the evidence ahead of cleanup.
-5. Close the incident record with `record(type: "incident", title: "incident closed", detail: "recovery evidence, the watch window and the follow-ups", severity: "moderate")`.
+3. Read recent activity with `timeline(view: "recent", limit: 20)` and preserve the evidence ahead of cleanup.
+4. Close the incident record with `record(type: "incident", title: "incident closed", detail: "recovery evidence, the watch window and the follow-ups", severity: "moderate")`.
+
+Pass the containment decision to the caller (the main session model or the user); the caller decides whether to call tawa.
 
 ## When to skip
 

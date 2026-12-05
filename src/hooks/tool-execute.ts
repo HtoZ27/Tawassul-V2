@@ -489,6 +489,21 @@ function recordPipelineState(
 
 
 
+function threadOutputDigests(tool: string, metadata: Record<string, unknown> | undefined): string[] {
+  if (tool !== "thread" || !metadata) return [];
+  const digests: string[] = [];
+  if (typeof metadata.digest === "string") digests.push(metadata.digest);
+  if (Array.isArray(metadata.packs)) {
+    for (const pack of metadata.packs) {
+      if (pack && typeof pack === "object") {
+        const digest = (pack as Record<string, unknown>).digest;
+        if (typeof digest === "string") digests.push(digest);
+      }
+    }
+  }
+  return digests;
+}
+
 export function createToolExecuteAfterHook(ctx: ToolExecuteAfterContext) {
   const svc = resolveServiceClients(ctx.serviceClients);
   return async (
@@ -774,11 +789,14 @@ export function createToolExecuteAfterHook(ctx: ToolExecuteAfterContext) {
           
           
           const QUARANTINE_PATTERNS = new Set(["prev_agent_output_envelope", "hidden_unicode_chars"]);
+          const isThreadPackDelivery = input.tool === "thread";
+          const envelopeExempt = (t: { pattern: string }): boolean =>
+            isThreadPackDelivery && t.pattern === "prev_agent_output_envelope";
           const quarantineThreats = outputThreats.filter(
-            (t) => QUARANTINE_PATTERNS.has(t.pattern) && t.severity === "critical",
+            (t) => QUARANTINE_PATTERNS.has(t.pattern) && t.severity === "critical" && !envelopeExempt(t),
           );
           const warnings = outputThreats.filter(
-            (t) => !QUARANTINE_PATTERNS.has(t.pattern) || t.severity !== "critical",
+            (t) => !QUARANTINE_PATTERNS.has(t.pattern) || t.severity !== "critical" || envelopeExempt(t),
           );
           if (warnings.length > 0) {
             logger.warn(
@@ -817,7 +835,7 @@ export function createToolExecuteAfterHook(ctx: ToolExecuteAfterContext) {
       
       let deliveredText = outputText;
       if (ctx.privacyGuard && scanText && !quarantineApplied) {
-        const pr = ctx.privacyGuard.redact(outputText);
+        const pr = ctx.privacyGuard.redact(outputText, threadOutputDigests(input.tool, output.metadata));
         if (pr.isPrivate) {
           deliveredText = pr.redacted;
           const emitEvt =

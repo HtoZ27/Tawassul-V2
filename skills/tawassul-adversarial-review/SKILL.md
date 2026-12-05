@@ -43,7 +43,7 @@ Close with one of two words and the grounds. Safe means the change survives the 
 3. Read the open objectives with `goal(list: true)` and match each changed file to the criterion it serves.
 4. Record the coverage contract with `record(type: "note", title: "review coverage", detail: "every changed file reviewed or listed as skipped with a reason")`.
 5. Record the findings with `record(type: "fix", title: "review findings", detail: "file, line, failing input and severity for each finding", severity: "moderate")`.
-6. Open the repair handoff with `handoff(to: "@dev", task: "repair the review findings", context: "the coverage note and the findings record carry the repair brief", files: ["src/index.ts"])`.
+6. Open the repair handoff when the user asked for the repair, suggesting `@dev` or a suitable variant; the caller decides the target. `handoff(to: "@the chosen target", task: "repair the review findings", context: "the coverage note and the findings record carry the repair brief", files: ["src/index.ts"])`.
 7. Record the verdict with `record(type: "note", title: "review verdict", detail: "safe or not safe, with the grounds for the verdict")`.
 
 ## When to skip

@@ -36,7 +36,7 @@ One source of truth per fact. Delete what the reader already knows, what no bran
 2. Record the pointer audit with `record(type: "note", title: "pointer audit", detail: "each line loaded at every turn and the branch it triggers")`.
 3. Record the shape with `record(type: "decision", title: "document shape", detail: "steps, in-file reference and disclosed reference")`.
 4. Create the rewrite goal with `goal(create: "rewrite the agent-facing document", items: ["sharpen the pointer", "move reference behind a pointer", "prune no-ops"], acceptance: ["every line changes behaviour or leaves"])`.
-5. Open the rewrite handoff with `handoff(to: "@doc", task: "rewrite the document", context: "the pointer audit and the document shape are in the record ledger")`.
+5. Open the rewrite handoff when the user asked for the rewrite, suggesting `@doc` or a suitable variant; the caller decides the target. `handoff(to: "@the chosen target", task: "rewrite the document", context: "the pointer audit and the document shape are in the record ledger")`.
 
 ## When to skip
 

@@ -11,10 +11,10 @@
         { "tool": "show_board", "args": {} },
         { "tool": "timeline", "args": { "view": "recent" } },
         { "tool": "record", "args": { "list": true } },
-        { "tool": "handoff", "args": { "completeHandoff": "H-001", "result": "the delivered result" } },
-        { "tool": "handoff", "args": { "undo": "H-002" } },
-        { "tool": "handoff", "args": { "rescue": "H-003", "to": "@tester", "context": "continue from the checkpoint" } },
-        { "tool": "record", "args": { "type": "note", "title": "handoff triage", "detail": "H-001 completed, H-003 reassigned" } }
+        { "tool": "handoff", "args": { "completeHandoff": "the board handoff id", "result": "the delivered result" } },
+        { "tool": "handoff", "args": { "undo": "the accepted handoff id" } },
+        { "tool": "handoff", "args": { "rescue": "the stalled handoff id", "to": "@the chosen target", "context": "continue from the checkpoint" } },
+        { "tool": "record", "args": { "type": "note", "title": "handoff triage", "detail": "the completed and reassigned handoff ids" } }
       ]
     }
   ]

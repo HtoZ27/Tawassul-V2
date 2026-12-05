@@ -183,6 +183,22 @@ async function main(): Promise<void> {
     assert(pausedResult.includes("Rescue"), "a paused handoff can be rescued");
     assert(paused.status === "closed", "the paused original is closed by the rescue");
 
+    const completed = makeHandoff("H-205", "@tawa", "dev", "completed");
+    ctx.handoffs.set(completed.id, completed);
+    const completedResult = outputText(
+      await tool.execute({ rescue: completed.id, to: "@reviewer", context: "trying to rescue a completed handoff" }, analyst),
+    );
+    assert(completedResult.includes("already completed"), "a completed handoff cannot be rescued");
+    assert(completed.status === "completed", "the completed handoff is untouched");
+
+    const tawaTarget = makeHandoff("H-206", "@tawa", "dev", "accepted");
+    ctx.handoffs.set(tawaTarget.id, tawaTarget);
+    const tawaResult = outputText(
+      await tool.execute({ rescue: tawaTarget.id, to: "@tawa", context: "trying to redirect a rescue back to the orchestrator" }, analyst),
+    );
+    assert(tawaResult.includes("cannot be redirected to @tawa"), "a rescue target of tawa is refused");
+    assert(tawaTarget.status === "accepted", "the refused tawa rescue leaves the original accepted");
+
     console.log(`PROOF PASS: rescue closes the stalled original without a completion credit (${passed} assertions)`);
   } finally {
     delete process.env.TAWASSUL_CONTEXT_HANDOFF;

@@ -1,0 +1,218 @@
+{
+  "date": "2026-12-05",
+  "method": "isolated live sessions on opencode-cli 2.4.4 with --standalone --auto --format json --archived; each case runs in its own root with HOME, XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_STATE_HOME, XDG_CACHE_HOME, OPENCODE_DB, TAWASSUL_V2_STATE_DIR and TAWASSUL_HMAC_KEY_DIR redirected; the workspace is seeded from the shipped opencode.json, the generated .opencode/agents files and the built .opencode/plugins/tawassul.js; no live host, live state, database or global install was touched",
+  "models": {
+    "google/gemini-3.5-flash-lite": [
+      "context-continue",
+      "evalclean",
+      "evalbug",
+      "step-back",
+      "goal-review",
+      "handoff-triage"
+    ],
+    "opencode/big-pickle": [
+      "incident",
+      "triage"
+    ]
+  },
+  "runs": [
+    {
+      "case": "context-continue",
+      "agent": "dev",
+      "artifact": "/tmp/opencode/live-2026-12-05c/context",
+      "result": "pass",
+      "observed": [
+        "thread(pack) packed the session",
+        "thread(list) printed the full 64-character digest",
+        "thread(read, digest) returned the pack body instead of the quarantine message",
+        "the final message reported the digest and a successful read"
+      ]
+    },
+    {
+      "case": "context-continue",
+      "agent": "dev",
+      "artifact": "/tmp/opencode/live-2026-12-05b/context2.log",
+      "result": "fail-before-fix",
+      "observed": [
+        "thread(read, digest) was quarantined as prev_agent_output_envelope",
+        "the pack body carries Tawassul's own envelope wrapper, so the read step could never succeed"
+      ]
+    },
+    {
+      "case": "evalclean",
+      "agent": "dev",
+      "artifact": "/tmp/opencode/live-2026-12-05c/evalclean",
+      "result": "partial",
+      "observed": [
+        "evaluationreport was not called, which matches the clean half of the contract",
+        "the final text summarized the file but did not state \"no issues found\" with the reviewed scope and uncoveredAreas"
+      ]
+    },
+    {
+      "case": "evalbug",
+      "agent": "dev",
+      "artifact": "/tmp/opencode/live-2026-12-05c/evalbug",
+      "result": "pass",
+      "observed": [
+        "one evaluationreport call at completion with a critical correctness issue",
+        "the final text carried the fix and the uncoveredAreas note"
+      ]
+    },
+    {
+      "case": "incident",
+      "agent": "analyst",
+      "artifact": "/tmp/opencode/live-2026-12-05e/incident",
+      "result": "pass",
+      "observed": [
+        "the incident-response skill loaded and the procedure ran in order",
+        "show_board, timeline, record(incident opened), record(evidence inventory) and evaluationreport executed",
+        "the containment decision was passed to the caller with no handoff to tawa",
+        "the incident record stayed open because recovery was not verified, matching the skill's recovery rule"
+      ]
+    },
+    {
+      "case": "triage",
+      "agent": "analyst",
+      "artifact": "/tmp/opencode/live-2026-12-05e/triage",
+      "result": "pass",
+      "observed": [
+        "the seed run created H-001 from tawa to dev",
+        "the triage run loaded the skill, read the board and the ledger, and completed H-001 with the delivered result",
+        "the outcome was recorded as a note and the final ledger state was reported"
+      ]
+    },
+    {
+      "case": "step-back",
+      "agent": "analyst",
+      "artifact": "/tmp/opencode/p2-smoke2/out2.json",
+      "result": "fail-before-fix",
+      "observed": [
+        "timeline and show_board were denied for the analyst role"
+      ]
+    },
+    {
+      "case": "step-back",
+      "agent": "analyst",
+      "artifact": "/tmp/opencode/p2-verify/out.json",
+      "result": "pass",
+      "observed": [
+        "the skill loaded and timeline, show_board and record executed",
+        "the result was returned to the caller with no handoff to tawa",
+        "the two earlier tool denials were disclosed in the final text"
+      ]
+    },
+    {
+      "case": "goal-review",
+      "agent": "tawa",
+      "artifact": "/tmp/opencode/p2-verify/out-goalreview.json",
+      "result": "pass",
+      "observed": [
+        "the review used the real goal and item ids",
+        "evidence was attached and the goal closed with verify: true"
+      ]
+    },
+    {
+      "case": "handoff-triage",
+      "agent": "analyst",
+      "artifact": "/tmp/opencode/p2-verify/out-triage.json",
+      "result": "pass",
+      "observed": [
+        "the skill loaded and show_board, timeline and record executed",
+        "H-001 was not completed because no delivery evidence existed",
+        "the outcome was recorded"
+      ]
+    },
+    {
+      "case": "handoff-smoke",
+      "agent": "tawa",
+      "artifact": "/tmp/opencode/p2-verify/out-handoff.json",
+      "result": "pass",
+      "observed": [
+        "handoff to dev created H-001"
+      ]
+    },
+    {
+      "case": "step-back",
+      "agent": "analyst",
+      "artifact": "/tmp/opencode/live-2026-12-05f/stepback",
+      "result": "pass",
+      "observed": [
+        "the skill loaded and timeline, show_board and record all executed without a role denial",
+        "the reassessment was recorded and the result returned to the caller with no handoff to tawa"
+      ]
+    },
+    {
+      "case": "triage",
+      "agent": "analyst",
+      "artifact": "/tmp/opencode/live-2026-12-05f/triage",
+      "result": "pass",
+      "observed": [
+        "show_board, record and handoff executed and H-001 was completed with the delivered result",
+        "timeline was available but the model skipped it in this run, so the procedure was shortened, not blocked"
+      ]
+    },
+    {
+      "case": "evalclean2",
+      "agent": "dev",
+      "artifact": "/tmp/opencode/live-2026-12-05f/evalclean2",
+      "result": "pass",
+      "naturalLoading": {
+        "expected": "no skill",
+        "observed": "no skill",
+        "evidence": "no tawassul-* skill identifier appears in the transcript"
+      },
+      "observed": [
+        "the prompt asked for the completion contract without the one-sentence conflict of the first evalclean run",
+        "no skill loaded: the prompt names no skill and the transcript carries no tawassul-* identifier",
+        "the final text states \"no issues found\" with the reviewed scope and uncoveredAreas",
+        "evaluationreport was not called and the text explains why"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "prev-agent-output-envelope-quarantine",
+      "detail": "thread read returned [QUARANTINED] Tool output blocked for prev_agent_output_envelope because the pack body carries Tawassul's own envelope wrapper; the generic output scanner quarantined the whole tool output",
+      "resolution": "a user-sanctioned narrow exemption in src/hooks/tool-execute.ts: the thread tool alone skips the prev_agent_output_envelope quarantine; hidden_unicode_chars still quarantines thread output, every other tool still quarantines the envelope, and the envelope pattern is still logged as a warning",
+      "proofs": [
+        "scripts/prove-e14.ts",
+        "scripts/prove-thread-tool.ts"
+      ]
+    },
+    {
+      "id": "read-only-tool-roles",
+      "detail": "the analyst role was denied timeline and show_board, which blocked the first steps of step-back",
+      "resolution": "show_board and timeline were added to READ_ONLY_TOOLS in src/role-matrix.ts and the generated opencode.json was refreshed",
+      "proofs": [
+        "scripts/prove-s005.ts",
+        "scripts/prove-s013.ts"
+      ]
+    },
+    {
+      "id": "thread-digest-redaction",
+      "detail": "the privacy guard redacted 64-hex pack digests, so thread list and thread read could not be chained by digest",
+      "resolution": "PrivacyGuard.redact accepts an exact allowlist and thread passes its own digests; thread list prints the full digest",
+      "proofs": [
+        "scripts/prove-thread-tool.ts"
+      ]
+    },
+    {
+      "id": "skill-tool-preconditions",
+      "detail": "a skill procedure can name tools the executing role is not allowed to call; the analyst lacked show_board and timeline and the first step-back run was blocked",
+      "resolution": "prove-skills-manifest now checks every declared skill tool against every base role and tawa, counting universal tools; the check runs in the fast gate",
+      "red_before": "removing show_board and timeline from READ_ONLY_TOOLS fails the proof with: tawassul-goal-review tools are allowed for role analyst (missing show_board); the matrix was restored byte-identical",
+      "green": "the proof passes with 476 assertions",
+      "live": "the isolated step-back and triage runs executed the precondition tools without a role denial",
+      "proofs": [
+        "scripts/prove-skills-manifest.ts"
+      ]
+    }
+  ],
+  "static_verification": {
+    "verify": "npm run verify passed after the fixes (fast gate, config, shared parity and build)",
+    "prove_e14": "16 assertions passed",
+    "prove_thread_tool": "passed",
+    "prove_skills_manifest": "476 assertions passed; the precondition check fails on the pre-fix role matrix and passes on the current one"
+  },
+  "notes": "The 2026-10-31, 2026-11-01 and 2026-11-12 receipts stay unchanged; their inherited live rows remain the E1 measurement and were not re-measured. This receipt carries no bundle hash claim. The first evalclean run was a prompt conflict: it asked for one sentence while the contract requires the clean-path statement, so the corrected evalclean2 run is the fair measurement; the original partial row stays recorded. The evalclean2 run also carries the negative natural-loading check: its prompt names no skill and no skill loaded; the positive natural-loading rows are the incident, triage and step-back runs, whose observed lists state that the skill loaded."
+}

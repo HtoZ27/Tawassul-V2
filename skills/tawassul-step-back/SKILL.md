@@ -29,7 +29,8 @@ One reassessment per drift episode. The user decides between the current directi
 1. Read the repair history with `timeline(view: "recent", limit: 30)` and count the fixes on the same path.
 2. Read the mission board with `show_board()` and note what the current direction is holding open.
 3. Record the reassessment with `record(type: "decision", title: "direction reassessment", detail: "the drift, the cleaner alternative and the recommendation with its cost")`.
-4. Open the decision handoff with `handoff(to: "@tawa", task: "decide the direction", context: "the reassessment and its grounds are in the record ledger")`.
+
+Pass the reassessment to the caller (the main session model or the user); the caller decides whether to call tawa.
 
 ## When to skip
 

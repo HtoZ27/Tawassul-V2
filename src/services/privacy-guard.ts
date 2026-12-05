@@ -32,10 +32,18 @@ export class PrivacyGuard {
   }
 
   
-  redact(text: string): PrivacyScanResult {
+  redact(text: string, allow: readonly string[] = []): PrivacyScanResult {
     if (!text) return { isPrivate: false, redacted: text, hits: [] };
     const hits: string[] = [];
     let redacted = text;
+    const sealed: Array<{ slot: string; value: string }> = [];
+    for (const value of allow) {
+      if (typeof value !== "string" || value.length < 40 || !redacted.includes(value)) continue;
+      if (sealed.some((entry) => entry.value === value)) continue;
+      const slot = `\u0000TAWASSUL_ALLOW_${sealed.length}\u0000`;
+      redacted = redacted.split(value).join(slot);
+      sealed.push({ slot, value });
+    }
 
     
     redacted = redacted.replace(PRIVATE_TAG, (_m, inner: string) => {
@@ -66,6 +74,10 @@ export class PrivacyGuard {
           return m.replace(/\S+$/, "[REDACTED]");
         },
       );
+    }
+
+    for (const entry of sealed) {
+      redacted = redacted.split(entry.slot).join(entry.value);
     }
 
     return { isPrivate: hits.length > 0, redacted, hits: [...new Set(hits)] };

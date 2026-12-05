@@ -12,6 +12,7 @@ import { evaluateDuplicateGuard, isIdempotentGoalCall, isIdempotentThreadCall } 
 import type { ToolContext } from "../src/tool.ts";
 import { clearSessionBridge, installSessionBridge } from "../src/v2/session-bridge.ts";
 import { activatePack, createPack } from "../src/services/context-pack/index.ts";
+import { PrivacyGuard } from "../src/services/privacy-guard.ts";
 import type { PackMessage } from "../src/services/context-pack/types.ts";
 import type { V2Context } from "../src/v2/types.ts";
 
@@ -289,13 +290,28 @@ async function main(): Promise<void> {
   assert(entry.context.split("## Portable Context Pack ").length - 1 === 1, "the handoff carries one preview block");
 
   const listed = await run({ action: "list" });
-  assert(listed.output.includes(digest.slice(0, 16)), "list shows the stored digest prefix");
+  assert(listed.output.includes(digest), "list shows the full stored digest");
   assert(listed.output.includes("handoff=H-100"), "list shows the handoff id");
   assert(listed.output.includes(" live "), "list shows a live pack");
+
+  const guard = new PrivacyGuard();
+  assert(!guard.redact(listed.output).redacted.includes(digest), "an unlisted 64-hex digest is redacted");
+  assert(
+    guard.redact(listed.output, [digest]).redacted.includes(digest),
+    "the thread digest survives redaction when the tool output allows it",
+  );
+  assert(
+    guard.redact(listed.output, ["a".repeat(64)]).redacted.includes(digest) === false,
+    "an unrelated allow value does not leak the digest",
+  );
 
   const read = await run({ action: "read", handoffId: "H-100" });
   assert(read.output.includes(`digest=${digest}`), "read resolves the handoff digest");
   assert(read.output.includes("Portable context pack"), "read shows the pack body");
+
+  const readByDigest = await run({ action: "read", digest });
+  assert(readByDigest.output.includes(`digest=${digest}`), "read accepts the digest printed by list");
+  assert(readByDigest.output.includes("Portable context pack"), "the list-to-read path shows the pack body");
 
   const malformedModel = await run({ action: "continue", sessionID: "ses-source", model: "nope" });
   assert(malformedModel.output.includes("model must be provider/model"), "a malformed model fails explicitly");

@@ -38,7 +38,7 @@ Write the decision: the interface, the seam, the deletion test result, and the a
 1. Read the mission board with `show_board()` and note the work that will cross the boundary.
 2. Record the decision with `record(type: "decision", title: "module boundary", detail: "the interface, the seam and the deletion test result")`.
 3. Create the depth goal with `goal(create: "deepen the module", items: ["the interface", "the seam", "the test surface"], acceptance: ["the deletion test names what the module hides"])`.
-4. Open the implementation handoff with `handoff(to: "@dev", task: "apply the module boundary", context: "the decision and the goal items carry the design")`.
+4. Open the implementation handoff when the user asked for the change, suggesting `@dev` or a suitable variant; the caller decides the target. `handoff(to: "@the chosen target", task: "apply the module boundary", context: "the decision and the goal items carry the design")`.
 
 ## When to skip
 

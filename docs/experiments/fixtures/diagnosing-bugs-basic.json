@@ -34,7 +34,7 @@
         {
           "tool": "handoff",
           "args": {
-            "to": "@tester",
+            "to": "@the chosen target",
             "task": "add the regression test at the seam",
             "context": "the reproduction command and the ranked causes are in the record ledger"
           }

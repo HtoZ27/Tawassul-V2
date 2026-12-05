@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-05",
+  "method": "offline replay of the authored fixture transcript against the shipped procedure text after the WP1.5 fix; the live load rate is inherited unchanged from the 2026-11-01 E1 measurement recorded in docs/experiments/receipts/2026-10-31-e1.md and was not re-measured",
+  "fixtures": [
+    {
+      "evalId": "integration-engineer-basic",
+      "skillId": "tawassul-integration-engineer",
+      "sessions": 1,
+      "relevant": 1,
+      "loaded": 1,
+      "procedureExecuted": true,
+      "calls": 6
+    }
+  ],
+  "replayLoadRate": {
+    "relevant": 1,
+    "loaded": 1,
+    "rate": 1
+  },
+  "liveLoadRate": {
+    "sessions": [
+      {
+        "evalId": "integration-engineer-basic",
+        "session": "integration-on",
+        "agent": "dev",
+        "loaded": true
+      }
+    ],
+    "relevant": 1,
+    "loaded": 1,
+    "rate": 1,
+    "skillsOff": 0
+  },
+  "notes": "Fixture updated for the suggested handoff target. The live load row is copied from the 2026-11-01 integration-engineer receipt, not re-measured."
+}

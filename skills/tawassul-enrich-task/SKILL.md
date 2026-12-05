@@ -36,7 +36,7 @@ Route each question to the question tool and record the answer. A silent guess i
 2. Read the mission board with `show_board()` and note the work already in flight.
 3. Create the enriched goal with `goal(create: "the request restated as a goal", items: ["scope", "out of scope", "reuse", "requirements", "acceptance"], acceptance: ["the request is implementable without a follow-up question"])`.
 4. Record the intake note with `record(type: "note", title: "scope and open questions", detail: "the boundaries, the reused surfaces and the questions the request leaves open")`.
-5. Open the design review with `handoff(to: "@architect", task: "review the enriched scope", context: "the goal carries items and acceptance criteria; the note carries the open questions")`.
+5. Open the design review when the user asked for it, suggesting `@architect` or a suitable variant; the caller decides the target. `handoff(to: "@the chosen target", task: "review the enriched scope", context: "the goal carries items and acceptance criteria; the note carries the open questions")`.
 
 ## When to skip
 

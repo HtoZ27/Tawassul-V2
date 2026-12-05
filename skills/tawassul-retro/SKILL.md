@@ -34,7 +34,7 @@ The retro yields candidates and, when the owner approves them, a goal with items
 2. Read the mission board with `show_board()` and note the tasks that stalled or thrived.
 3. Record the candidates with `record(type: "note", title: "retro candidates", detail: "navigation, automated checks, standards, context bloat, tool economy, no-ops and information access")`.
 4. Create the improvement goal with `goal(create: "environment improvements from the retro", items: ["the cheapest check", "the navigation pointer"], acceptance: ["each candidate names the friction it removes"])`.
-5. Open the documentation handoff with `handoff(to: "@doc", task: "apply the accepted document changes", context: "the retro candidates and the goal items are the brief")`.
+5. Open the documentation handoff when the user asked for the document changes, suggesting `@doc` or a suitable variant; the caller decides the target. `handoff(to: "@the chosen target", task: "apply the accepted document changes", context: "the retro candidates and the goal items are the brief")`.
 
 ## When to skip
 

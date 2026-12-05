@@ -1,0 +1,78 @@
+{
+  "date": "2026-12-05",
+  "method": "offline replay of authored fixture transcripts against the shipped procedure text after the WP1.5/WP1.6 text fixes; the live load rate is inherited unchanged from the E1 measurement in docs/experiments/receipts/2026-10-31-e1.md and was not re-measured; the command row is copied from the 2026-10-31 pilot receipt",
+  "fixtures": [
+    {
+      "evalId": "goal-review-basic",
+      "skillId": "tawassul-goal-review",
+      "sessions": 1,
+      "relevant": 1,
+      "loaded": 1,
+      "procedureExecuted": true,
+      "calls": 8
+    },
+    {
+      "evalId": "handoff-triage-basic",
+      "skillId": "tawassul-handoff-triage",
+      "sessions": 1,
+      "relevant": 1,
+      "loaded": 1,
+      "procedureExecuted": true,
+      "calls": 7
+    },
+    {
+      "evalId": "context-continue-basic",
+      "skillId": "tawassul-context-continue",
+      "sessions": 1,
+      "relevant": 1,
+      "loaded": 1,
+      "procedureExecuted": true,
+      "calls": 6
+    }
+  ],
+  "replayLoadRate": {
+    "relevant": 3,
+    "loaded": 3,
+    "rate": 1
+  },
+  "liveLoadRate": {
+    "sessions": [
+      {
+        "evalId": "goal-review-basic",
+        "session": "goal-on",
+        "agent": "dev",
+        "loaded": true
+      },
+      {
+        "evalId": "handoff-triage-basic",
+        "session": "handoff-on",
+        "agent": "dev",
+        "loaded": true
+      },
+      {
+        "evalId": "handoff-triage-basic",
+        "session": "handoff-analyst",
+        "agent": "analyst",
+        "loaded": false
+      },
+      {
+        "evalId": "context-continue-basic",
+        "session": "context-on",
+        "agent": "dev",
+        "loaded": true
+      }
+    ],
+    "relevant": 4,
+    "loaded": 3,
+    "rate": 0.75,
+    "skillsOff": 0
+  },
+  "command": {
+    "name": "tawassul-goals",
+    "registered": true,
+    "expandedInRun": false,
+    "skillLoaded": true,
+    "procedureExecuted": true
+  },
+  "notes": "Fixtures updated for the WP1.6 dynamic placeholders (goal-review reads the goal and item ids from the previous call). The live load rows and the command row are copied from the 2026-10-31 pilot receipt, not re-measured."
+}

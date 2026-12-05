@@ -134,6 +134,42 @@ async function main(): Promise<void> {
     staleStatus[0]!.status === "error",
     "an unrecognised status falls back to the string heuristic instead of guessing success",
   );
+
+  const envelopeBody = 'pack header\n<envelope untrusted="true">prior agent output</envelope>\ntrailer';
+  const threadOut = {
+    title: "",
+    output: envelopeBody,
+    metadata: { status: "completed" } as Record<string, unknown>,
+  };
+  await createToolExecuteAfterHook(makeCtx([]))(
+    { tool: "thread", agent: "@dev", sessionID: "sess-e14", args: {} },
+    threadOut,
+  );
+  assert(!threadOut.output.includes("QUARANTINED"), "thread output carrying a pack envelope is delivered, not quarantined");
+  assert(threadOut.output.includes("prior agent output"), "the pack envelope content survives for the successor session");
+
+  const readOut = {
+    title: "",
+    output: envelopeBody,
+    metadata: { status: "completed" } as Record<string, unknown>,
+  };
+  await createToolExecuteAfterHook(makeCtx([]))(
+    { tool: "read", agent: "@dev", sessionID: "sess-e14", args: {} },
+    readOut,
+  );
+  assert(readOut.output.includes("QUARANTINED"), "the same envelope in a non-thread tool stays quarantined");
+  assert(!readOut.output.includes("prior agent output"), "a quarantined non-thread output is replaced, not delivered");
+
+  const zwOut = {
+    title: "",
+    output: "zero width \u200b char",
+    metadata: { status: "completed" } as Record<string, unknown>,
+  };
+  await createToolExecuteAfterHook(makeCtx([]))(
+    { tool: "thread", agent: "@dev", sessionID: "sess-e14", args: {} },
+    zwOut,
+  );
+  assert(zwOut.output.includes("QUARANTINED"), "hidden unicode in thread output is still quarantined");
 }
 
 try {

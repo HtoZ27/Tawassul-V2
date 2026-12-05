@@ -31,7 +31,7 @@ Record the cause, the fix, the command that used to break and now passes, and th
 1. Read recent activity with `timeline(view: "recent", limit: 20)` and note the change that touched the failing path.
 2. Record the red loop with `record(type: "note", title: "red loop", detail: "the exact command and the observed failure")`.
 3. Record the ranked causes with `record(type: "note", title: "ranked hypotheses", detail: "falsifiable causes ordered by the evidence")`.
-4. Open the regression handoff with `handoff(to: "@tester", task: "add the regression test at the seam", context: "the reproduction command and the ranked causes are in the record ledger")`.
+4. Open the regression handoff when the user asked for the fix, suggesting `@tester` or a suitable variant; the caller decides the target. `handoff(to: "@the chosen target", task: "add the regression test at the seam", context: "the reproduction command and the ranked causes are in the record ledger")`.
 5. Record the repair with `record(type: "fix", title: "root cause", detail: "the cause, the fix and the regression evidence", severity: "moderate")`.
 
 ## When to skip

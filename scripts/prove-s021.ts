@@ -81,7 +81,10 @@ if (!analyst) fail("analyst template missing");
 assert(generateAgentMd(analyst).includes("ONE summary of findings"), "analyst one-summary wording");
 for (const agent of ALL_AGENTS) {
   if (agent.name === "tawa") continue;
-  assert(generateAgentMd(agent).includes("ONCE PER TASK"), `${agent.name} once-per-task discipline`);
+  const md = generateAgentMd(agent);
+  assert(!md.includes("ONCE PER TASK"), `${agent.name} drops the once-per-task mandate`);
+  assert(md.includes("no issues found"), `${agent.name} states the clean-review result`);
+  assert(md.includes("evaluationreport"), `${agent.name} keeps the evaluationreport contract`);
 }
 
 const calls: Array<"set" | "clear"> = [];

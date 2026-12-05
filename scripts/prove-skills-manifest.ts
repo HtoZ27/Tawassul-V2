@@ -11,6 +11,8 @@ import { buildThreadTool } from "../src/tools/thread.ts";
 import { buildTimelineTool } from "../src/tools/timeline.ts";
 import type { ToolDefinition } from "../src/tool.ts";
 import { callSignature, findForbidden, parseProcedure } from "./skill-procedure.ts";
+import { ROLE_NAMES } from "../src/core/agent-data.ts";
+import { getAllowedToolsForRole, UNIVERSAL_TOOL_NAMES } from "../src/role-matrix.ts";
 
 let passed = 0;
 
@@ -24,6 +26,15 @@ function assert(cond: boolean, name: string): void {
   if (!cond) fail(name);
   passed++;
   console.log(`ok ${name}`);
+}
+
+function collectStrings(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) return value.flatMap((item) => collectStrings(item));
+  if (value !== null && typeof value === "object") {
+    return Object.values(value as Record<string, unknown>).flatMap((item) => collectStrings(item));
+  }
+  return [];
 }
 
 type SkillEntry = {
@@ -130,6 +141,14 @@ for (const skill of manifest.skills) {
     JSON.stringify([...callTools].sort()) === JSON.stringify([...skill.tools].sort()),
     `${label} tool list matches the procedure (${callTools.join(", ")})`,
   );
+  for (const role of [...Object.keys(ROLE_NAMES), "tawa"]) {
+    const allowed = new Set([...getAllowedToolsForRole(role), ...UNIVERSAL_TOOL_NAMES]);
+    const missing = skill.tools.filter((tool) => !allowed.has(tool));
+    assert(
+      missing.length === 0,
+      `${label} tools are allowed for role ${role}${missing.length > 0 ? ` (missing ${missing.join(", ")})` : ""}`,
+    );
+  }
   for (const call of calls) {
     const definition = definitions[call.tool];
     if (!definition) fail(`${label} names an unregistered tool ${call.tool} at line ${call.line}`);
@@ -137,6 +156,34 @@ for (const skill of manifest.skills) {
     for (const key of Object.keys(call.args)) {
       if (!available.includes(key)) {
         fail(`${label} ${call.tool} does not accept ${key} at line ${call.line}`);
+      }
+    }
+    for (const [key, value] of Object.entries(call.args)) {
+      for (const text of collectStrings(value)) {
+        if (/^[GH]-\d{3}(?:-\w+)?$/.test(text)) {
+          fail(`${label} ${call.tool}.${key} carries a fixed entity id at line ${call.line}`);
+        }
+        if (/^ses_/.test(text)) {
+          fail(`${label} ${call.tool}.${key} carries a fixed session id at line ${call.line}`);
+        }
+        if (text === "provider/model") {
+          fail(`${label} ${call.tool}.${key} carries a fixed model placeholder at line ${call.line}`);
+        }
+      }
+    }
+    if (call.tool === "handoff" && "to" in call.args && "task" in call.args) {
+      if (call.args.to === "@tawa") {
+        fail(`${label} opens a handoff to tawa at line ${call.line}`);
+      }
+      const step = body.split("\n")[call.line - 1] ?? "";
+      if (!step.includes("user asked")) {
+        fail(`${label} opens the handoff on an explicit request at line ${call.line}`);
+      }
+      if (!step.includes("suggest")) {
+        fail(`${label} suggests the handoff target at line ${call.line}`);
+      }
+      if (!step.includes("caller decides the target")) {
+        fail(`${label} leaves the handoff target to the caller at line ${call.line}`);
       }
     }
   }

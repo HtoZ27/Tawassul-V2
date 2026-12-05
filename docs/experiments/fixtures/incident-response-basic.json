@@ -22,14 +22,6 @@
           }
         },
         {
-          "tool": "handoff",
-          "args": {
-            "to": "@tawa",
-            "task": "contain the blast radius",
-            "context": "the incident record carries the severity and the blast radius"
-          }
-        },
-        {
           "tool": "timeline",
           "args": {
             "view": "recent",

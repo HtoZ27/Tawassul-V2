@@ -73,7 +73,7 @@
       "directory": "skills/tawassul-step-back",
       "description": "Use when fixes start stacking: reassess the direction and put the cleaner alternative in front of the user.",
       "scope": "direction reassessment across drift signals, the cleaner alternative and the decision",
-      "tools": ["timeline", "show_board", "record", "handoff"],
+      "tools": ["timeline", "show_board", "record"],
       "evalId": "step-back-basic",
       "loadRateThreshold": 0.5,
       "killCriterion": "Retire to inline prose when fewer than half of the relevant fixture sessions load it."
@@ -117,7 +117,7 @@
       "directory": "skills/tawassul-incident-response",
       "description": "Use when a severe regression or host failure lands: stabilise, contain, preserve evidence and verify recovery.",
       "scope": "incident handling across classification, containment, evidence, communication and close-out",
-      "tools": ["show_board", "record", "handoff", "timeline"],
+      "tools": ["show_board", "record", "timeline"],
       "evalId": "incident-response-basic",
       "loadRateThreshold": 0.5,
       "killCriterion": "Retire to inline prose when fewer than half of the relevant fixture sessions load it."
