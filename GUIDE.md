@@ -747,8 +747,8 @@ pack when it is longer.
 
 Two slash commands are registered. `/tawassul-goals` runs the goal review
 procedure. `/tawassul-tag-team --agents <a,b> -- <task>` composes the Tag-Team
-request; the chain is beta and stays inert until
-`innovations.tagTeam.enabled` is `true`. A `build` or `plan` session starts a
+request; the chain is beta and on by default, and
+`innovations.tagTeam.enabled: false` disables it. A `build` or `plan` session starts a
 chain only after a matching user message; `tawa` starts one itself when it
 judges the task merits a chain, and must pass the task. Everything else is a tool
 call or a skill. A running hop accepts `steer message`; once a hop fails, only

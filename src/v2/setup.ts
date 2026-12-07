@@ -784,7 +784,7 @@ export function createV2Setup(deps: V2SetupDeps = {}) {
     await markStep(
       "tag-team-command",
       registerTagTeamCommand(ctx, {
-        enabled: () => readActiveConfig(input.directory)?.innovations?.tagTeam?.enabled === true,
+        enabled: () => readActiveConfig(input.directory)?.innovations?.tagTeam?.enabled !== false,
       }),
       trackRegistration("tag-team command"),
     );

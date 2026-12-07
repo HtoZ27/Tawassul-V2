@@ -703,7 +703,7 @@ two copies to other specialists. Then compare the results.
 و unique-local قبل أن يغادر أي طلب الجهاز. ويقرأ `thread` حزمة حتى 8192 بايت
 ويشير إلى الحزمة الكاملة إذا كانت أطول.
 
-يُسجَّل أمرا شرطة مائلة: `/tawassul-goals` يشغّل إجراء مراجعة الأهداف، و`/tawassul-tag-team --agents <a,b> -- <task>` يركّب طلب سلسلة Tag-Team. سلسلة Tag-Team بيتا ولا تعمل حتى يُضبط `innovations.tagTeam.enabled` على `true`.
+يُسجَّل أمرا شرطة مائلة: `/tawassul-goals` يشغّل إجراء مراجعة الأهداف، و`/tawassul-tag-team --agents <a,b> -- <task>` يركّب طلب سلسلة Tag-Team. سلسلة Tag-Team بيتا ومفعّلة افتراضيًا، ويُضبط `innovations.tagTeam.enabled` على `false` لتعطيلها.
 وكل ما عداه نداء أداة أو مهارة.
 
 ## المهارات

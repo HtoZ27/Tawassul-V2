@@ -101,7 +101,7 @@ export function buildTagTeamCommandMessage(typed: string): string {
 
 export async function registerTagTeamCommand(
   ctx: V2Context,
-  options: { enabled: () => boolean } = { enabled: () => false },
+  options: { enabled: () => boolean } = { enabled: () => true },
 ): Promise<V2Registration | undefined> {
   const domain = ctx.command;
   if (!domain?.transform) return undefined;
@@ -114,7 +114,7 @@ export async function registerTagTeamCommand(
           const typed = typeof invocation.prompt?.text === "string" ? invocation.prompt.text : "";
           const text = options.enabled()
             ? buildTagTeamCommandMessage(typed)
-            : "Tag-Team is disabled: set innovations.tagTeam.enabled to true in the active config. Nothing was started or changed.";
+            : "Tag-Team is disabled in the active config (innovations.tagTeam.enabled is false). Nothing was started or changed.";
           await ctx.session.prompt({
             sessionID: invocation.sessionID,
             text,

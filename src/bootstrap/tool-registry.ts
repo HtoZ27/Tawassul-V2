@@ -189,7 +189,7 @@ export function buildToolRegistry(
     ),
     task_control: buildTaskControlTool(tawaCtx),
     tag_team: buildTagTeamTool({
-      enabled: () => tawaCtx.configManager.config.innovations?.tagTeam?.enabled === true,
+      enabled: () => tawaCtx.configManager.config.innovations?.tagTeam?.enabled !== false,
       directory: tawaCtx.stateDir,
       scope: tawaCtx.scope,
       agentModelMap: tawaCtx.modelManager.agentModelMap,

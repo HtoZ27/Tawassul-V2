@@ -382,7 +382,7 @@ async function main(): Promise<void> {
   await rejects(
     () => disabledTool.execute({ action: "start", agents: "dev-a", task: "x" }, toolContext),
     "disabled",
-    "a missing or false beta flag refuses before any child is created",
+    "an explicit false flag refuses before any child is created",
   );
   assert(toolStarts.length === 0, "the disabled tool created no chain");
 

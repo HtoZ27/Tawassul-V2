@@ -48,7 +48,7 @@ function targetModel(agent: string, runtime: TagTeamToolRuntime, pool: Effective
 function assertBeta(runtime: TagTeamToolRuntime): void {
   if (runtime.enabled()) return;
   throw new Error(
-    "Tag-Team is disabled: set innovations.tagTeam.enabled to true in the active config. Nothing was started or changed.",
+    "Tag-Team is disabled in the active config (innovations.tagTeam.enabled is false). Nothing was started or changed.",
   );
 }
 

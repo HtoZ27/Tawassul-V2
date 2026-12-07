@@ -33,7 +33,7 @@ Composes a Tag-Team request for a chain of derived agent variants.
 | With text | `--agents <name,name> -- <task>`; the message names `tag_team` and keeps the request |
 | Without text | A usage refusal that names the argument shape |
 | Delivery | Queued into the current session |
-| Gate | Registered even while disabled, and refuses cleanly until `innovations.tagTeam.enabled` is `true` |
+| Gate | Registered even while disabled; Tag-Team is on by default and refuses cleanly when `innovations.tagTeam.enabled` is `false` |
 | Caller | A `build` or `plan` session with a matching single-use user request; `tawa` starts one itself when it judges the task merits a chain |
 
 The tool is the authority: the command only composes the message, and
