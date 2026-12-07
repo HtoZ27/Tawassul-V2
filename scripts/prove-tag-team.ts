@@ -13,10 +13,12 @@ import {
 import type { EffectivePool } from "../src/services/tag-team/planner.ts";
 import {
   captureTagTeamRequest,
+  recoverTagTeamAuthorisation,
   resetTagTeamAuth,
   tagTeamAuthorisationCount,
   takeTagTeamAuthorisation,
 } from "../src/services/tag-team/auth.ts";
+import { clearSessionBridge, installSessionBridge } from "../src/v2/session-bridge.ts";
 import {
   buildTagTeamCommandMessage,
   registerTagTeamCommand,
@@ -355,6 +357,54 @@ async function main(): Promise<void> {
   });
   const changed = takeTagTeamAuthorisation("ses-parent", ["tester-a"], 2_001);
   assert(!changed.ok && changed.error.includes("does not match"), "a changed list is refused instead of silently substituted");
+  assert(!changed.ok && changed.reason === "mismatch", "a changed list carries the mismatch reason");
+  assert(!again.ok && again.reason === "consumed", "a spent authorisation carries the consumed reason");
+  resetTagTeamAuth();
+  const transcript = [
+    { type: "assistant", text: "Tag-Team @dev-a @tester-a not a user directive" },
+    { type: "user", id: "msg-user-1", text: "Tag-Team @dev-a @tester-a ship it" },
+    { type: "user", id: "msg-user-2", text: "thanks" },
+  ];
+  const recovered = await recoverTagTeamAuthorisation({
+    sessionID: "ses-parent",
+    agents: ["dev-a", "tester-a"],
+    pool: authPool,
+    context: async () => transcript,
+    now: 3_000,
+  });
+  assert(recovered.ok && recovered.record.messageID === "msg-user-1", "the first user directive authorises the chain after a reload");
+  assert(recovered.ok && recovered.record.request.includes("ship it"), "the recovered directive is the recorded request");
+  assert(tagTeamAuthorisationCount() === 1, "the recovered directive enters the consumed ledger");
+  const afterRecovery = takeTagTeamAuthorisation("ses-parent", ["dev-a", "tester-a"], 3_001);
+  assert(!afterRecovery.ok && afterRecovery.reason === "consumed", "the recovered directive cannot authorise a second start");
+  const recoveredMismatch = await recoverTagTeamAuthorisation({
+    sessionID: "ses-parent",
+    agents: ["tester-a"],
+    pool: authPool,
+    context: async () => transcript,
+  });
+  assert(!recoveredMismatch.ok && recoveredMismatch.error.includes("does not match"), "the transcript refuses a changed list");
+  const assistantOnly = await recoverTagTeamAuthorisation({
+    sessionID: "ses-parent",
+    agents: ["dev-a", "tester-a"],
+    pool: authPool,
+    context: async () => [{ type: "assistant", text: "Tag-Team @dev-a @tester-a go" }],
+  });
+  assert(!assistantOnly.ok, "only a user message authorises a chain");
+  resetTagTeamAuth();
+  const noticeOnly = await recoverTagTeamAuthorisation({
+    sessionID: "ses-parent",
+    agents: ["dev-a", "tester-a"],
+    pool: authPool,
+    context: async () => [
+      {
+        type: "user",
+        id: "msg-notice",
+        text: "TT-001 awaiting-decision hop 1/4 child=ses-child\nTask: review Tag-Team plan\n  1. dev-a pending\n  2. tester-a pending",
+      },
+    ],
+  });
+  assert(!noticeOnly.ok && noticeOnly.reason === "empty", "a chain notice is not a user directive");
   resetTagTeamAuth();
 
   const toolStarts: Array<Record<string, unknown>> = [];
@@ -430,8 +480,22 @@ async function main(): Promise<void> {
   await rejects(
     () => tool.execute({ action: "start", agents: "dev-a", task: "ship it" }, toolContext),
     "explicit user request",
-    "the same authorisation cannot start a second chain",
+    "a reused authorisation is refused while the ledger is the only witness",
   );
+  resetTagTeamAuth();
+  const installed = installSessionBridge({
+    session: {
+      context: async () => [
+        { type: "user", id: "msg-user-1", text: "Tag-Team --agents dev-a -- ship it" },
+      ],
+    },
+  } as never);
+  const recoveredStart = await tool.execute({ action: "start", agents: "dev-a", task: "ship it" }, toolContext);
+  assert(
+    String((recoveredStart as { output: string }).output).includes("Chain TT-001"),
+    "the session's first directive starts the chain without a new user message",
+  );
+  clearSessionBridge(installed);
   captureTagTeamRequest({
     sessionID: "ses-parent",
     messageID: "msg-4",

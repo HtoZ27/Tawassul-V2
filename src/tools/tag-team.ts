@@ -10,7 +10,8 @@ import {
   normalizeRequestedName,
   planHops,
 } from "../services/tag-team/planner.ts";
-import { takeTagTeamAuthorisation } from "../services/tag-team/auth.ts";
+import { recoverTagTeamAuthorisation, takeTagTeamAuthorisation } from "../services/tag-team/auth.ts";
+import { getSessionBridge } from "../v2/session-bridge.ts";
 import { isRegisteredDynamicRole } from "../utils/agent.ts";
 
 export type TagTeamToolRuntime = {
@@ -151,7 +152,18 @@ export function buildTagTeamTool(runtime: TagTeamToolRuntime) {
       }
       let request = args.task?.trim() ?? "";
       if (caller.kind === "model") {
-        const authorization = takeTagTeamAuthorisation(sessionID, hops.map((hop) => hop.requested));
+        let authorization = takeTagTeamAuthorisation(sessionID, hops.map((hop) => hop.requested));
+        if (!authorization.ok && authorization.reason === "empty") {
+          const bridge = getSessionBridge();
+          if (bridge) {
+            authorization = await recoverTagTeamAuthorisation({
+              sessionID,
+              agents: hops.map((hop) => hop.requested),
+              pool: read.pool,
+              context: bridge.context,
+            });
+          }
+        }
         if (!authorization.ok) throw new Error(authorization.error);
         request = authorization.record.request;
       } else if (!request) {
