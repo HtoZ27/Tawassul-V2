@@ -2,6 +2,8 @@ import { extractRequestedNames, normalizeRequestedName, sameAgentList } from "./
 import type { EffectivePool } from "./planner.ts";
 import { messageRole, messageText } from "./summary.ts";
 import { TAG_TEAM_AUTH_TTL_MS } from "./types.ts";
+import { logger } from "../../utils/logger.ts";
+import { createRequire } from "node:module";
 
 export type TagTeamAuthorisation = {
   sessionID: string;
@@ -119,59 +121,120 @@ export function takeTagTeamAuthorisation(
 const NO_REQUEST =
   "Tag-Team needs an explicit user request. Ask the user to name the agents and ask for the feature.";
 
+const HOST_USER_LIMIT = 200;
+const hostRequire = createRequire(import.meta.url);
+
+type HostDatabase = {
+  query: (sql: string) => { all: (...params: unknown[]) => unknown[] };
+  close: () => void;
+};
+
+export function readHostUserMessages(sessionID: string): Array<Record<string, unknown>> {
+  const path = process.env.OPENCODE_DB;
+  if (!path || !sessionID) return [];
+  try {
+    const { Database } = hostRequire("bun:sqlite") as {
+      Database: new (file: string, options?: { readonly?: boolean }) => HostDatabase;
+    };
+    const db = new Database(path, { readonly: true });
+    try {
+      const rows = db
+        .query(
+          "select id, data from session_message where session_id = ? and type = 'user' order by seq desc limit ?",
+        )
+        .all(sessionID, HOST_USER_LIMIT);
+      const out: Array<Record<string, unknown>> = [];
+      for (const raw of rows) {
+        const row = raw as Record<string, unknown>;
+        let data: Record<string, unknown>;
+        try {
+          data = JSON.parse(String(row.data ?? "")) as Record<string, unknown>;
+        } catch {
+          continue;
+        }
+        if (!data || typeof data !== "object") continue;
+        out.push({ ...data, type: "user", id: typeof row.id === "string" ? row.id : data.id });
+      }
+      return out.reverse();
+    } finally {
+      db.close();
+    }
+  } catch (e) {
+    logger.warn("[tawassul] tag-team authorisation recovery could not read the host log:", e);
+    return [];
+  }
+}
+
 export async function recoverTagTeamAuthorisation(input: {
   sessionID: string;
   agents: readonly string[];
   pool: EffectivePool;
   context: (input: { sessionID: string }) => Promise<Array<Record<string, unknown>>>;
+  stored?: (sessionID: string) => Array<Record<string, unknown>>;
   now?: number;
 }): Promise<AuthorisationResult> {
   const now = input.now ?? Date.now();
   prune(now);
-  let messages: Array<Record<string, unknown>>;
+  const wanted = input.agents.map((agent) => normalizeRequestedName(agent));
+  let users = 0;
+  let named = 0;
+  const scan = (messages: Array<Record<string, unknown>>): AuthorisationResult | null => {
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      const message = messages[i];
+      if (!message || messageRole(message) !== "user") continue;
+      const text = messageText(message).trim();
+      if (!text || isChainNoticeText(text)) continue;
+      users += 1;
+      const agents = extractRequestedNames(text, input.pool);
+      if (!agents || agents.length === 0) continue;
+      named += 1;
+      if (!sameAgentList(agents, wanted)) {
+        return {
+          ok: false,
+          reason: "mismatch",
+          error: `The requested list (${wanted.join(", ") || "empty"}) does not match the user's request (${agents.join(", ")}). Ask the user to name the agents explicitly; the list is never silently substituted.`,
+        };
+      }
+      const list = _records.get(input.sessionID) ?? [];
+      if (list.some((record) => record.consumed && sameAgentList(record.agents, wanted))) {
+        return {
+          ok: false,
+          reason: "consumed",
+          error:
+            "Tag-Team needs a new explicit user request: this directive already authorised one start. Ask the user to repeat the request before starting again.",
+        };
+      }
+      const id = message.id;
+      const record: TagTeamAuthorisation = {
+        sessionID: input.sessionID,
+        messageID: typeof id === "string" && id ? id : null,
+        request: text,
+        agents,
+        at: now,
+        consumed: true,
+      };
+      list.push(record);
+      while (list.length > MAX_PER_SESSION) list.shift();
+      _records.set(input.sessionID, list);
+      return { ok: true, record };
+    }
+    return null;
+  };
+  let messages: Array<Record<string, unknown>> = [];
   try {
     messages = await input.context({ sessionID: input.sessionID });
-  } catch {
-    return { ok: false, reason: "empty", error: NO_REQUEST };
+  } catch (e) {
+    logger.warn("[tawassul] tag-team authorisation recovery could not read the session:", e);
   }
-  const wanted = input.agents.map((agent) => normalizeRequestedName(agent));
-  for (let i = messages.length - 1; i >= 0; i -= 1) {
-    const message = messages[i];
-    if (!message || messageRole(message) !== "user") continue;
-    const text = messageText(message).trim();
-    if (!text || isChainNoticeText(text)) continue;
-    const agents = extractRequestedNames(text, input.pool);
-    if (!agents || agents.length === 0) continue;
-    if (!sameAgentList(agents, wanted)) {
-      return {
-        ok: false,
-        reason: "mismatch",
-        error: `The requested list (${wanted.join(", ") || "empty"}) does not match the user's request (${agents.join(", ")}). Ask the user to name the agents explicitly; the list is never silently substituted.`,
-      };
-    }
-    const list = _records.get(input.sessionID) ?? [];
-    if (list.some((record) => record.consumed && sameAgentList(record.agents, wanted))) {
-      return {
-        ok: false,
-        reason: "consumed",
-        error:
-          "Tag-Team needs a new explicit user request: this directive already authorised one start. Ask the user to repeat the request before starting again.",
-      };
-    }
-    const id = message.id;
-    const record: TagTeamAuthorisation = {
-      sessionID: input.sessionID,
-      messageID: typeof id === "string" && id ? id : null,
-      request: text,
-      agents,
-      at: now,
-      consumed: true,
-    };
-    list.push(record);
-    while (list.length > MAX_PER_SESSION) list.shift();
-    _records.set(input.sessionID, list);
-    return { ok: true, record };
+  const fromContext = scan(messages);
+  if (fromContext) return fromContext;
+  if (input.stored) {
+    const fromStored = scan(input.stored(input.sessionID));
+    if (fromStored) return fromStored;
   }
+  logger.info(
+    `[tawassul] tag-team authorisation recovery found no directive: context=${messages.length} users=${users} named=${named} stored=${input.stored ? "read" : "off"}`,
+  );
   return { ok: false, reason: "empty", error: NO_REQUEST };
 }
 

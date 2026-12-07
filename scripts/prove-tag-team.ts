@@ -21,6 +21,7 @@ import {
 import { clearSessionBridge, installSessionBridge } from "../src/v2/session-bridge.ts";
 import {
   buildTagTeamCommandMessage,
+  poolModelsFor,
   registerTagTeamCommand,
 } from "../src/services/tag-team/command.ts";
 import {
@@ -111,8 +112,12 @@ async function rejects(work: () => Promise<unknown> | unknown, contains: string,
 
 const repo = dirname(dirname(fileURLToPath(import.meta.url)));
 
-function poolOf(names: string[], deleted: string[] = []): EffectivePool {
-  return { agents: new Set(names), deleted: new Set(deleted), source: "proof" };
+function poolOf(
+  names: string[],
+  deleted: string[] = [],
+  models: Record<string, string> = {},
+): EffectivePool {
+  return { agents: new Set(names), deleted: new Set(deleted), models, source: "proof" };
 }
 
 function modelsFor(names: string[]): Record<string, TagTeamModel> {
@@ -160,6 +165,35 @@ async function main(): Promise<void> {
 
   const providerVariant = planHops(["analyst-deepseek"], basePool, baseModels);
   assert(providerVariant[0]?.agent === "analyst-deepseek", "a provider-token variant runs verbatim");
+
+  const configuredPool = poolOf(["analyst-hy4-flash-free"], [], {
+    "analyst-hy4-flash-free": "opencode/hy4-flash-free",
+  });
+  const configuredHop = planHops(
+    ["analyst-hy4-flash-free"],
+    configuredPool,
+    poolModelsFor(
+      [...configuredPool.agents],
+      { "analyst-hy4-flash-free": "google/gemini-flash-lite-latest" },
+      configuredPool.models,
+    ),
+  );
+  assert(
+    configuredHop[0]?.model.providerID === "opencode" && configuredHop[0]?.model.modelID === "hy4-flash-free",
+    "the agent's configured model wins over a stale history entry",
+  );
+  const historyHop = planHops(
+    ["analyst-hy4-flash-free"],
+    configuredPool,
+    poolModelsFor(
+      [...configuredPool.agents],
+      { "analyst-hy4-flash-free": "google/gemini-flash-lite-latest" },
+    ),
+  );
+  assert(
+    historyHop[0]?.model.modelID === "gemini-flash-lite-latest",
+    "the history map is the fallback when the config carries no model",
+  );
 
   const dynamic = planHops(["mimo"], basePool, baseModels);
   assert(dynamic[0]?.role === "dynamic" && dynamic[0]?.agent === "mimo", "a non-prefixed dynamic agent is accepted by exact name");
@@ -405,6 +439,34 @@ async function main(): Promise<void> {
     ],
   });
   assert(!noticeOnly.ok && noticeOnly.reason === "empty", "a chain notice is not a user directive");
+  resetTagTeamAuth();
+  const storedMessages = () => [
+    { type: "user", id: "msg-old", text: "Tag-Team @dev-a @tester-a start" },
+    {
+      type: "user",
+      id: "msg-notice",
+      text: "TT-001 awaiting-decision hop 1/4 child=ses-child\nTask: review Tag-Team plan\n  1. dev-a pending\n  2. tester-a pending",
+    },
+  ];
+  const storedRecovery = await recoverTagTeamAuthorisation({
+    sessionID: "ses-parent",
+    agents: ["dev-a", "tester-a"],
+    pool: authPool,
+    context: async () => [{ type: "user", id: "msg-recent", text: "thanks" }],
+    stored: storedMessages,
+  });
+  assert(
+    storedRecovery.ok && storedRecovery.record.messageID === "msg-old",
+    "the stored log recovers a directive outside the model context",
+  );
+  const storedAgain = await recoverTagTeamAuthorisation({
+    sessionID: "ses-parent",
+    agents: ["dev-a", "tester-a"],
+    pool: authPool,
+    context: async () => [],
+    stored: storedMessages,
+  });
+  assert(!storedAgain.ok && storedAgain.reason === "consumed", "a stored directive is consumed once");
   resetTagTeamAuth();
 
   const toolStarts: Array<Record<string, unknown>> = [];

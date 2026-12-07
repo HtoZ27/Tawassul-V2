@@ -620,6 +620,7 @@ export function createMessageUpdatedHook(ctx: MessageUpdatedContext) {
               pool: {
                 agents: new Set([...project.pool.agents, ...global.pool.agents]),
                 deleted: new Set([...project.pool.deleted, ...global.pool.deleted]),
+                models: { ...global.pool.models, ...project.pool.models },
                 source: "capture",
               },
             });

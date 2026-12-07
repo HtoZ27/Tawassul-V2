@@ -10,7 +10,7 @@ import {
   normalizeRequestedName,
   planHops,
 } from "../services/tag-team/planner.ts";
-import { recoverTagTeamAuthorisation, takeTagTeamAuthorisation } from "../services/tag-team/auth.ts";
+import { readHostUserMessages, recoverTagTeamAuthorisation, takeTagTeamAuthorisation } from "../services/tag-team/auth.ts";
 import { getSessionBridge } from "../v2/session-bridge.ts";
 import { isRegisteredDynamicRole } from "../utils/agent.ts";
 
@@ -40,7 +40,7 @@ function parseAgents(value: unknown): string[] {
 }
 
 function targetModel(agent: string, runtime: TagTeamToolRuntime, pool: EffectivePool): TagTeamModel {
-  const planned = planHops([agent], pool, poolModelsFor([...pool.agents], runtime.agentModelMap));
+  const planned = planHops([agent], pool, poolModelsFor([...pool.agents], runtime.agentModelMap, pool.models));
   const hop = planned[0];
   if (!hop) throw new Error(`The target ${agent} did not resolve to a Tag-Team hop.`);
   return hop.model;
@@ -146,7 +146,7 @@ export function buildTagTeamTool(runtime: TagTeamToolRuntime) {
       }
       let hops: PlannedHop[];
       try {
-        hops = planHops(agents, read.pool, poolModelsFor([...read.pool.agents], runtime.agentModelMap));
+        hops = planHops(agents, read.pool, poolModelsFor([...read.pool.agents], runtime.agentModelMap, read.pool.models));
       } catch (e) {
         throw new Error(`Tag-Team could not plan the list: ${errorText(e)}`);
       }
@@ -161,6 +161,7 @@ export function buildTagTeamTool(runtime: TagTeamToolRuntime) {
               agents: hops.map((hop) => hop.requested),
               pool: read.pool,
               context: bridge.context,
+              stored: readHostUserMessages,
             });
           }
         }

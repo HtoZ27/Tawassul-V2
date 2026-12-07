@@ -16,6 +16,7 @@ export const EXECUTION_ROLES: readonly string[] = [
 export type EffectivePool = {
   agents: ReadonlySet<string>;
   deleted: ReadonlySet<string>;
+  models: Readonly<Record<string, string>>;
   source: string;
 };
 

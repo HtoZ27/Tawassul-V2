@@ -19,15 +19,26 @@ function deletedFor(directory: string, scope: "project" | "global"): Set<string>
   return new Set(roster.deleted.map((name) => normalizeName(String(name))));
 }
 
+function modelsOf(agents: Readonly<Record<string, unknown>>): Record<string, string> {
+  const models: Record<string, string> = {};
+  for (const [name, cfg] of Object.entries(agents)) {
+    const model = cfg && typeof cfg === "object" ? (cfg as { model?: unknown }).model : undefined;
+    if (typeof model === "string" && model.trim()) models[normalizeName(name)] = model;
+  }
+  return models;
+}
+
 export function readEffectivePool(directory: string, scope: "project" | "global" = "project"): PoolRead {
   try {
     const deleted = deletedFor(directory, scope);
     if (scope === "global") {
       const roster = buildGlobalRoster();
+      const agents = roster.agents as Record<string, unknown>;
       return {
         pool: {
-          agents: new Set(Object.keys(roster.agents).map((name) => normalizeName(name))),
+          agents: new Set(Object.keys(agents).map((name) => normalizeName(name))),
           deleted,
+          models: modelsOf(agents),
           source: "global-roster",
         },
       };
@@ -38,29 +49,32 @@ export function readEffectivePool(directory: string, scope: "project" | "global"
       const map = parsed.agent;
       if (!map || typeof map !== "object" || Array.isArray(map)) {
         return {
-          pool: { agents: new Set(), deleted, source: "unreadable" },
+          pool: { agents: new Set(), deleted, models: {}, source: "unreadable" },
           error: "the active config has no agent map",
         };
       }
+      const agents = map as Record<string, unknown>;
       return {
         pool: {
-          agents: new Set(Object.keys(map as Record<string, unknown>).map((name) => normalizeName(name))),
+          agents: new Set(Object.keys(agents).map((name) => normalizeName(name))),
           deleted,
+          models: modelsOf(agents),
           source: "project-config",
         },
       };
     }
-    const agents = buildAgents([...deleted], { projectRoot: directory });
+    const agents = buildAgents([...deleted], { projectRoot: directory }) as Record<string, unknown>;
     return {
       pool: {
         agents: new Set(Object.keys(agents).map((name) => normalizeName(name))),
         deleted,
+        models: modelsOf(agents),
         source: "base-frontmatter",
       },
     };
   } catch (e) {
     return {
-      pool: { agents: new Set(), deleted: new Set(), source: "unreadable" },
+      pool: { agents: new Set(), deleted: new Set(), models: {}, source: "unreadable" },
       error: e instanceof Error ? e.message : String(e),
     };
   }
@@ -69,11 +83,13 @@ export function readEffectivePool(directory: string, scope: "project" | "global"
 export function poolModelsFor(
   names: readonly string[],
   agentModelMap: Record<string, string>,
+  configuredModels: Readonly<Record<string, string>> = {},
 ): Record<string, TagTeamModel> {
   const out: Record<string, TagTeamModel> = {};
   for (const name of names) {
-    const ref = resolveAgentModelRef(name, agentModelMap);
-    out[normalizeName(name)] = { providerID: ref.providerID, modelID: ref.modelID };
+    const key = normalizeName(name);
+    const ref = resolveAgentModelRef(name, agentModelMap, configuredModels[key]);
+    out[key] = { providerID: ref.providerID, modelID: ref.modelID };
   }
   return out;
 }
