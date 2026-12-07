@@ -1,6 +1,5 @@
 import { logger } from "../../utils/logger.ts";
 import type { TagTeamChain, TagTeamHooks, TagTeamTerminalEvent } from "./types.ts";
-import { TAG_TEAM_METADATA_KEY } from "./types.ts";
 
 type Settler = {
   sessionID: string;
@@ -67,10 +66,6 @@ export function bindChild(chain: TagTeamChain, childSessionID: string): void {
   _byChild.set(childSessionID, chain.id);
 }
 
-export function getChain(chainID: string): TagTeamChain | undefined {
-  return _chains.get(chainID);
-}
-
 export function getChainByChild(childSessionID: string): TagTeamChain | undefined {
   const id = _byChild.get(childSessionID);
   return id ? _chains.get(id) : undefined;
@@ -93,10 +88,6 @@ export function runningChainCount(): number {
   let count = 0;
   for (const chain of _chains.values()) if (chain.running) count += 1;
   return count;
-}
-
-export function totalChainCount(): number {
-  return _chains.size;
 }
 
 export function activeChainCount(): number {
@@ -240,15 +231,6 @@ export function removeChain(chainID: string): void {
     _settlers.delete(chain.childSessionID);
     _compactions.delete(chain.childSessionID);
   }
-}
-
-export function chainsWithChild(): TagTeamChain[] {
-  return [..._chains.values()].filter((chain) => chain.childSessionID !== "");
-}
-
-export function taggedChildSessionID(info: { metadata?: Record<string, unknown> | null }): string | null {
-  const value = info.metadata?.[TAG_TEAM_METADATA_KEY];
-  return typeof value === "string" && value ? value : null;
 }
 
 let _bootReady = false;

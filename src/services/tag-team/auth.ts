@@ -1,4 +1,3 @@
-import { normalizeName } from "../../utils/name-utils.ts";
 import { extractRequestedNames, normalizeRequestedName, sameAgentList } from "./planner.ts";
 import type { EffectivePool } from "./planner.ts";
 import { TAG_TEAM_AUTH_TTL_MS } from "./types.ts";
@@ -102,10 +101,6 @@ export function takeTagTeamAuthorisation(
     error:
       "Tag-Team needs an explicit user request. Ask the user to name the agents and ask for the feature.",
   };
-}
-
-export function authorisationForAgent(agent: string): boolean {
-  return normalizeName(agent) !== "";
 }
 
 export function resetTagTeamAuth(): void {
