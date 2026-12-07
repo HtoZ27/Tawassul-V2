@@ -236,6 +236,10 @@ async function main(): Promise<void> {
   assert(command?.task === "fix dev and ship", "the command parser keeps the task, including an agent-shaped word");
   assert(parseTagTeamCommand("Tag-Team without a list") === null, "a command without --agents is not a command");
   assert(parseTagTeamCommand("deploy --agents dev,tester -- now") === null, "the feature mention is required");
+  assert(
+    parseTagTeamCommand("Tag-Team --agents <name,name> -- <task>") === null,
+    "the usage placeholder is not an authorisation",
+  );
 
   const mentionPool = poolOf(["dev", "dev-a", "tester", "tester-a"]);
   const mentions = extractRequestedNames("Tag-Team @dev-a and @tester-a please", mentionPool);
@@ -256,6 +260,11 @@ async function main(): Promise<void> {
   assert(
     buildTagTeamCommandMessage("Tag-Team --agents dev -- go").startsWith("Tag-Team --agents dev -- go"),
     "the command message does not duplicate an existing feature mention",
+  );
+  const mentionMessage = buildTagTeamCommandMessage("Tag-Team @dev-a and @tester-a please");
+  assert(
+    mentionMessage.startsWith("Tag-Team @dev-a and @tester-a please") && mentionMessage.includes("tag_team"),
+    "the command message accepts an @ mention request",
   );
 
   const callerCases: Array<[string, boolean]> = [

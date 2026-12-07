@@ -80,20 +80,21 @@ export function poolModelsFor(
 
 const ARGUMENTS = /^\s*--agents\s+(.+?)\s+--\s*([\s\S]*)$/i;
 const LEADING_MENTION = /^\s*tag[\s-]?team\s*/i;
+const AT_MENTION = /@[a-zA-Z0-9][a-zA-Z0-9._-]*/;
 
 export function buildTagTeamCommandMessage(typed: string): string {
   const text = typed.trim();
   if (text === "") {
     return [
       "Tag-Team needs a request.",
-      "Use /tawassul-tag-team --agents <name,name> -- <task> and name the variants to run.",
+      "Use /tawassul-tag-team with an agent list and a task, or name the agents with @mentions.",
     ].join("\n");
   }
   const message = /tag[\s-]?team/i.test(text) ? text : `Tag-Team ${text}`;
-  if (!ARGUMENTS.test(text.replace(LEADING_MENTION, ""))) {
+  if (!ARGUMENTS.test(text.replace(LEADING_MENTION, "")) && !AT_MENTION.test(text)) {
     return [
       message,
-      "Tag-Team needs an explicit --agents <name,name> -- <task> list; no chain was started.",
+      "Tag-Team needs an explicit agent list and a task; no chain was started. Name the agents with @mentions, or use the --agents flag with comma-separated names, a double dash, then the task.",
     ].join("\n\n");
   }
   return `${message}\n\nStart the Tag-Team chain with tag_team and exactly the agents named above.`;

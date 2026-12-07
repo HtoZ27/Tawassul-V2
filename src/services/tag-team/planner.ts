@@ -179,6 +179,7 @@ export function parseTagTeamCommand(text: string): { agents: string[]; task: str
     .map((part) => normalizeRequestedName(part))
     .filter((part) => part.length > 0);
   if (agents.length === 0) return null;
+  if (agents.some((part) => /[<>]/.test(part))) return null;
   const tail = text.slice(flag.index + flag[0].length).trim();
   return { agents, task: tail };
 }

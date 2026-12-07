@@ -746,8 +746,8 @@ leaves the machine. `thread` reads a pack up to 8192 bytes and points to the ful
 pack when it is longer.
 
 Two slash commands are registered. `/tawassul-goals` runs the goal review
-procedure. `/tawassul-tag-team --agents <a,b> -- <task>` composes the Tag-Team
-request; the chain is beta and on by default, and
+procedure. `/tawassul-tag-team` composes the Tag-Team request from
+`--agents <a,b> -- <task>` or `@agent` mentions; the chain is beta and on by default, and
 `innovations.tagTeam.enabled: false` disables it. A `build` or `plan` session starts a
 chain only after a matching user message; `tawa` starts one itself when it
 judges the task merits a chain, and must pass the task. Everything else is a tool

@@ -30,7 +30,7 @@ Composes a Tag-Team request for a chain of derived agent variants.
 | Aspect | Behaviour |
 | --- | --- |
 | Registration | Through the host command transform; skipped when the host has no command domain |
-| With text | `--agents <name,name> -- <task>`; the message names `tag_team` and keeps the request |
+| With text | `--agents <name,name> -- <task>`, or `@agent` mentions; the message names `tag_team` and keeps the request |
 | Without text | A usage refusal that names the argument shape |
 | Delivery | Queued into the current session |
 | Gate | Registered even while disabled; Tag-Team is on by default and refuses cleanly when `innovations.tagTeam.enabled` is `false` |
