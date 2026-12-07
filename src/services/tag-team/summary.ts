@@ -33,6 +33,18 @@ function textOfPart(part: unknown): string {
   return "";
 }
 
+function contentText(value: unknown): string {
+  if (!Array.isArray(value)) return "";
+  const out: string[] = [];
+  for (const part of value) {
+    const record = rawRecord(part);
+    if (!record || record.type !== "text") continue;
+    const text = textOfPart(record);
+    if (text.trim()) out.push(text);
+  }
+  return out.join("\n");
+}
+
 export function messageText(message: unknown): string {
   const record = rawRecord(message);
   if (!record) return "";
@@ -46,6 +58,8 @@ export function messageText(message: unknown): string {
       .filter((text) => text.trim().length > 0)
       .join("\n");
   }
+  const content = contentText(record.content);
+  if (content.trim()) return content;
   return "";
 }
 
@@ -54,7 +68,8 @@ export function messageRole(message: unknown): string {
   if (!record) return "";
   if (typeof record.role === "string") return record.role;
   const info = rawRecord(record.info);
-  return info && typeof info.role === "string" ? info.role : "";
+  if (info && typeof info.role === "string") return info.role;
+  return typeof record.type === "string" ? record.type : "";
 }
 
 export function lastAssistantText(messages: readonly unknown[]): string {

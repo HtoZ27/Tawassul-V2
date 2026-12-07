@@ -41,6 +41,10 @@ import {
 } from "../src/services/tag-team/runner.ts";
 import {
   hopDirectiveBudget,
+  lastAssistantText,
+  messageRole,
+  messageText,
+  parseTagTeamCheckpoint,
   planTagTeamCompaction,
   renderChainMemory,
   renderFinalReport,
@@ -587,6 +591,26 @@ async function main(): Promise<void> {
     ].join("\n");
   }
 
+  {
+    const hostAssistant = {
+      type: "assistant",
+      content: [
+        { type: "reasoning", text: "REASONING-ONLY" },
+        { type: "text", text: checkpointBlock() },
+      ],
+    };
+    assert(messageRole(hostAssistant) === "assistant", "the v2 host message type is the role");
+    assert(messageText(hostAssistant) === checkpointBlock(), "the v2 host text parts are the message text");
+    assert(
+      lastAssistantText([{ type: "user", text: "go" }, hostAssistant]) === checkpointBlock(),
+      "the v2 host assistant message is read back as the last assistant text",
+    );
+    assert(
+      parseTagTeamCheckpoint(lastAssistantText([hostAssistant]))?.status === "done",
+      "the v2 host assistant message carries a parseable checkpoint",
+    );
+  }
+
   function terminalEvent(
     childSessionID: string,
     outcome: "succeeded" | "failed" | "interrupted",
@@ -705,7 +729,7 @@ async function main(): Promise<void> {
       context: async () =>
         state.contextBlock === null
           ? []
-          : [{ role: "assistant", parts: [{ text: state.contextBlock }] }],
+          : [{ type: "assistant", content: [{ type: "text", text: state.contextBlock }] }],
     };
     function releaseWaits(): void {
       for (const resolve of waiters.splice(0)) resolve();
@@ -961,33 +985,16 @@ async function main(): Promise<void> {
       );
     };
     await rt.start(startInput("ses-fail", [proofHop("dev-a"), proofHop("tester-a")], hooksFor(sink)));
-    await until(() => rt.getChainForParent("ses-fail")?.state === "awaiting-decision", "the failure to settle");
+    await until(() => rt.getChainForParent("ses-fail")?.state === "completed", "the failed hop to hand over");
     const chain = rt.getChainForParent("ses-fail");
-    assert(chain?.hops[0]?.state === "failed", "the failed hop is marked failed");
+    assert(chain?.hops[0]?.state === "skipped", "a failed hop with no substitute is skipped");
     assert(chain?.hops[0]?.error?.includes("the model refused") === true, "the failure reason is kept");
-    assert(h.prompts.length === 1, "a non-classified failure sends no next prompt");
-    assert(!chain?.running && runningChainCount() === 0, "a failed hop releases its running slot");
-    assert(isSessionOwned(h.childSessionID), "a failed hop keeps child ownership for steer");
-    const idleMessage = await rt.steer("ses-fail", { action: "message", text: "can you continue?" });
-    assert(
-      !idleMessage.ok && idleMessage.error.includes("steer next"),
-      "steer message is refused after a failure and points to next, skip or stop",
-    );
-    assert(sink.notices[0]?.text.includes("Use steer next") === true, "the pause notice names the steer choices");
-    assert((sink.notices[0]?.text.length ?? 0) <= 1_800, "the failure notice is bounded");
-    await rejects(
-      () => rt.start(startInput("ses-fail", [proofHop("tester-a")], hooksFor(sink))),
-      "already owns chain",
-      "a same-session start is refused while the chain awaits a decision",
-    );
-    const wrong = await rt.steer("ses-fail", { action: "skip", target: { agent: "tester-a" } });
-    assert(!wrong.ok && wrong.error.includes("failed hop's variant"), "skip names the failed hop, never another");
-    const skipped = await rt.steer("ses-fail", { action: "skip", target: { agent: "dev-a" } });
-    assert(skipped.ok, "skip is accepted while the chain awaits a decision");
-    await until(() => rt.getChainForParent("ses-fail")?.state === "completed", "the skipped chain to finish");
-    assert(rt.getChainForParent("ses-fail")?.hops[0]?.state === "skipped", "the failed hop is marked skipped");
-    assert(h.prompts.length === 2, "skip advances to the next hop");
-    assert(!isSessionOwned(h.childSessionID), "completing after a skip releases ownership");
+    assert(chain?.hops[1]?.state === "done", "the next agent in the chain runs after the failure");
+    assert(h.prompts.length === 2, "a failed hop advances to the next hop without a manual steer");
+    assert(!chain?.running && runningChainCount() === 0, "the finished chain releases its running slot");
+    assert(!isSessionOwned(h.childSessionID), "the finished chain releases child ownership");
+    assert(sink.notices.length === 1, "the automatic hand-over sends no pause notice");
+    assert(sink.notices[0]?.text.includes("Tag-Team TT-001 completed") === true, "the final report closes the chain");
   }
 
   resetTagTeamState();
@@ -996,7 +1003,7 @@ async function main(): Promise<void> {
   {
     const h = harness();
     const sink = newSink();
-    const rt = runtimeFor(h, { classify: () => true });
+    const rt = runtimeFor(h);
     h.state.onPrompt = (index) => {
       rt.noteLifecycleEvent(
         terminalEvent(h.childSessionID, index === 0 ? "failed" : "succeeded", undefined, index === 0 ? "terminal quota" : undefined),
@@ -1142,6 +1149,9 @@ async function main(): Promise<void> {
       "a failed switchModel rolls the child agent back",
     );
     assert(isSessionOwned(h.childSessionID), "a failed switch keeps ownership for steer");
+    const stopped = await rt.stop("ses-switchfail");
+    assert(stopped.ok && rt.getChainForParent("ses-switchfail")?.state === "stopped", "stop closes an awaiting chain");
+    assert(!isSessionOwned(h.childSessionID), "a confirmed stop releases ownership");
   }
 
   resetTagTeamState();
@@ -1171,9 +1181,15 @@ async function main(): Promise<void> {
         sink.notices.length === 1,
       "no decision timer moves an awaiting chain",
     );
-    const stopped = await rt.stop("ses-blocked");
-    assert(stopped.ok && rt.getChainForParent("ses-blocked")?.state === "stopped", "stop closes an awaiting chain");
-    assert(!isSessionOwned(h.childSessionID), "a confirmed stop releases ownership");
+    const wrong = await rt.steer("ses-blocked", { action: "skip", target: { agent: "tester-a" } });
+    assert(!wrong.ok && wrong.error.includes("failed hop's variant"), "skip names the failed hop, never another");
+    h.state.contextBlock = checkpointBlock();
+    const skipped = await rt.steer("ses-blocked", { action: "skip", target: { agent: "dev-a" } });
+    assert(skipped.ok, "skip is accepted while the chain awaits a decision");
+    await until(() => rt.getChainForParent("ses-blocked")?.state === "completed", "the skipped chain to finish");
+    assert(rt.getChainForParent("ses-blocked")?.hops[0]?.state === "skipped", "the blocked hop is marked skipped");
+    assert(h.prompts.length === 2, "skip advances to the next hop");
+    assert(!isSessionOwned(h.childSessionID), "completing after a skip releases ownership");
   }
 
   resetTagTeamState();
@@ -1188,13 +1204,39 @@ async function main(): Promise<void> {
       rt.noteLifecycleEvent(terminalEvent(h.childSessionID, "succeeded"));
     };
     await rt.start(startInput("ses-nocheckpoint", [proofHop("dev-a"), proofHop("tester-a")], hooksFor(sink)));
-    await until(
-      () => rt.getChainForParent("ses-nocheckpoint")?.state === "awaiting-decision",
-      "the missing checkpoint to settle",
-    );
+    await until(() => rt.getChainForParent("ses-nocheckpoint")?.state === "failed", "the missing checkpoints to exhaust the chain");
     const chain = rt.getChainForParent("ses-nocheckpoint");
     assert(chain?.hops[0]?.error?.includes("no valid checkpoint") === true, "a missing checkpoint is a failed hop");
-    assert(h.prompts.length === 1, "a missing checkpoint sends no next prompt");
+    assert(chain?.hops.every((hop) => hop.state === "skipped"), "every unreadable hop is skipped in order");
+    assert(h.prompts.length === 2, "a missing checkpoint advances to the next hop");
+    assert(h.creates.length === 1, "the hand-over reuses the one child session");
+    assert(sink.notices[0]?.text.includes("Tag-Team TT-001 failed") === true, "the final report names the failed chain");
+    assert(!isSessionOwned(h.childSessionID), "the failed chain releases child ownership");
+  }
+
+  resetTagTeamState();
+  resetSessionOwnership();
+  markTagTeamBootReady();
+  {
+    const h = harness("ses-child-subfail");
+    const sink = newSink();
+    const rt = runtimeFor(h);
+    h.state.contextBlock = null;
+    h.state.onPrompt = () => {
+      rt.noteLifecycleEvent(terminalEvent(h.childSessionID, "succeeded"));
+    };
+    await rt.start(
+      startInput("ses-subfail", [proofHop("dev-a", ["dev-b"]), proofHop("tester-a")], hooksFor(sink)),
+    );
+    await until(() => rt.getChainForParent("ses-subfail")?.state === "failed", "the substitute and the tail to exhaust");
+    const chain = rt.getChainForParent("ses-subfail");
+    assert(chain?.replacements === 1, "one substitute is tried before the next agent");
+    assert(chain?.hops[0]?.replacedFrom === "dev-a" && chain?.hops[0]?.agent === "dev-b", "the substitute takes the failed hop");
+    assert(chain?.hops[0]?.state === "skipped" && chain?.hops[1]?.state === "skipped", "a failed substitute advances the chain");
+    assert(h.prompts.length === 3, "the substitute is prompted once and the tail hop follows");
+    assert(h.agents.join(",") === "dev-b,tester-a", "the chain order is substitute then next agent");
+    assert(h.creates.length === 1, "the substitute keeps the same child session");
+    assert(!isSessionOwned(h.childSessionID), "the final report releases the child session");
   }
 
   resetTagTeamState();
@@ -1436,8 +1478,8 @@ async function main(): Promise<void> {
     const h = harness();
     const sink = newSink();
     const rt = runtimeFor(h);
-    h.state.onPrompt = () =>
-      rt.noteLifecycleEvent(terminalEvent(h.childSessionID, "failed", undefined, "no route"));
+    h.state.contextBlock = checkpointBlock("blocked");
+    h.state.onPrompt = () => rt.noteLifecycleEvent(terminalEvent(h.childSessionID, "succeeded"));
     for (let index = 1; index <= 8; index += 1) {
       markTagTeamBootReady();
       await rt.start(startInput(`ses-active-${index}`, [proofHop(`dev-${index}`)], hooksFor(sink)));

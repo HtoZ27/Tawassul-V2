@@ -751,8 +751,11 @@ procedure. `/tawassul-tag-team` composes the Tag-Team request from
 `innovations.tagTeam.enabled: false` disables it. A `build` or `plan` session starts a
 chain only after a matching user message; `tawa` starts one itself when it
 judges the task merits a chain, and must pass the task. Everything else is a tool
-call or a skill. A running hop accepts `steer message`; once a hop fails, only
-`steer next`, `steer skip` or `stop` move the chain.
+call or a skill. A running hop accepts `steer message`; when a hop fails, the
+same child session retries it once as a substitute variant of the same role, and
+if that substitute fails the chain moves to the next hop on its own. A chain
+pauses only for input it cannot supply, a structural failure, or `stop`; then
+`steer next`, `steer skip` or `stop` move it.
 
 A Tag-Team hop carries one short directive: the step, the previous checkpoint, a
 bounded chain memory slice (4 KB), the output contract, and a byte budget derived

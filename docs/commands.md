@@ -38,8 +38,10 @@ Composes a Tag-Team request for a chain of derived agent variants.
 
 The tool is the authority: the command only composes the message, and
 `tag_team` refuses a missing list, a changed list, or a caller outside the gate.
-`steer` with `text` sends a message only while a hop runs; after a failed hop
-use `next`, `skip` or `stop`.
+`steer` with `text` sends a message only while a hop runs. A failed hop retries
+once as a substitute variant of the same role in the same child session, then
+the chain moves to the next hop; when the chain pauses for input it waits for
+`next`, `skip` or `stop`.
 
 ## There is no wider command surface
 

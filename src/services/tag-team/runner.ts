@@ -1,7 +1,5 @@
 import { logger } from "../../utils/logger.ts";
-import { classifyTerminalFailure } from "../context-pack/index.ts";
 import { byteLength, resolveModelWindow } from "../context-pack/accounting.ts";
-import { parseFreeLimitSignal } from "../free-limit.ts";
 import { isSessionOwned, releaseSessionOwnership, takeSessionOwnership } from "../session-ownership.ts";
 import {
   activeChainCount,
@@ -88,7 +86,6 @@ export type TagTeamRuntimeDeps = {
   setTimer?: (callback: () => void, ms: number) => unknown;
   clearTimer?: (handle: unknown) => void;
   settleTimeoutMs?: number;
-  classify?: (error: unknown) => boolean;
   notice?: (parentSessionID: string, text: string) => Promise<void>;
 };
 
@@ -136,20 +133,6 @@ function errorText(error: unknown): string {
   }
 }
 
-function replaceableFailure(error: unknown): boolean {
-  try {
-    if (classifyTerminalFailure(error).terminal) return true;
-  } catch {
-    return false;
-  }
-  try {
-    const signal = parseFreeLimitSignal(error).signal;
-    return signal === "free-daily-limit" || signal === "quota-exhausted";
-  } catch {
-    return false;
-  }
-}
-
 export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
   const now = deps.now ?? (() => Date.now());
   const setTimer =
@@ -161,7 +144,6 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
     });
   const clearTimer = deps.clearTimer ?? ((handle: unknown) => clearTimeout(handle as ReturnType<typeof setTimeout>));
   const settleTimeoutMs = deps.settleTimeoutMs ?? TAG_TEAM_SETTLE_TIMEOUT_MS;
-  const classify = deps.classify ?? replaceableFailure;
   const active = new Set<string>();
 
   function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
@@ -263,15 +245,22 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
   }
 
   async function complete(chain: TagTeamChain): Promise<void> {
-    chain.state = "completed";
+    const produced = chain.hops.some((hop) => hop.state === "done" && hop.checkpoint);
+    chain.state = produced ? "completed" : "failed";
     chain.running = false;
     chain.updatedAt = now();
     releaseSessionOwnership(chain.childSessionID);
-    timeline(chain, "task_completed", `Tag-Team ${chain.id} completed`, "tawa", {
-      success: true,
+    timeline(chain, "task_completed", `Tag-Team ${chain.id} ${chain.state}`, "tawa", {
+      success: produced,
       metadata: { chainId: chain.id },
     });
-    record(chain, "note", `Tag-Team ${chain.id} completed`, renderFinalReport(chain), "tawa");
+    record(
+      chain,
+      produced ? "note" : "incident",
+      `Tag-Team ${chain.id} ${chain.state}`,
+      renderFinalReport(chain),
+      "tawa",
+    );
     await notify(chain, renderFinalReport(chain));
   }
 
@@ -334,6 +323,54 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
     hop.model = target.model;
     hop.state = "pending";
     return true;
+  }
+
+  async function enterHop(chain: TagTeamChain): Promise<boolean> {
+    const hop = chain.hops[chain.hopIndex];
+    if (!hop) return true;
+    return applyIdentity(chain, hop, { agent: hop.agent, model: hop.model }, false, false);
+  }
+
+  async function replaceOrAdvance(
+    chain: TagTeamChain,
+    hop: TagTeamChain["hops"][number],
+    reason: string,
+  ): Promise<boolean> {
+    const substitute = hop.replacedFrom
+      ? undefined
+      : hop.alternatives.find((candidate) => candidate.agent !== hop.agent);
+    if (substitute) {
+      const switched = await applyIdentity(chain, hop, substitute, true, true);
+      if (!switched) return false;
+      chain.replacements += 1;
+      record(
+        chain,
+        "fix",
+        `Tag-Team hop ${hop.index + 1} replaced at runtime`,
+        `${hop.replacedFrom ?? "previous"} -> ${hop.agent} after a hop failure: ${boundedText(reason, 500)}`,
+        "tawa",
+        "moderate",
+      );
+      return true;
+    }
+    hop.state = "skipped";
+    hop.error = boundedText(reason, 600);
+    hop.endedAt = now();
+    timeline(chain, "task_failed", `${hop.agent} skipped: ${boundedText(reason, 240)}`, hop.agent, {
+      success: false,
+      metadata: { chainId: chain.id, hop: hop.index + 1 },
+    });
+    record(
+      chain,
+      "incident",
+      `Tag-Team hop ${hop.index + 1} skipped`,
+      `${hop.agent} (${hop.model.providerID}/${hop.model.modelID}): ${boundedText(reason, 900)}`,
+      "tawa",
+      "moderate",
+    );
+    chain.hopIndex += 1;
+    chain.updatedAt = now();
+    return enterHop(chain);
   }
 
   async function settle(
@@ -528,22 +565,7 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
           await pause(chain, hop, "failed", `outcome unknown: a durable event gap was observed (${reason}).`);
           return;
         }
-        const next = hop.alternatives.find((candidate) => candidate.agent !== hop.agent && candidate.agent !== hop.replacedFrom);
-        if (classify(outcome.error) && next) {
-          const switched = await applyIdentity(chain, hop, next, true, true);
-          if (!switched) return;
-          chain.replacements += 1;
-          record(
-            chain,
-            "fix",
-            `Tag-Team hop ${hop.index + 1} replaced at runtime`,
-            `${hop.replacedFrom ?? "previous"} -> ${hop.agent} after a classified terminal failure: ${boundedText(reason, 500)}`,
-            "tawa",
-            "moderate",
-          );
-          continue;
-        }
-        await pause(chain, hop, "failed", reason);
+        if (await replaceOrAdvance(chain, hop, reason)) continue;
         return;
       }
       if (chain.seqGap) {
@@ -561,12 +583,15 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
       const checkpoint = parseTagTeamCheckpoint(text);
       if (!checkpoint) {
         hop.fallback = boundedText(text, 900);
-        await pause(
-          chain,
-          hop,
-          "failed",
-          "the hop returned no valid checkpoint block; a missing or invalid checkpoint is a failed hop.",
-        );
+        if (
+          await replaceOrAdvance(
+            chain,
+            hop,
+            "the hop returned no valid checkpoint block; a missing or invalid checkpoint is a failed hop.",
+          )
+        ) {
+          continue;
+        }
         return;
       }
       hop.checkpoint = checkpoint;
@@ -731,6 +756,9 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
       if (chain.hopIndex >= chain.hops.length) {
         await complete(chain);
         return { ok: true, message: `Skipped ${hop.agent}; the chain is complete.\n${renderFinalReport(chain)}` };
+      }
+      if (!(await enterHop(chain))) {
+        return { ok: false, error: `The switch to the next hop after skipping ${hop.agent} failed; see status.` };
       }
       chain.state = "running";
       chain.running = true;
