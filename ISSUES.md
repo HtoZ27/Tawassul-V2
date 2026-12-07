@@ -1,6 +1,6 @@
 # Tawassul V2 — Issue Register
 
-Status date: 2026-11-30 · Last full `ci`: rc=0 at `b3dae23` (3 isolated stages, 198 proof files / 195 proof steps, 6 smoke steps, transcript in `docs/CI-TRANSCRIPT.md`, embedded content SHA `389dd73a8256`, which covers the `STATE_SAVE_HUNG` change).
+Status date: 2026-11-30 · Last full `ci`: rc=0 at `b3dae23` (3 isolated stages, 199 proof files / 196 proof steps, 6 smoke steps, transcript in `docs/CI-TRANSCRIPT.md`, embedded content SHA `389dd73a8256`, which covers the `STATE_SAVE_HUNG` change).
 Real global install: not performed (owner declined on 2026-10-29; isolated sandbox validation only; see I-01).
 Active P0: none open — E-12 (state writes reported before they happen) and
 E-13 (a rejected state file replaced by an older backup) are resolved. The

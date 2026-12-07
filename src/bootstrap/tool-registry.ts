@@ -53,8 +53,10 @@ import {
   buildGoalTool,
   buildThreadTool,
   buildTaskControlTool,
+  buildTagTeamTool,
 } from "../tools/index.ts";
 import type { HandoffEntry } from "../context/types.ts";
+import { createTagTeamHooks } from "../services/tag-team/ledger.ts";
 import type { MemoryEntry } from "../conflict-resolver/types.ts";
 
 export interface ToolRegistryResult {
@@ -185,7 +187,27 @@ export function buildToolRegistry(
       services?.taskOrchestrator ?? serviceIndex.taskOrchestrator,
       services?.strategyDispatcher ?? serviceIndex.strategyDispatcher,
     ),
-    task_control: buildTaskControlTool(),
+    task_control: buildTaskControlTool(tawaCtx),
+    tag_team: buildTagTeamTool({
+      enabled: () => tawaCtx.configManager.config.innovations?.tagTeam?.enabled === true,
+      directory: tawaCtx.stateDir,
+      scope: tawaCtx.scope,
+      agentModelMap: tawaCtx.modelManager.agentModelMap,
+      hooks: () =>
+        createTagTeamHooks({
+          nextRecordID: () => {
+            tawaCtx.recSeq += 1;
+            return `R-${String(tawaCtx.recSeq).padStart(3, "0")}`;
+          },
+          addRecord: (entry) => {
+            tawaCtx.records.push(entry);
+            tawaCtx.recordRecordCreated(entry.agent);
+          },
+          timeline: services?.timelineStore
+            ? (entry) => services.timelineStore!.append(entry)
+            : undefined,
+        }),
+    }),
     task_orchestrate: buildTaskOrchestrateTool(
       tawaCtx,
       services?.taskOrchestrator ?? serviceIndex.taskOrchestrator,

@@ -3,6 +3,7 @@ export const INJECTION_BUDGETS = {
   session_index: 16_384,
   decisions: 4_096,
   r1: 512,
+  hop_directive: 4_096,
 } as const;
 
 export type InjectionSource = keyof typeof INJECTION_BUDGETS;
@@ -20,6 +21,7 @@ const POINTERS: Record<InjectionSource, string> = {
   session_index: "record(list: true) and the handoff list return the full index",
   decisions: "record(list: true) returns every record",
   r1: "the clause is fixed text",
+  hop_directive: "shorten the task or raise the model window",
 };
 
 function sliceToBytes(text: string, limit: number): string {
@@ -35,7 +37,16 @@ function sliceToBytes(text: string, limit: number): string {
 }
 
 export function fitInjection(text: string, source: InjectionSource, pointer?: string): FittedInjection {
-  const budget = INJECTION_BUDGETS[source];
+  return fitInjectionTo(text, source, INJECTION_BUDGETS[source], pointer);
+}
+
+export function fitInjectionTo(
+  text: string,
+  source: InjectionSource,
+  limit: number,
+  pointer?: string,
+): FittedInjection {
+  const budget = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 0;
   const bytes = Buffer.byteLength(text, "utf8");
   if (bytes <= budget) return { source, text, bytes, budget, truncated: false };
   const hint = pointer ?? POINTERS[source];

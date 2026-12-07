@@ -627,7 +627,7 @@ Practical rules:
 
 ## Tools
 
-Tawassul declares 44 tools, and a full boot registers all of them. Four depend on
+Tawassul declares 45 tools, and a full boot registers all of them. Four depend on
 an optional service (`goal`, `timeline`, `checkpoint`, `evidence`), so a degraded
 boot exposes fewer. The host may also present the surface through grouped
 endpoints. `help` returns a short static overview of the families, not a live
@@ -645,7 +645,8 @@ own description.
 | `override` | Redirect, cancel, force-complete, or reroute a handoff |
 | `moa` | Send a task to several agents as a mixture |
 | `divide` | Split agreed tasks after a discussion reaches consensus |
-| `task_control` | Inspect, cancel, or revive background child work |
+| `task_control` | Inspect, cancel, or revive background work; rescue a stranded child |
+| `tag_team` | Run a Tag-Team chain of derived variants: start, status, steer, stop |
 
 ### Team management
 
@@ -744,8 +745,24 @@ private, loopback, link-local, and unique-local targets before any request
 leaves the machine. `thread` reads a pack up to 8192 bytes and points to the full
 pack when it is longer.
 
-One slash command is registered: `/tawassul-goals`. It runs the goal review
-procedure. Everything else is a tool call or a skill.
+Two slash commands are registered. `/tawassul-goals` runs the goal review
+procedure. `/tawassul-tag-team --agents <a,b> -- <task>` composes the Tag-Team
+request; the chain is beta and stays inert until
+`innovations.tagTeam.enabled` is `true`. A `build` or `plan` session starts a
+chain only after a matching user message; `tawa` starts one itself when it
+judges the task merits a chain, and must pass the task. Everything else is a tool
+call or a skill. A running hop accepts `steer message`; once a hop fails, only
+`steer next`, `steer skip` or `stop` move the chain.
+
+A Tag-Team hop carries one short directive: the step, the previous checkpoint, a
+bounded chain memory slice (4 KB), the output contract, and a byte budget derived
+from the model window. The runner reads the host's cumulative token counters
+against a pre-hop baseline, compacts above 70% of the window only when the
+projected saving exceeds the cache loss, compacts at the capacity floor
+regardless, and re-asserts the agent and model after every compaction. The final
+report prints the measured input size and each compaction event; a chain is never
+stopped for consuming tokens, only a hop that cannot fit the compacted window is
+reported as a capacity failure.
 
 ## Skills
 

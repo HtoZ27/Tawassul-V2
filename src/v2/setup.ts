@@ -12,6 +12,9 @@ import { collectToolSchemas, closeToolSlots, makeV2Tool, schemaFingerprint, meas
 import { toolNameSetHash } from "../services/tool-tripwire.ts";
 import { createAskBridge, registerAskPermission } from "./ask.ts";
 import { registerPilotCommand, registerPilotSkills } from "../skills/pilot.ts";
+import { createTagTeamRuntime, installTagTeamRuntime } from "../services/tag-team/runner.ts";
+import { beginTagTeamBoot, markTagTeamBootReady, resetTagTeamState } from "../services/tag-team/state.ts";
+import { registerTagTeamCommand } from "../services/tag-team/command.ts";
 import { buildPluginInput } from "./client-shim.ts";
 import { isTaskTool, subagentArgsToV1, toolNameToV1, v1ArgsToSubagent } from "./delegation.ts";
 import { mapV2EventToV1 } from "./event-adapter.ts";
@@ -42,9 +45,11 @@ import { parseFreeLimitSignal } from "../services/free-limit.ts";
 import { hostFloorProblem } from "../core/host-floor.ts";
 import {
   commitFailover,
+  getFailoverOrigin,
   parseModelTarget,
   planFailover,
   recordFailoverMiss,
+  recordFailoverOrigin,
   switchSessionModel as switchModelVia,
   type FallbackChainConfig,
   type SwitchModelSession,
@@ -56,6 +61,7 @@ import {
   uninstallBackgroundControl,
 } from "../services/background-tasks.ts";
 import { finalizeDispatchOnIdle, noteDispatchLifecycleEvent } from "../services/dispatch-ledger.ts";
+import { isSessionOwned } from "../services/session-ownership.ts";
 import type { V2Context, V2SessionEvent, V2ToolContext, V2ToolHookInput } from "./types.ts";
 import { noteIdle } from "../services/continuity/detect.ts";
 
@@ -201,6 +207,9 @@ export type RetryFailoverPayload = {
 
 export type RetryFailoverOptions = {
   switchModel?: SwitchModelSession["switchModel"];
+  getSessionInfo?: (
+    sessionID: string,
+  ) => Promise<{ agent?: string | null; model?: unknown } | null | undefined>;
   fallback?: FallbackChainConfig;
 };
 
@@ -215,6 +224,10 @@ export async function runRetryFailover(
   const refusal =
     failure.terminal || signal === "free-daily-limit" || signal === "quota-exhausted";
   if (!refusal) return;
+  if (payload.sessionID && isSessionOwned(payload.sessionID)) {
+    logger.debug(`[tawassul] model failover skipped for chain-owned session ${payload.sessionID}`);
+    return;
+  }
   if (payload.sessionID && failoverInFlight.has(payload.sessionID)) {
     logger.debug(`[tawassul] model failover already in flight for ${payload.sessionID}`);
     return;
@@ -228,6 +241,17 @@ export async function runRetryFailover(
       sessionID: payload.sessionID,
     });
     if (plan.action === "switch" && payload.sessionID) {
+      if (!getFailoverOrigin(payload.sessionID) && options.getSessionInfo) {
+        try {
+          const info = await options.getSessionInfo(payload.sessionID);
+          const model = parseModelTarget(info?.model);
+          if (info?.agent && model) {
+            recordFailoverOrigin(payload.sessionID, { agent: info.agent, model });
+          }
+        } catch (e) {
+          logger.debug(`[tawassul] failover origin read failed for ${payload.sessionID}:`, e);
+        }
+      }
       const switched = await switchModelVia(
         { switchModel: options.switchModel },
         payload.sessionID,
@@ -684,6 +708,36 @@ export function createV2Setup(deps: V2SetupDeps = {}) {
       }
     };
     const sessionBridge = installSessionBridge(ctx);
+    const tagTeamRuntime = createTagTeamRuntime({
+      bridge: {
+        create: (value) => sessionBridge.create(value),
+        get: (value) => sessionBridge.get(value),
+        list: (value) => sessionBridge.list(value),
+        prompt: (value) => sessionBridge.prompt(value),
+        wait: (value) => sessionBridge.wait(value),
+        switchAgent: (value) => sessionBridge.switchAgent(value),
+        switchModel: (value) => sessionBridge.switchModel(value),
+        interrupt: (value) => sessionBridge.interrupt(value),
+        compact: (value) => sessionBridge.compact(value),
+        context: (value) => sessionBridge.context(value),
+      },
+      notice: async (parentSessionID, text) => {
+        await sessionBridge.prompt({ sessionID: parentSessionID, text, delivery: "queue" });
+      },
+    });
+    installTagTeamRuntime(tagTeamRuntime);
+    beginTagTeamBoot();
+    void tagTeamRuntime
+      .scanOrphans()
+      .then((result) => {
+        logger.info(
+          `[tawassul] tag-team boot scan: stopped=${result.stopped} quarantined=${result.quarantined}`,
+        );
+      })
+      .catch((e) => {
+        logger.warn("[tawassul] tag-team boot scan failed:", e);
+      })
+      .finally(() => markTagTeamBootReady());
     const ownLocation = canonicalLocation(input.directory);
     registerOwnLocation(ownLocation);
     const sessionLocations = new Map<string, string>();
@@ -727,6 +781,13 @@ export function createV2Setup(deps: V2SetupDeps = {}) {
     const pilotRegistrations =
       (await markStep("skills", registerPilotSkills(ctx), trackRegistrationList("pilot skills"))) ?? [];
     await markStep("command", registerPilotCommand(ctx), trackRegistration("pilot command"));
+    await markStep(
+      "tag-team-command",
+      registerTagTeamCommand(ctx, {
+        enabled: () => readActiveConfig(input.directory)?.innovations?.tagTeam?.enabled === true,
+      }),
+      trackRegistration("tag-team command"),
+    );
     const askEnabled = askRegistration !== undefined;
     const askFactory = (context: V2ToolContext) => createAskBridge(ctx, context, askEnabled);
 
@@ -1017,6 +1078,25 @@ export function createV2Setup(deps: V2SetupDeps = {}) {
           }
           await ctx.session.prompt({ sessionID: childSessionID, text, resume: true });
         },
+        getSessionInfo: async (childSessionID) => ctx.session.get({ sessionID: childSessionID }),
+        interruptChild: async (childSessionID) => {
+          await ctx.session.interrupt({ sessionID: childSessionID });
+        },
+        switchAgentChild: async ({ parentSessionID, childSessionID, agent }) => {
+          const child = await ctx.session.get({ sessionID: childSessionID });
+          if (child.parentID !== parentSessionID) {
+            throw new Error(
+              `${childSessionID} is not a child of ${parentSessionID}; the control refused the agent switch.`,
+            );
+          }
+          await ctx.session.switchAgent({ sessionID: childSessionID, agent });
+        },
+        switchModelChild: async ({ childSessionID, model }) => {
+          await ctx.session.switchModel({ sessionID: childSessionID, model });
+        },
+        resumeChild: async (childSessionID, text) => {
+          await ctx.session.prompt({ sessionID: childSessionID, text, resume: true });
+        },
       });
       registered.push({ label: "background control", run: async () => uninstallBackgroundControl() });
 
@@ -1024,6 +1104,7 @@ export function createV2Setup(deps: V2SetupDeps = {}) {
         const retryRegistration = await ctx.session.hook("retry", async (event) => {
           await runRetryFailover(event as RetryFailoverPayload, {
             switchModel: ctx.session.switchModel,
+            getSessionInfo: async (sessionID) => ctx.session.get({ sessionID }),
             fallback: readActiveConfig(input.directory)?.fallback,
           });
         });
@@ -1032,15 +1113,15 @@ export function createV2Setup(deps: V2SetupDeps = {}) {
         logger.error("[tawassul] v2 session.retry registration failed:", e);
       }
 
-      if (plugin["experimental.session.compacting"]) {
-        try {
-          const compactionRegistration = await ctx.session.hook("compaction", async (event) => {
-            await runCompactionBridge(plugin, event as unknown as V2SessionEvent);
-          });
-          registered.push({ label: "session compaction", run: async () => compactionRegistration.dispose() });
-        } catch (e) {
-          logger.error("[tawassul] v2 session.compaction registration failed:", e);
-        }
+      try {
+        const compactionRegistration = await ctx.session.hook("compaction", async (event) => {
+          const compaction = event as unknown as V2SessionEvent;
+          if (tagTeamRuntime.compactionSummary(compaction)) return;
+          await runCompactionBridge(plugin, compaction);
+        });
+        registered.push({ label: "session compaction", run: async () => compactionRegistration.dispose() });
+      } catch (e) {
+        logger.error("[tawassul] v2 session.compaction registration failed:", e);
       }
 
       let relayTask: Promise<void> | null = null;
@@ -1066,6 +1147,11 @@ export function createV2Setup(deps: V2SetupDeps = {}) {
                 noteDispatchLifecycleEvent(raw);
               } catch (e) {
                 logger.debug("[tawassul] v2 dispatch lifecycle skipped:", e);
+              }
+              try {
+                tagTeamRuntime.noteLifecycleEvent(raw);
+              } catch (e) {
+                logger.debug("[tawassul] v2 tag-team lifecycle skipped:", e);
               }
               const eventLocation = eventLocationDirectory(raw);
               const eventSession = eventSessionID(raw);
@@ -1134,6 +1220,13 @@ export function createV2Setup(deps: V2SetupDeps = {}) {
         }
         await boundCleanupStep("plugin dispose", async () => {
           if (plugin.dispose) await plugin.dispose();
+        });
+        await boundCleanupStep("tag-team stop", async () => {
+          await tagTeamRuntime.stopAll();
+        });
+        await boundCleanupStep("tag-team reset", async () => {
+          resetTagTeamState();
+          installTagTeamRuntime(null);
         });
         await boundCleanupStep("bridge clear", async () => clearSessionBridge(sessionBridge));
         await boundCleanupStep("shadow clear", async () => clearUsageShadow(usageShadow));

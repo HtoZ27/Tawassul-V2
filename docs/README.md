@@ -20,7 +20,7 @@ and how it protects your work.
 | [Configuration](configuration.md) | You need the config file, its keys, or an environment variable |
 | [Environment](environment.md) | You need an environment variable's precedence or its contract |
 | [Agents](agents.md) | You want to know who does what, and how routing works |
-| [Tools](tools.md) | You need the 44-tool surface, grouped by purpose |
+| [Tools](tools.md) | You need the 45-tool surface, grouped by purpose |
 | [Commands](commands.md) | You want the slash command and the routes behind common requests |
 | [Skills](skills.md) | You want the shipped procedures, or to write your own |
 | [Permissions](permissions.md) | You need the guard, consent words, or path rules |

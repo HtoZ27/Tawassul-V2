@@ -57,6 +57,10 @@ async function main(): Promise<void> {
     modelList: async () => ({ data: [] }),
     get: async () => ({ id: "ses-model-switch" }),
     list: async () => ({ data: [] }),
+    switchAgent: async () => undefined,
+    switchModel: async () => undefined,
+    compact: async () => undefined,
+    interrupt: async () => undefined,
   };
 
   const smallPlan = planOutbound([{ role: "user", content: "small" }], 128000);

@@ -55,7 +55,10 @@ try {
   const unoffered = validateAddInput(["analyst-evil"], "opencode/fledge-alpha-free");
   assert(unoffered !== null && !unoffered.includes("provider cache"), "a served provider keeps the registry rejection");
   assert(resolveRole("analyst-fledge") === "analyst", "provider-offered suffix resolves to base role");
-  assert(resolveRole("dev-evil") === null, "spoof suffix still resolves to null");
+  assert(
+    resolveRole("dev-evil") === "dev",
+    "a role-prefixed name resolves by shape even when add validation rejects the suffix",
+  );
 
   const parsed = parseAddInput("analyst with model Exo Free from opencode");
   assert(parsed !== null && parsed.model === "opencode/exo-free", "model binding lowercased at parse");
@@ -88,7 +91,10 @@ try {
   assert(validateAddInput(["analyst-mimo"], "opencode/mimo-v2.6-flash-free") === null, "static suffix accepted without cache");
   assert(validateAddInput(["analyst-fledge"], "opencode/fledge-alpha-free") !== null, "missing cache leaves custom suffixes ungoverned and rejected");
   assert(validateAddInput(["analyst-minimax"], "nvidia/minimaxai/minimax-m3.1-flash") === null, "known suffix with an unknown model warns and allows");
-  assert(resolveRole("analyst-fledge") === null, "no provider union without cache");
+  assert(
+    resolveRole("analyst-fledge") === "analyst",
+    "a role-prefixed name resolves without the provider cache",
+  );
   const absentDerived = parseAddInput("analyst with model hy4-flash-free from opencode");
   assert(absentDerived !== null, "a bare base parses without a cache");
   assert(
@@ -114,14 +120,32 @@ try {
     mixed !== null && validateAddInput(mixed.specs, mixed.model, mixed.derived) !== null,
     "an explicitly typed suffix is not smuggled through a bare base for the same model",
   );
-  assert(resolveRole("analyst-hy4-flash-free") === null, "an unregistered derived name has no role without a cache");
+  assert(
+    resolveRole("analyst-hy4-flash-free") === "analyst",
+    "a role-prefixed name resolves without registration",
+  );
   registerDynamicRoles(["analyst-hy4-flash-free"]);
-  assert(resolveRole("analyst-hy4-flash-free") === "analyst", "a registered derived variant resolves to its base role");
+  assert(
+    resolveRole("analyst-hy4-flash-free") === "analyst",
+    "a registered derived variant resolves to its base role",
+  );
   unregisterDynamicRoles(["analyst-hy4-flash-free"]);
-  assert(resolveRole("analyst-hy4-flash-free") === null, "unregistering the variant drops the role again");
+  assert(
+    resolveRole("analyst-hy4-flash-free") === "analyst",
+    "unregistering the variant keeps the shape role",
+  );
   registerDynamicRoles(["analyst-hy4-flash-free", "dev-hy4-flash-free"]);
   resetDynamicRoles();
-  assert(resolveRole("analyst-hy4-flash-free") === null, "a state reload reset drops every dynamic role");
+  assert(
+    resolveRole("analyst-hy4-flash-free") === "analyst",
+    "a state reload reset keeps every shape role",
+  );
+  registerDynamicRoles(["mydynamic"]);
+  assert(
+    resolveRole("mydynamic") === null,
+    "a non-prefixed registered name has no role",
+  );
+  resetDynamicRoles();
 
   useCache("malformed.json", "{invalid");
   assert(getProviderModelTokens("opencode").size === 0, "malformed cache yields empty set");

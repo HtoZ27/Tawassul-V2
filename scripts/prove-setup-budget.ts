@@ -236,11 +236,15 @@ try {
       ),
       "the setup-ready line reports the registered tool surface",
     );
+    const commandOrder = order.filter((entry) => entry === "command").length;
     assert(
-      order.filter((entry) => entry === "ask" || entry === "skills" || entry === "command").join(",") ===
-        "ask,skills,command",
+      order
+        .filter((entry) => entry === "ask" || entry === "skills" || entry === "command")
+        .slice(0, 3)
+        .join(",") === "ask,skills,command",
       "the optional steps keep the ask to skills to command order",
     );
+    assert(commandOrder === 2, `both commands register through the command step (${commandOrder})`);
     assert(
       captured.records.some((record) => record.message.includes("setup step ask done")),
       "the ask breadcrumb records completion",
@@ -254,7 +258,7 @@ try {
     assert(counters.plugin === 1, "the full run disposes the plugin once");
     assert(counters.ask === 1, "the full run disposes the ask registration once");
     assert(counters.skills === 1, "the full run disposes the skills registration once");
-    assert(counters.command === 1, "the full run disposes the command registration once");
+    assert(counters.command === 2, "the full run disposes both command registrations once");
   }
 
   {
@@ -281,7 +285,7 @@ try {
       2000,
       "parked command setup",
     );
-    assert(commandStarts === 1, "a parked command step is attempted once");
+    assert(commandStarts === 2, "each parked command step is attempted once");
     assert(
       captured.records.some(
         (record) => record.level === "warn" && record.message.includes("setup step command abandoned after"),
@@ -292,10 +296,10 @@ try {
     assert(health?.message.includes("tools=2"), "registration proceeds after the command abandonment");
     assert(health?.level === "info", "an abandoned optional step does not fail the health line");
     await deadline(cleanup(), 2000, "parked command cleanup");
-    assert(counters.command === 0, "an abandoned command registration is not disposed before it resolves");
+    assert(counters.command === 0, "abandoned command registrations are not disposed before they resolve");
     commandGate.resolve?.();
     await delay(0);
-    assert(counters.command === 1, "a late command registration is disposed exactly once");
+    assert(counters.command === 2, "each late command registration is disposed exactly once");
   }
 
   {

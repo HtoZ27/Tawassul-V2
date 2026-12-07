@@ -81,7 +81,7 @@
           "status": "verified",
           "anchor": {
             "file": "src/v2/setup.ts",
-            "line": 505,
+            "line": 529,
             "marker": "host missing required domains"
           },
           "proofs": [
@@ -104,7 +104,7 @@
           "status": "verified",
           "anchor": {
             "file": "src/role-matrix.ts",
-            "line": 42,
+            "line": 46,
             "marker": "TAWASSUL_TOOL_ROLES"
           },
           "proofs": [
@@ -1069,7 +1069,7 @@
           "status": "verified",
           "anchor": {
             "file": "src/v2/setup.ts",
-            "line": 64,
+            "line": 70,
             "marker": "SCHEMA_RETRY_ATTEMPTS"
           },
           "proofs": [

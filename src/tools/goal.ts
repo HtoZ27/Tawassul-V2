@@ -54,59 +54,59 @@ export function buildGoalTool(store: GoalStore): ToolDefinition {
     ].join("\n"),
     args: {
       create: tool.schema.string().optional().describe("Goal title"),
-      update: tool.schema.string().optional().describe("Goal ID to update"),
-      get: tool.schema.string().optional().describe("Goal ID to read"),
-      list: tool.schema.boolean().optional().describe("List goals (default: active)"),
+      update: tool.schema.string().optional().describe("Update goal"),
+      get: tool.schema.string().optional().describe("Read goal"),
+      list: tool.schema.boolean().optional().describe("List goals"),
       filter: tool.schema
         .enum(VALID_GOAL_FILTERS as [string, ...string[]])
         .optional()
         .describe("List filter"),
-      board: tool.schema.boolean().optional().describe("Tiered goal digest"),
-      host: tool.schema.boolean().optional().describe("Read the host /goal state (read-only)"),
-      evidence: tool.schema.string().optional().describe("Goal ID for evidence"),
-      evidenceText: tool.schema.string().optional().describe("Evidence (≥8 chars)"),
-      close: tool.schema.string().optional().describe("Goal ID to close"),
-      verify: tool.schema.boolean().optional().describe("Close as verified"),
-      delete: tool.schema.string().optional().describe("Goal ID to drop"),
+      board: tool.schema.boolean().optional().describe("Tiered digest"),
+      host: tool.schema.boolean().optional().describe("Host /goal (read-only)"),
+      evidence: tool.schema.string().optional().describe("Evidence goal"),
+      evidenceText: tool.schema.string().optional().describe("Evidence text"),
+      close: tool.schema.string().optional().describe("Close goal"),
+      verify: tool.schema.boolean().optional().describe("Verify close"),
+      delete: tool.schema.string().optional().describe("Drop goal"),
       detail: tool.schema.string().optional().describe("Goal detail"),
       state: tool.schema
         .enum(VALID_GOAL_STATES as [string, ...string[]])
         .optional()
-        .describe("New goal status"),
-      itemId: tool.schema.string().optional().describe("Item ID to transition"),
+        .describe("New status"),
+      itemId: tool.schema.string().optional().describe("Item ID"),
       itemEvidence: tool.schema
         .array(
           tool.schema.object({
             itemId: tool.schema.string().describe("Item ID"),
-            text: tool.schema.string().describe("Evidence (≥8 chars)"),
+            text: tool.schema.string().describe("Evidence text"),
           }),
         )
         .optional()
-        .describe("Item evidence before itemState"),
+        .describe("Item evidence"),
       itemState: tool.schema
         .enum(VALID_GOAL_ITEM_STATES as [string, ...string[]])
         .optional()
-        .describe("New item state (dropped needs evidence)"),
+        .describe("New item state"),
       itemTitle: tool.schema.string().optional().describe("New item title"),
-      items: tool.schema.array(tool.schema.string()).optional().describe("Item titles (create)"),
-      itemsAdd: tool.schema.array(tool.schema.string()).optional().describe("Item titles to append"),
-      acceptance: tool.schema.array(tool.schema.string()).optional().describe("DoD criteria (create)"),
-      acceptanceAdd: tool.schema.array(tool.schema.string()).optional().describe("DoD criteria to append"),
-      acceptId: tool.schema.string().optional().describe("DoD criterion to transition"),
+      items: tool.schema.array(tool.schema.string()).optional().describe("Item titles"),
+      itemsAdd: tool.schema.array(tool.schema.string()).optional().describe("Append items"),
+      acceptance: tool.schema.array(tool.schema.string()).optional().describe("DoD criteria"),
+      acceptanceAdd: tool.schema.array(tool.schema.string()).optional().describe("Append DoD"),
+      acceptId: tool.schema.string().optional().describe("DoD criterion"),
       acceptState: tool.schema
         .enum(VALID_ACCEPTANCE_STATES as [string, ...string[]])
         .optional()
         .describe("New DoD status"),
-      acceptEvidence: tool.schema.string().optional().describe("Evidence for met DoD (≥8 chars)"),
-      acceptRetireId: tool.schema.string().optional().describe("DoD criterion to retire"),
+      acceptEvidence: tool.schema.string().optional().describe("Met DoD evidence"),
+      acceptRetireId: tool.schema.string().optional().describe("Retire DoD"),
       acceptRetireReason: tool.schema
         .string()
         .optional()
-        .describe("Retirement reason (≥8 chars)"),
-      linkedRecords: tool.schema.array(tool.schema.string()).optional().describe("Linked record IDs"),
-      linkedHandoffs: tool.schema.array(tool.schema.string()).optional().describe("Linked handoff IDs"),
-      linkedBoards: tool.schema.array(tool.schema.string()).optional().describe("Linked board IDs"),
-      parentId: tool.schema.string().optional().describe("Parent goal ID"),
+        .describe("Retire reason"),
+      linkedRecords: tool.schema.array(tool.schema.string()).optional().describe("Record IDs"),
+      linkedHandoffs: tool.schema.array(tool.schema.string()).optional().describe("Handoff IDs"),
+      linkedBoards: tool.schema.array(tool.schema.string()).optional().describe("Board IDs"),
+      parentId: tool.schema.string().optional().describe("Parent ID"),
       pinned: tool.schema.boolean().optional().describe("Pin goal"),
     },
     async execute(args: Record<string, unknown>, cctx: ToolContext) {

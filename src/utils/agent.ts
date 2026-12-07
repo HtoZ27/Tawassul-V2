@@ -13,7 +13,6 @@ export function normalizeAgentName(name: string): string {
 
 
 import { ALL_AGENTS } from "../core/agent-data.ts";
-import { KNOWN_MODEL_SUFFIXES, getAllProviderModelTokens } from "../core/model-registry.ts";
 import { normalizeName } from "./name-utils.ts";
 import { logger } from "./logger.ts";
 
@@ -21,6 +20,12 @@ const AGENT_ROLE_MAP: Record<string, string> = {};
 for (const agent of ALL_AGENTS) {
   AGENT_ROLE_MAP[agent.name.toLowerCase()] = agent.name.toLowerCase();
 }
+
+const EXECUTION_ROLE_NAMES: ReadonlySet<string> = new Set(
+  ALL_AGENTS.filter((agent) => agent.name !== "tawa" && agent.name !== "addagent").map((agent) =>
+    agent.name.toLowerCase(),
+  ),
+);
 
 const REGISTERED_DYNAMIC_AGENTS: Set<string> = new Set();
 
@@ -39,6 +44,10 @@ export function resetDynamicRoles(): void {
   REGISTERED_DYNAMIC_AGENTS.clear();
 }
 
+export function isRegisteredDynamicRole(name: string): boolean {
+  return REGISTERED_DYNAMIC_AGENTS.has(normalizeName(name));
+}
+
 
 export function resolveRole(agent: string): string | null {
   const normalized = normalizeAgentName(agent);
@@ -49,9 +58,7 @@ export function resolveRole(agent: string): string | null {
   const dashIdx = normalized.indexOf("-");
   if (dashIdx > 0) {
     const base = normalized.slice(0, dashIdx);
-    const suffix = normalized.slice(dashIdx + 1);
-    if (AGENT_ROLE_MAP[base] && (KNOWN_MODEL_SUFFIXES.has(suffix) || getAllProviderModelTokens().has(suffix) || REGISTERED_DYNAMIC_AGENTS.has(normalized)))
-      return AGENT_ROLE_MAP[base];
+    if (EXECUTION_ROLE_NAMES.has(base)) return base;
   }
   return null;
 }

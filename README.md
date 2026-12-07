@@ -4,7 +4,7 @@
 
 <h3>A team runtime for OpenCode</h3>
 
-<p><b>Eight base agents · the model variants you choose · 44 tools · a ledger that remembers what was decided</b></p>
+<p><b>Eight base agents · the model variants you choose · 45 tools · a ledger that remembers what was decided</b></p>
 
 <p>
   <a href="https://github.com/HtoZ27/Tawassul-V2/actions/workflows/ci.yml"><img src="https://github.com/HtoZ27/Tawassul-V2/actions/workflows/ci.yml/badge.svg" alt="ci"></a>
@@ -72,7 +72,7 @@ Tawassul makes the structure explicit:
 | Per-agent permissions | A role matrix decides which tools each specialist may call, behind the host gate |
 | Guardrails | Write locks, rate limits, iteration budgets, and two permission layers |
 | Diagnostics | `health()` and `check()` report the runtime, the roster, and the host |
-| 44 tools | File reading, AST queries, dependency maps, search, git diffs, web fetches, and the orchestration surface |
+| 45 tools | File reading, AST queries, dependency maps, search, git diffs, web fetches, and the orchestration surface |
 | Bilingual UI | English and Arabic strings ship in the bundle |
 
 ## Quick start
@@ -328,7 +328,7 @@ the evidence level of every row, is in
 | [docs/features.md](docs/features.md) | Capability catalogue and the status of each claim |
 | [docs/installation.md](docs/installation.md) | Project and global install, upgrade, uninstall |
 | [docs/agents.md](docs/agents.md) | Who does what, and how routing works |
-| [docs/tools.md](docs/tools.md) | The 44-tool surface, grouped by purpose |
+| [docs/tools.md](docs/tools.md) | The 45-tool surface, grouped by purpose |
 | [docs/skills.md](docs/skills.md) | The shipped procedures, and how each one is measured |
 | [docs/plugins.md](docs/plugins.md) | Package layout, discovery, a manual host entry |
 | [docs/upgrade.md](docs/upgrade.md) | Patch upgrades, downgrades, preserved state |

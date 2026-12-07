@@ -1,9 +1,9 @@
 # Tawassul V2 — Stability Triage
 
-Status: 2026-12-03 · audited host 2.4.4 · 195 proof steps
-across 198 files in the generated catalog · tracked entries remain open in
+Status: 2026-12-03 · audited host 2.4.4 · 196 proof steps
+across 199 files in the generated catalog · tracked entries remain open in
 `ISSUES.md` and the audit register · pinned dependency `@opencode/plugin`
-2.4.4, 44 tools
+2.4.4, 45 tools
 
 Purpose: one prioritized view across every fix, filtered to the single question
 that matters for day-to-day use — **does this stop the plugin from working,
@@ -82,6 +82,6 @@ The 2026-10-27 tier backlog above is closed. The "Open now" column counts only
 those 24 items; audit rows tracked later live in `ISSUES.md` and in the audit
 register. Tracked entries remain open, and the endpoint verdict there is NOT
 SAFE until a full `ci` runs at HEAD. The pinned dependency is
-`@opencode/plugin` 2.4.4, the plugin boots 44 tools, and the remaining work is
+`@opencode/plugin` 2.4.4, the plugin boots 45 tools, and the remaining work is
 owner-gated workspace replacement, host-bound follow-ups and the open audit
 rows.

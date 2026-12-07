@@ -186,13 +186,20 @@ try {
     payloadReceipt.schemaLines.every((line) => line.estimatedTokens === Math.ceil(line.bytes / 4)),
     "every schema ledger token estimate follows its bytes",
   );
+  const baselineNames = new Set(baseline.descriptionText.lines.map((line) => line.name));
+  const measuredBaseline = measured.lines.filter((line) => baselineNames.has(line.name));
   assert(
-    measured.lines.length === baseline.descriptionText.lines.length,
-    `the measurement covers every baseline tool (${measured.lines.length}/${baseline.descriptionText.lines.length})`,
+    measuredBaseline.length === baseline.descriptionText.lines.length,
+    `the measurement covers every baseline tool (${measuredBaseline.length}/${baseline.descriptionText.lines.length})`,
   );
   assert(
-    measured.lines.every((line, index) => line.name === baseline.descriptionText.lines[index]?.name),
+    measuredBaseline.every((line, index) => line.name === baseline.descriptionText.lines[index]?.name),
     "the measurement keeps the baseline tool order",
+  );
+  const newTools = measured.lines.filter((line) => !baselineNames.has(line.name));
+  assert(
+    newTools.every((line) => line.name === "tag_team"),
+    `a tool added after the frozen baseline is carried explicitly (${newTools.map((line) => line.name).join(", ")})`,
   );
 
   const cut = FROZEN_BASELINE_BYTES - measured.bytes;

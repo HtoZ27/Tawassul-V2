@@ -1,6 +1,6 @@
 # Commands
 
-Tawassul registers one slash command. Everything else is a tool call or a
+Tawassul registers two slash commands. Everything else is a tool call or a
 skill, chosen by the model from a natural-language request.
 
 ## `/tawassul-goals`
@@ -23,6 +23,24 @@ the same work is one sentence:
 Review the open goals and close the ones whose items and evidence are complete.
 ```
 
+## `/tawassul-tag-team`
+
+Composes a Tag-Team request for a chain of derived agent variants.
+
+| Aspect | Behaviour |
+| --- | --- |
+| Registration | Through the host command transform; skipped when the host has no command domain |
+| With text | `--agents <name,name> -- <task>`; the message names `tag_team` and keeps the request |
+| Without text | A usage refusal that names the argument shape |
+| Delivery | Queued into the current session |
+| Gate | Registered even while disabled, and refuses cleanly until `innovations.tagTeam.enabled` is `true` |
+| Caller | A `build` or `plan` session with a matching single-use user request; `tawa` starts one itself when it judges the task merits a chain |
+
+The tool is the authority: the command only composes the message, and
+`tag_team` refuses a missing list, a changed list, or a caller outside the gate.
+`steer` with `text` sends a message only while a hop runs; after a failed hop
+use `next`, `skip` or `stop`.
+
 ## There is no wider command surface
 
 Tawassul deliberately does not register a command for every tool. A command is a
@@ -34,7 +52,7 @@ create two ways to do the same thing and two places to keep in sync.
 | --- | --- |
 | A specific operation with arguments | The tool, directly or by asking for the outcome |
 | A repeatable procedure | A skill |
-| A recurring ritual | The one command, or a sentence that names the outcome |
+| A recurring ritual | A skill, or one of the two commands |
 | A host operation (install, verify) | The scripts under `scripts/`, not a plugin command |
 
 ## Asking for work in the session

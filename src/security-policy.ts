@@ -3,7 +3,7 @@
 import { TAWASSUL_TOOL_ROLES, UNIVERSAL_TOOL_NAMES, getAllowedToolsForRole } from "./role-matrix.ts";
 import { logger } from "./utils/logger.ts";
 import { sanitizeOutput, filterEnvKeys } from "./services/privacy.ts";
-import { resolveRole } from "./utils/agent.ts";
+import { resolveRole, isRegisteredDynamicRole } from "./utils/agent.ts";
 import { normalizeName, normalizeToolName } from "./utils/name-utils.ts";
 import { t } from "./translations.ts";
 
@@ -416,6 +416,14 @@ export class SecurityPolicy {
     
     const bareTool = normalizeToolName(tool);
     if (UNIVERSAL_TOOL_NAMES.has(bareTool)) return { allowed: true };
+
+    if (
+      bareTool === "tag_team" &&
+      (a === "build" || a === "plan") &&
+      !isRegisteredDynamicRole(a)
+    ) {
+      return { allowed: true };
+    }
     
     if (!permission) {
       const knownRoles = Object.keys(TAWASSUL_TOOL_ROLES).join(", ");

@@ -47,6 +47,8 @@ import {
 } from "../services/message-priority.ts";
 import { estimateContextUsage as estimateContextUsageFallback } from "../services/context-nudges.ts";
 import { takeCopilotDigest as takeCopilotDigestFallback } from "../services/goal-auto.ts";
+import { captureTagTeamRequest } from "../services/tag-team/auth.ts";
+import { readEffectivePool } from "../services/tag-team/command.ts";
 import type { EffortAnalysis } from "../services/effort-analyzer.ts";
 import type { ElicitationAsk } from "../services/elicitation-gate.ts";
 import { isValidMessageId } from "../lib/tool-schema-injection.ts";
@@ -607,6 +609,24 @@ export function createMessageUpdatedHook(ctx: MessageUpdatedContext) {
         }
 
         const content = getMessageContent(output);
+        if (/tag[\s-]?team/i.test(content)) {
+          try {
+            const project = readEffectivePool(ctx.directory);
+            const global = readEffectivePool(ctx.directory, "global");
+            captureTagTeamRequest({
+              sessionID: input.sessionID,
+              messageID: input.messageID ?? null,
+              text: content,
+              pool: {
+                agents: new Set([...project.pool.agents, ...global.pool.agents]),
+                deleted: new Set([...project.pool.deleted, ...global.pool.deleted]),
+                source: "capture",
+              },
+            });
+          } catch (e) {
+            logger.debug("[message-updated] tag-team authorisation capture failed:", e);
+          }
+        }
 
         const askChannel = (
           ctx as MessageUpdatedContext & { askChannel?: import("../services/ask-channel.ts").AskChannel }

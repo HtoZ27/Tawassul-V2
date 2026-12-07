@@ -2,14 +2,17 @@ import "./proof-log-isolate.ts";
 import {
   DEFAULT_MAX_SWITCHES,
   FAILOVER_CLAIM_TTL_MS,
+  FAILOVER_ORIGIN_TTL_MS,
   commitFailover,
   failoverSummary,
   failoverSwitchCount,
   formatTarget,
+  getFailoverOrigin,
   hasFailoverClaim,
   parseModelTarget,
   planFailover,
   recordFailoverMiss,
+  recordFailoverOrigin,
   resetFailoverState,
   resolveChain,
   switchSessionModel,
@@ -375,6 +378,81 @@ async function main(): Promise<void> {
   await Promise.all([firstRun, secondRun]);
   assert(concurrentSwitches === 1, "concurrent retries plan a single model switch");
   assert(secondRace.decision === undefined, "the duplicate retry leaves the decision to the first");
+
+  resetFailoverState();
+  const originModel = { providerID: "google", modelID: "origin" };
+  recordFailoverOrigin("s-origin", { agent: "dev", model: originModel });
+  const firstOrigin = getFailoverOrigin("s-origin");
+  assert(
+    firstOrigin?.agent === "dev" && firstOrigin.model.modelID === "origin",
+    "the origin record round-trips",
+  );
+  recordFailoverOrigin("s-origin", { agent: "tester", model: { providerID: "a", modelID: "b" } });
+  assert(getFailoverOrigin("s-origin")?.agent === "dev", "the first origin wins across later switches");
+  recordFailoverOrigin(
+    "s-origin-expired",
+    { agent: "dev", model: originModel },
+    Date.now() - FAILOVER_ORIGIN_TTL_MS - 1,
+  );
+  assert(getFailoverOrigin("s-origin-expired") === undefined, "an expired origin is dropped");
+
+  resetFailoverState();
+  recordFailoverOrigin("s-origin-evict", { agent: "dev", model: originModel });
+  for (let index = 0; index < 600; index += 1) {
+    commitFailover(`s-evict-${index}`, "a/one");
+  }
+  assert(
+    getFailoverOrigin("s-origin-evict")?.agent === "dev",
+    "the origin survives SessionState eviction",
+  );
+
+  resetFailoverState();
+  const originBase = Date.now() - FAILOVER_CLAIM_TTL_MS - 1;
+  recordFailoverOrigin("s-origin-claim", { agent: "dev", model: originModel }, originBase);
+  commitFailover("s-origin-claim", "a/one", originBase);
+  planFailover({
+    agent: "dev",
+    sessionID: "s-origin-claim",
+    model: parseModelTarget("a/one"),
+    now: Date.now(),
+  });
+  assert(failoverSwitchCount("s-origin-claim") === 0, "the claim reset clears the switch count");
+  assert(
+    getFailoverOrigin("s-origin-claim", originBase + FAILOVER_ORIGIN_TTL_MS)?.agent === "dev",
+    "the origin survives the claim reset",
+  );
+
+  resetFailoverState();
+  assert(getFailoverOrigin("s-origin") === undefined, "a reload clears the origin store");
+
+  resetFailoverState();
+  const originPayload: RetryFailoverPayload = {
+    error: { message: "Free usage limit reached" },
+    sessionID: "s-retry-origin",
+    agent: "dev",
+    model: primary,
+  };
+  let originReads = 0;
+  const originSwitchCalls: string[] = [];
+  await runRetryFailover(originPayload, {
+    switchModel: async (input) => {
+      originSwitchCalls.push(`${input.sessionID}:${input.model.providerID}/${input.model.id}`);
+    },
+    getSessionInfo: async () => {
+      originReads += 1;
+      return { agent: "dev", model: { providerID: "google", id: "origin-model" } };
+    },
+    fallback: { chains: { dev: [primary, secondary] } },
+  });
+  assert(originReads === 1, "the retry hook reads the session info once before the switch");
+  const retryOrigin = getFailoverOrigin("s-retry-origin");
+  assert(
+    retryOrigin?.agent === "dev" &&
+      retryOrigin.model.providerID === "google" &&
+      retryOrigin.model.modelID === "origin-model",
+    "the retry hook records the origin before switching",
+  );
+  assert(originSwitchCalls.length === 1, "the retry hook still switches once");
 
   const acceptedConfig = configSchema.safeParse({
     fallback: { enabled: false, maxSwitches: 1, cooldownMs: 500, chains: { dev: [primary] } },

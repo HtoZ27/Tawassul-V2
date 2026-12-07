@@ -23,6 +23,8 @@ Status meanings:
 | Nested dispatch bounds | Ready | `maxCallDepth`, `maxTotalTasks` |
 | Structured discussions with proposals and votes | Ready | [workflow](../WORKFLOW.md) |
 | Evidence, claims, and challenges | Ready | [glossary](glossary.md) |
+| Tag-Team chain of derived variants in one child session | Experimental | `tag_team`; beta flag, user authorisation, 12-hop ceiling |
+| Per-hop token accounting, cache-aware compaction, capacity floor | Experimental | Measured input and compaction events in the final report |
 
 ## Durable work
 
@@ -90,7 +92,7 @@ Status meanings:
 | --- | --- | --- |
 | Public documentation set with a gate | Ready | [docs index](README.md) |
 | English-only and no-comments gate | Ready | [validation](validation.md) |
-| 195 isolated proofs | Ready | One child process each |
+| 196 isolated proofs | Ready | One child process each |
 | Fast, proofs, and smoke stages | Ready | [validation](validation.md) |
 | Release tarball, runtime archive, and checksums | Ready | [validation](validation.md#packaging) |
 | Shell installer verified against `SHA256SUMS` | Ready | [installation](installation.md#release-installer) |

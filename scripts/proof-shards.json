@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "totalEstimateMs": 431841,
+  "totalEstimateMs": 434341,
   "shards": [
     {
       "name": "1",
@@ -167,7 +167,7 @@
     },
     {
       "name": "4",
-      "estimateMs": 106637,
+      "estimateMs": 109137,
       "steps": [
         "gen-merge",
         "roster-boundary",
@@ -218,7 +218,8 @@
         "handoff-context-parity",
         "guard-routing",
         "report-path",
-        "v2-tool-retention"
+        "v2-tool-retention",
+        "tag-team"
       ]
     }
   ]

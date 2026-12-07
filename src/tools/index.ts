@@ -10,6 +10,7 @@ export { buildCheckTool, buildStatusTool, buildReportTool } from "./diagnostics.
 export { buildSmartGrepTool, buildGitDiffTool, buildBatchReadTool } from "./search-and-diff.ts";
 export { buildThreadTool } from "./thread.ts";
 export { buildTaskControlTool } from "./task-control.ts";
+export { buildTagTeamTool } from "./tag-team.ts";
 export { buildReadSymbolTool, buildAstQueryTool } from "./ast-tools.ts";
 export { buildProjectMapTool } from "./project-map.ts";
 export { buildQualityReportTool } from "./quality-report.ts";

@@ -39,6 +39,7 @@ export const TAWASSUL_TOOL_NAMES: readonly string[] = [
   "self_heal",
   "moa",
   "task_control",
+  "tag_team",
   "task_orchestrate",
   
   "image_route",

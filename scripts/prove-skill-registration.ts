@@ -239,7 +239,7 @@ assert(
 assert(TAWASSUL_TOOL_NAMES.length === TOOL_COUNT, "the tool count still matches the tripwire");
 assert(
   toolNameSetHash(TAWASSUL_TOOL_NAMES) === TOOL_NAME_SET_HASH,
-  "the 44-tool name set is unchanged by skill registration",
+  "the tool name set is unchanged by skill registration",
 );
 assert(PILOT_SKILLS.length === 16, "the pilot ships exactly sixteen skills");
 

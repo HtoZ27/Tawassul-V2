@@ -1,0 +1,577 @@
+{
+  "date": "2026-12-07",
+  "commit": "8c41bc3ec5cc047ff997ea06cd45f61c16fdcf02",
+  "method": "collectToolSchemas then measureSchemaPayload for whole schemas; measureDescriptionText for description text; buildConcordance output for the concordance",
+  "toolCount": 45,
+  "toolNameSetHash": "db0a68eb420816bff1bf35833cebcb1c6f1e9b82f4a934b3dfbc0e1a16d5fd76",
+  "schemaPayload": {
+    "bytes": 11979,
+    "estimatedTokens": 2995,
+    "lines": [
+      {
+        "name": "addagent",
+        "bytes": 77,
+        "estimatedTokens": 20
+      },
+      {
+        "name": "astquery",
+        "bytes": 203,
+        "estimatedTokens": 51
+      },
+      {
+        "name": "batchread",
+        "bytes": 130,
+        "estimatedTokens": 33
+      },
+      {
+        "name": "check",
+        "bytes": 33,
+        "estimatedTokens": 9
+      },
+      {
+        "name": "checkpoint",
+        "bytes": 197,
+        "estimatedTokens": 50
+      },
+      {
+        "name": "codestate",
+        "bytes": 225,
+        "estimatedTokens": 57
+      },
+      {
+        "name": "dashboard",
+        "bytes": 167,
+        "estimatedTokens": 42
+      },
+      {
+        "name": "depmap",
+        "bytes": 154,
+        "estimatedTokens": 39
+      },
+      {
+        "name": "directresponse",
+        "bytes": 85,
+        "estimatedTokens": 22
+      },
+      {
+        "name": "discussion",
+        "bytes": 538,
+        "estimatedTokens": 135
+      },
+      {
+        "name": "divide",
+        "bytes": 458,
+        "estimatedTokens": 115
+      },
+      {
+        "name": "evaluationreport",
+        "bytes": 939,
+        "estimatedTokens": 235
+      },
+      {
+        "name": "evidence",
+        "bytes": 596,
+        "estimatedTokens": 149
+      },
+      {
+        "name": "fasttrack",
+        "bytes": 219,
+        "estimatedTokens": 55
+      },
+      {
+        "name": "gitdiff",
+        "bytes": 199,
+        "estimatedTokens": 50
+      },
+      {
+        "name": "goal",
+        "bytes": 1554,
+        "estimatedTokens": 389
+      },
+      {
+        "name": "handoff",
+        "bytes": 907,
+        "estimatedTokens": 227
+      },
+      {
+        "name": "health",
+        "bytes": 33,
+        "estimatedTokens": 9
+      },
+      {
+        "name": "help",
+        "bytes": 33,
+        "estimatedTokens": 9
+      },
+      {
+        "name": "image_route",
+        "bytes": 149,
+        "estimatedTokens": 38
+      },
+      {
+        "name": "imagegen",
+        "bytes": 200,
+        "estimatedTokens": 50
+      },
+      {
+        "name": "kick",
+        "bytes": 106,
+        "estimatedTokens": 27
+      },
+      {
+        "name": "moa",
+        "bytes": 129,
+        "estimatedTokens": 33
+      },
+      {
+        "name": "override",
+        "bytes": 139,
+        "estimatedTokens": 35
+      },
+      {
+        "name": "panic",
+        "bytes": 61,
+        "estimatedTokens": 16
+      },
+      {
+        "name": "pause",
+        "bytes": 119,
+        "estimatedTokens": 30
+      },
+      {
+        "name": "projectmap",
+        "bytes": 83,
+        "estimatedTokens": 21
+      },
+      {
+        "name": "propose",
+        "bytes": 405,
+        "estimatedTokens": 102
+      },
+      {
+        "name": "qualityreport",
+        "bytes": 119,
+        "estimatedTokens": 30
+      },
+      {
+        "name": "readsymbol",
+        "bytes": 253,
+        "estimatedTokens": 64
+      },
+      {
+        "name": "record",
+        "bytes": 417,
+        "estimatedTokens": 105
+      },
+      {
+        "name": "report",
+        "bytes": 88,
+        "estimatedTokens": 22
+      },
+      {
+        "name": "resume",
+        "bytes": 33,
+        "estimatedTokens": 9
+      },
+      {
+        "name": "review",
+        "bytes": 144,
+        "estimatedTokens": 36
+      },
+      {
+        "name": "self_heal",
+        "bytes": 79,
+        "estimatedTokens": 20
+      },
+      {
+        "name": "show_board",
+        "bytes": 140,
+        "estimatedTokens": 35
+      },
+      {
+        "name": "smartgrep",
+        "bytes": 167,
+        "estimatedTokens": 42
+      },
+      {
+        "name": "status",
+        "bytes": 33,
+        "estimatedTokens": 9
+      },
+      {
+        "name": "tag_team",
+        "bytes": 251,
+        "estimatedTokens": 63
+      },
+      {
+        "name": "task_control",
+        "bytes": 283,
+        "estimatedTokens": 71
+      },
+      {
+        "name": "task_orchestrate",
+        "bytes": 160,
+        "estimatedTokens": 40
+      },
+      {
+        "name": "thread",
+        "bytes": 378,
+        "estimatedTokens": 95
+      },
+      {
+        "name": "timeline",
+        "bytes": 237,
+        "estimatedTokens": 60
+      },
+      {
+        "name": "vote",
+        "bytes": 224,
+        "estimatedTokens": 56
+      },
+      {
+        "name": "web",
+        "bytes": 835,
+        "estimatedTokens": 209
+      }
+    ]
+  },
+  "descriptionText": {
+    "bytes": 16122,
+    "estimatedTokens": 4031,
+    "lines": [
+      {
+        "name": "addagent",
+        "bytes": 1127,
+        "estimatedTokens": 282
+      },
+      {
+        "name": "astquery",
+        "bytes": 349,
+        "estimatedTokens": 88
+      },
+      {
+        "name": "batchread",
+        "bytes": 242,
+        "estimatedTokens": 61
+      },
+      {
+        "name": "check",
+        "bytes": 143,
+        "estimatedTokens": 36
+      },
+      {
+        "name": "checkpoint",
+        "bytes": 62,
+        "estimatedTokens": 16
+      },
+      {
+        "name": "codestate",
+        "bytes": 132,
+        "estimatedTokens": 33
+      },
+      {
+        "name": "dashboard",
+        "bytes": 97,
+        "estimatedTokens": 25
+      },
+      {
+        "name": "depmap",
+        "bytes": 427,
+        "estimatedTokens": 107
+      },
+      {
+        "name": "directresponse",
+        "bytes": 175,
+        "estimatedTokens": 44
+      },
+      {
+        "name": "discussion",
+        "bytes": 376,
+        "estimatedTokens": 94
+      },
+      {
+        "name": "divide",
+        "bytes": 415,
+        "estimatedTokens": 104
+      },
+      {
+        "name": "evaluationreport",
+        "bytes": 673,
+        "estimatedTokens": 169
+      },
+      {
+        "name": "evidence",
+        "bytes": 457,
+        "estimatedTokens": 115
+      },
+      {
+        "name": "fasttrack",
+        "bytes": 220,
+        "estimatedTokens": 55
+      },
+      {
+        "name": "gitdiff",
+        "bytes": 438,
+        "estimatedTokens": 110
+      },
+      {
+        "name": "goal",
+        "bytes": 1510,
+        "estimatedTokens": 378
+      },
+      {
+        "name": "handoff",
+        "bytes": 1008,
+        "estimatedTokens": 252
+      },
+      {
+        "name": "health",
+        "bytes": 195,
+        "estimatedTokens": 49
+      },
+      {
+        "name": "help",
+        "bytes": 88,
+        "estimatedTokens": 22
+      },
+      {
+        "name": "image_route",
+        "bytes": 108,
+        "estimatedTokens": 27
+      },
+      {
+        "name": "imagegen",
+        "bytes": 111,
+        "estimatedTokens": 28
+      },
+      {
+        "name": "kick",
+        "bytes": 740,
+        "estimatedTokens": 185
+      },
+      {
+        "name": "moa",
+        "bytes": 80,
+        "estimatedTokens": 20
+      },
+      {
+        "name": "override",
+        "bytes": 595,
+        "estimatedTokens": 149
+      },
+      {
+        "name": "panic",
+        "bytes": 413,
+        "estimatedTokens": 104
+      },
+      {
+        "name": "pause",
+        "bytes": 323,
+        "estimatedTokens": 81
+      },
+      {
+        "name": "projectmap",
+        "bytes": 245,
+        "estimatedTokens": 62
+      },
+      {
+        "name": "propose",
+        "bytes": 286,
+        "estimatedTokens": 72
+      },
+      {
+        "name": "qualityreport",
+        "bytes": 284,
+        "estimatedTokens": 71
+      },
+      {
+        "name": "readsymbol",
+        "bytes": 482,
+        "estimatedTokens": 121
+      },
+      {
+        "name": "record",
+        "bytes": 496,
+        "estimatedTokens": 124
+      },
+      {
+        "name": "report",
+        "bytes": 287,
+        "estimatedTokens": 72
+      },
+      {
+        "name": "resume",
+        "bytes": 173,
+        "estimatedTokens": 44
+      },
+      {
+        "name": "review",
+        "bytes": 78,
+        "estimatedTokens": 20
+      },
+      {
+        "name": "self_heal",
+        "bytes": 51,
+        "estimatedTokens": 13
+      },
+      {
+        "name": "show_board",
+        "bytes": 180,
+        "estimatedTokens": 45
+      },
+      {
+        "name": "smartgrep",
+        "bytes": 315,
+        "estimatedTokens": 79
+      },
+      {
+        "name": "status",
+        "bytes": 73,
+        "estimatedTokens": 19
+      },
+      {
+        "name": "tag_team",
+        "bytes": 261,
+        "estimatedTokens": 66
+      },
+      {
+        "name": "task_control",
+        "bytes": 556,
+        "estimatedTokens": 139
+      },
+      {
+        "name": "task_orchestrate",
+        "bytes": 81,
+        "estimatedTokens": 21
+      },
+      {
+        "name": "thread",
+        "bytes": 849,
+        "estimatedTokens": 213
+      },
+      {
+        "name": "timeline",
+        "bytes": 424,
+        "estimatedTokens": 106
+      },
+      {
+        "name": "vote",
+        "bytes": 241,
+        "estimatedTokens": 61
+      },
+      {
+        "name": "web",
+        "bytes": 256,
+        "estimatedTokens": 64
+      }
+    ]
+  },
+  "concordance": {
+    "bytes": 881,
+    "lines": 10,
+    "estimatedTokens": 221
+  },
+  "sessionDigest": {
+    "composition": [
+      "goal digest",
+      "top-10 importance-weighted records",
+      "handoffs"
+    ],
+    "emptyStateBytes": 0,
+    "note": "Grows with live session state; the empty scratch state is the recorded floor, not a published prompt size."
+  },
+  "i18n": {
+    "file": "src/i18n/en.json",
+    "bytes": 52245,
+    "contextWeightBytes": 0,
+    "note": "Runtime lookup table compiled into the bundle; never injected into the model prompt."
+  },
+  "registeredSkills": {
+    "count": 16,
+    "lines": [
+      {
+        "name": "tawassul-goal-review",
+        "bytes": 94,
+        "estimatedTokens": 24
+      },
+      {
+        "name": "tawassul-handoff-triage",
+        "bytes": 100,
+        "estimatedTokens": 25
+      },
+      {
+        "name": "tawassul-context-continue",
+        "bytes": 91,
+        "estimatedTokens": 23
+      },
+      {
+        "name": "tawassul-integration-engineer",
+        "bytes": 91,
+        "estimatedTokens": 23
+      },
+      {
+        "name": "tawassul-adversarial-review",
+        "bytes": 123,
+        "estimatedTokens": 31
+      },
+      {
+        "name": "tawassul-enrich-task",
+        "bytes": 121,
+        "estimatedTokens": 31
+      },
+      {
+        "name": "tawassul-step-back",
+        "bytes": 107,
+        "estimatedTokens": 27
+      },
+      {
+        "name": "tawassul-diagnosing-bugs",
+        "bytes": 118,
+        "estimatedTokens": 30
+      },
+      {
+        "name": "tawassul-verification-planning",
+        "bytes": 115,
+        "estimatedTokens": 29
+      },
+      {
+        "name": "tawassul-code-explorer",
+        "bytes": 125,
+        "estimatedTokens": 32
+      },
+      {
+        "name": "tawassul-incident-response",
+        "bytes": 110,
+        "estimatedTokens": 28
+      },
+      {
+        "name": "tawassul-to-tickets",
+        "bytes": 126,
+        "estimatedTokens": 32
+      },
+      {
+        "name": "tawassul-retro",
+        "bytes": 88,
+        "estimatedTokens": 22
+      },
+      {
+        "name": "tawassul-writing-for-agents",
+        "bytes": 119,
+        "estimatedTokens": 30
+      },
+      {
+        "name": "tawassul-codebase-design",
+        "bytes": 106,
+        "estimatedTokens": 27
+      },
+      {
+        "name": "tawassul-interface-design",
+        "bytes": 114,
+        "estimatedTokens": 29
+      }
+    ],
+    "totalBytes": 1748,
+    "estimatedTokens": 437,
+    "note": "One description-text line per plugin-registered skill; a body loads only when the skill is invoked."
+  }
+}

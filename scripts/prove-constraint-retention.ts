@@ -125,9 +125,16 @@ try {
   assert(status.ready, `the isolated boot completes init (${status.error?.message ?? "ready"})`);
   const tools = (hooks.tool ?? {}) as Record<string, ToolDefinition>;
   const measured = measureDescriptionText(tools);
+  const baselineNames = new Set(baseline.descriptionText.lines.map((line) => line.name));
+  const measuredBaseline = measured.lines.filter((line) => baselineNames.has(line.name));
   assert(
-    measured.lines.length === baseline.descriptionText.lines.length,
-    `the live surface matches the baseline tool count (${measured.lines.length}/${baseline.descriptionText.lines.length})`,
+    measuredBaseline.length === baseline.descriptionText.lines.length,
+    `the live surface matches the baseline tool count (${measuredBaseline.length}/${baseline.descriptionText.lines.length})`,
+  );
+  const newTools = measured.lines.filter((line) => !baselineNames.has(line.name));
+  assert(
+    newTools.every((line) => line.name === "tag_team"),
+    `a tool added after the frozen baseline is carried explicitly (${newTools.map((line) => line.name).join(", ")})`,
   );
 
   const slimmed = measured.lines

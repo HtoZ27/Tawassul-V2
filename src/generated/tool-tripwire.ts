@@ -1,2 +1,2 @@
-export const TOOL_NAME_SET_HASH = "1c1f4d27508a7a3f6f3b50d1e10f8ae0cf8801c7ce3d73df9cd29783ee7c3bb2";
-export const TOOL_COUNT = 44;
+export const TOOL_NAME_SET_HASH = "db0a68eb420816bff1bf35833cebcb1c6f1e9b82f4a934b3dfbc0e1a16d5fd76";
+export const TOOL_COUNT = 45;

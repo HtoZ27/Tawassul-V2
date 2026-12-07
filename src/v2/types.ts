@@ -55,6 +55,7 @@ export type V2SessionEvent = {
   prompt?: unknown;
   messages?: Array<Record<string, unknown>>;
   system?: Array<Record<string, unknown>>;
+  result?: unknown;
   delivery?: unknown;
 };
 
@@ -65,18 +66,35 @@ export type V2SessionFile = {
   name: string;
 };
 
+export type V2SessionModel = {
+  id: string;
+  providerID: string;
+  variant?: string;
+};
+
+export type V2SessionPermission = {
+  action: string;
+  resource: string;
+  effect: "allow" | "deny" | "ask";
+};
+
 export type V2SessionCreateInput = {
   title?: string;
+  parentID?: string;
   agent?: string;
   model?: { providerID: string; id: string };
   location?: unknown;
   metadata?: Record<string, unknown>;
+  permissions?: V2SessionPermission[];
 };
 
 export type V2SessionInfo = {
   id: string;
   parentID?: string | null;
   agent?: string | null;
+  model?: V2SessionModel | null;
+  metadata?: Record<string, unknown> | null;
+  permissions?: V2SessionPermission[] | null;
   cost?: number | null;
   tokens?: {
     input?: number;
@@ -103,6 +121,7 @@ export type V2Session = {
   get: (input: { sessionID: string }) => Promise<V2SessionInfo>;
   update: (input: { sessionID: string; archived?: boolean }) => Promise<void>;
   list: (input?: V2SessionListInput) => Promise<V2SessionList>;
+  switchAgent: (input: { sessionID: string; agent: string }) => Promise<void>;
   switchModel: (input: {
     sessionID: string;
     model: { id: string; providerID: string; variant?: string };
@@ -116,6 +135,7 @@ export type V2Session = {
   }) => Promise<unknown>;
   synthetic?: (input: { sessionID: string; text: string; description?: string }) => Promise<unknown>;
   interrupt: (input: { sessionID: string; resume?: boolean }) => Promise<unknown>;
+  compact: (input: { sessionID: string }) => Promise<unknown>;
   context: (input: { sessionID: string }) => Promise<Array<Record<string, unknown>>>;
   wait: (input: { sessionID: string }) => Promise<unknown>;
   hook: ModelHooks<SessionHooks>;

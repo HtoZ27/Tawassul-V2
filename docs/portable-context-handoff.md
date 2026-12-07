@@ -254,20 +254,20 @@ sharing persistent pack state with read-only roles.
 | `src/services/context-pack/{types,accounting,select,render,store,claim,hook,outbound,lock,index}.ts` | Ten new modules |
 | `src/tools/thread.ts` and `src/tools/index.ts` | `list`, `read`, `continue`, `pack`, `revoke`; `continue` runs the transfer through the bridge |
 | `src/v2/session-bridge.ts` | One active bridge over `ctx.session` and `ctx.model.list`; installed at setup, cleared at cleanup |
-| `src/tool-names.ts` | 44th tool (`task_control`) |
+| `src/tool-names.ts` | 44th and 45th tools (`task_control`, `tag_team`) |
 | `src/utils/permission-rules.ts:44` and `src/scripts/gen-opencode-config.ts:358` | The permission key is derived automatically from `TAWASSUL_TOOL_NAMES`; no separate literal |
 | `src/tools/handoff.ts:750` | Build the pack and preview 2KB in `entry.context`; `attachPackToHandoff` writes through `createPack`, which takes the pack lock |
 | `src/hooks/message-updated.ts:340` | Pack activation and checkpoint-bullet suppression; no message write |
 | `src/v2/setup.ts:283,367,562,575` | Failure and compaction events, bridge install plus warm-up, unconditional context hook (chat bridge then injection), retry veto |
 | `src/v2/event-adapter.ts` | Translate `session.step.failed` and `session.compaction.ended` |
-| `src/v2/types.ts:61` | Widen `V2Session`: `create`, `prompt({ sessionID, text, files?, delivery? })`, `context({ sessionID })`, `wait({ sessionID })`, `model.list()`. No `synthetic`, `export`, `import`, `fork`, `switchModel`, `switchAgent` |
+| `src/v2/types.ts:61` | Widen `V2Session`: `create`, `prompt({ sessionID, text, files?, delivery? })`, `context({ sessionID })`, `wait({ sessionID })`, `model.list()`, and later `switchAgent`, `switchModel`, `compact`, `interrupt` for Tag-Team. No `synthetic`, `export`, `import`, `fork` |
 | `src/context/types.ts:36` | `contextPackId`, `contextPackDigest`, `contextPackActivatedAt`, `parentID` |
 | `src/context/config-schema.ts:100` and `src/context/types.ts:134` | `innovations.contextHandoff.enabled` |
 | `src/context/constants.ts:7` | No `STATE_VERSION` bump (stays 5); the four pack fields are additive and optional |
 | `src/validation.ts:91` | `.optional()` for the new fields, otherwise `safeParse` strips them silently |
 | `src/bootstrap/{tool-registry,service-factory,plugin-init}.ts` | Registration; `plugin-init` remembers the loaded config for the runtime kill switch |
 | `scripts/release-smoke.sh:124,146,177,178,193,197,199`, `scripts/prove-e27.ts:40`, `scripts/prove-independence-boot.ts:144`, `scripts/prove-global-boot.ts:224,225,267,268,292,293,313` | Tool count 42 to 43. Sixteen lines across four files, not eleven |
-| `scripts/gate-manifest.json` | <!-- generated:proof-steps -->195<!-- /generated --> proofs-stage steps; <!-- generated:proof-files -->198<!-- /generated --> proof files across the three stages |
+| `scripts/gate-manifest.json` | <!-- generated:proof-steps -->196<!-- /generated --> proofs-stage steps; <!-- generated:proof-files -->199<!-- /generated --> proof files across the three stages |
 | `package.json`, `ISSUES.md`, `.opencode/feature-index.json` | Scripts, issue record, index |
 
 ---
@@ -440,9 +440,9 @@ or suggest a model. Choosing the model belongs to the owner.
 - Tool-count sites: 16 lines across four files, not eleven.
 - `instructions.entry` cap is 262144 bytes; 64KB is internal policy.
 - `atomicWriteFile` does a directory fsync at `src/infra/disk-utils.ts:58`.
-- `export`, `import`, and `fork` are not on `ctx.session`; `switchModel` and
-  `switchAgent` are (`SessionDomain` picks both). Do not widen `V2Session` with
-  the absent methods.
+- `export`, `import`, and `fork` are not on `ctx.session`; `switchModel`,
+  `switchAgent`, `compact`, and `interrupt` are (`SessionDomain` picks all four).
+  Do not widen `V2Session` with the absent methods.
 - `wait` takes `{ sessionID }`, not a bare id (`Expected object` otherwise).
 
 ### Implementation anchors (final, 2026-10-30)

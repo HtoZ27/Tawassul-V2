@@ -5,18 +5,18 @@
   "phase": "orientation channel: roster trigger in the help description and output, funded by description trims",
   "recordedDuring": "orientation-basic: the help description carries the roster rule at 88 B, the help output gains a roster line, and twenty-four redundant phrases were trimmed across eleven budgeted tool descriptions to fund the new skill entry. Measured on the working tree at HEAD, booting initPlugin from src in an isolated XDG root.",
   "method": "initPlugin from src, wait for readiness, collectToolSchemas(hooks.tool), measureSchemaPayload and measureDescriptionText; this is the same buildToolJsonSchema path the tool.definition hook uses, so the number matches the payload the host receives. The per-tool ledger lists every tool's schema and description bytes, and both arrays sum to the recorded totals.",
-  "toolCount": 44,
-  "toolNameSetHash": "1c1f4d27508a7a3f6f3b50d1e10f8ae0cf8801c7ce3d73df9cd29783ee7c3bb2",
+  "toolCount": 45,
+  "toolNameSetHash": "db0a68eb420816bff1bf35833cebcb1c6f1e9b82f4a934b3dfbc0e1a16d5fd76",
   "schemaPayload": {
-    "bytes": 19548,
-    "estimatedTokens": 4887
+    "bytes": 19949,
+    "estimatedTokens": 4988
   },
   "schemaPreCut": {
     "bytes": 24740,
     "estimatedTokens": 6185
   },
-  "descriptionBytes": 15861,
-  "revised": "2026-11-21: the goal delete line lost the owner restriction (25 B); goal 1510 B, total 15807 B. 2026-12-05: the provider-availability wording in the addagent description grew it by 54 B; addagent 1127 B, total 15861 B. 2026-12-05: the model alias list traded gemini for inkling (+1 B); total 15862 B.",
+  "descriptionBytes": 16122,
+  "revised": "2026-11-21: the goal delete line lost the owner restriction (25 B); goal 1510 B, total 15807 B. 2026-12-05: the provider-availability wording in the addagent description grew it by 54 B; addagent 1127 B, total 15861 B. 2026-12-05: the model alias list traded gemini for inkling (+1 B); total 15862 B. 2026-12-07: task_control gained switchAgent/restore (schema 368 -> 597 B; description stays at 556 B), and TAG_TEAM adds the 45th tool (schema 449 B, description 261 B). Goal field descriptions were tightened to fund the new tool. schema total 19949 B (<= 20000), description total 16122 B (<= 16213).",
   "schemaLines": [
     {
       "name": "addagent",
@@ -95,8 +95,8 @@
     },
     {
       "name": "goal",
-      "bytes": 2799,
-      "estimatedTokens": 700
+      "bytes": 2522,
+      "estimatedTokens": 631
     },
     {
       "name": "handoff",
@@ -209,9 +209,14 @@
       "estimatedTokens": 9
     },
     {
+      "name": "tag_team",
+      "bytes": 449,
+      "estimatedTokens": 113
+    },
+    {
       "name": "task_control",
-      "bytes": 368,
-      "estimatedTokens": 92
+      "bytes": 597,
+      "estimatedTokens": 150
     },
     {
       "name": "task_orchestrate",
@@ -429,6 +434,11 @@
       "name": "status",
       "bytes": 73,
       "estimatedTokens": 19
+    },
+    {
+      "name": "tag_team",
+      "bytes": 261,
+      "estimatedTokens": 66
     },
     {
       "name": "task_control",

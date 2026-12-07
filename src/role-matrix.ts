@@ -5,6 +5,8 @@ const ALL_TAWASSUL_TOOLS = new Set(TAWASSUL_TOOL_NAMES);
 
 const DISPATCH_TOOLS = new Set(["moa", "task_orchestrate", "fasttrack"]);
 
+const TAWA_ONLY_TOOLS = new Set(["tag_team"]);
+
 const READ_ONLY_TOOLS = new Set([
   "readsymbol",
   "batchread",
@@ -34,7 +36,9 @@ const DISCUSSION_TOOLS = new Set(["discussion", "propose", "vote", "divide", "ev
 const VERIFY_TOOLS = new Set([...READ_ONLY_TOOLS, "check", "web"]);
 
 const STANDARD_TOOLS = new Set(
-  [...ALL_TAWASSUL_TOOLS].filter((t) => !MANAGEMENT_TOOLS.has(t) && !DISPATCH_TOOLS.has(t)),
+  [...ALL_TAWASSUL_TOOLS].filter(
+    (t) => !MANAGEMENT_TOOLS.has(t) && !DISPATCH_TOOLS.has(t) && !TAWA_ONLY_TOOLS.has(t),
+  ),
 );
 
 const DOC_TOOLS = new Set([...READ_ONLY_TOOLS, "help", "status"]);

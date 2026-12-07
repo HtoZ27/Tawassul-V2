@@ -237,6 +237,7 @@ const CONCORDANCE_EXEMPT: ReadonlySet<string> = new Set([
   "self_heal",
   "smartgrep",
   "status",
+  "tag_team",
   "task_control",
   "task_orchestrate",
   "thread",

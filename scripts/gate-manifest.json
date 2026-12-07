@@ -1103,6 +1103,13 @@
       ]
     },
     {
+      "name": "tag-team",
+      "cmd": [
+        "bun",
+        "scripts/prove-tag-team.ts"
+      ]
+    },
+    {
       "name": "task-control",
       "cmd": [
         "bun",

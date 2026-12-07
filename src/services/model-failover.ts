@@ -28,6 +28,8 @@ export const DEFAULT_COOLDOWN_MS = 750;
 export const MAX_COOLDOWN_MS = 60_000;
 export const MAX_SWITCHES_CAP = 20;
 export const FAILOVER_CLAIM_TTL_MS = 5 * 60_000;
+export const FAILOVER_ORIGIN_TTL_MS = 30 * 60_000;
+export const MAX_TRACKED_ORIGINS = 200;
 const MAX_TRACKED_SESSIONS = 500;
 
 type SessionState = {
@@ -36,10 +38,51 @@ type SessionState = {
   tried: Map<string, number>;
 };
 
+export type FailoverOrigin = {
+  agent: string;
+  model: FailoverTarget;
+};
+
+type OriginState = {
+  origin: FailoverOrigin;
+  at: number;
+};
+
 const _sessions = new Map<string, SessionState>();
+const _origins = new Map<string, OriginState>();
 
 export function resetFailoverState(): void {
   _sessions.clear();
+  _origins.clear();
+}
+
+export function recordFailoverOrigin(
+  sessionID: string,
+  origin: FailoverOrigin,
+  now = Date.now(),
+): void {
+  if (!sessionID) return;
+  const agent = typeof origin.agent === "string" ? origin.agent.trim() : "";
+  const model = parseModelTarget(origin.model);
+  if (!agent || !model) return;
+  const existing = _origins.get(sessionID);
+  if (existing && now - existing.at <= FAILOVER_ORIGIN_TTL_MS) return;
+  _origins.delete(sessionID);
+  _origins.set(sessionID, { origin: { agent, model }, at: now });
+  if (_origins.size > MAX_TRACKED_ORIGINS) {
+    const oldest = _origins.keys().next().value;
+    if (oldest !== undefined && oldest !== sessionID) _origins.delete(oldest);
+  }
+}
+
+export function getFailoverOrigin(sessionID: string, now = Date.now()): FailoverOrigin | undefined {
+  const entry = _origins.get(sessionID);
+  if (!entry) return undefined;
+  if (now - entry.at > FAILOVER_ORIGIN_TTL_MS) {
+    _origins.delete(sessionID);
+    return undefined;
+  }
+  return { agent: entry.origin.agent, model: { ...entry.origin.model } };
 }
 
 export function failoverSwitchCount(sessionID: string): number {

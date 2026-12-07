@@ -235,6 +235,7 @@ const ROLE_SNAPSHOT: Record<string, string[]> = {
     "show_board",
     "smartgrep",
     "status",
+    "tag_team",
     "task_control",
     "task_orchestrate",
     "thread",

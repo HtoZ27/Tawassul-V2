@@ -106,7 +106,7 @@ try {
   assert(stats.reads === 0 && stats.writes === 0 && stats.probes === 0, "the disabled probe performs zero reads, writes and probes");
   assert(entry.ownerPid === undefined && entry.runState === undefined, "the disabled probe leaves the handoff untouched");
   assert(TAWASSUL_TOOL_NAMES.length === TOOL_COUNT, "the advertised tool surface still matches the tripwire");
-  assert(TAWASSUL_TOOL_NAMES.length === 44, "the disabled probe keeps 44 tools registered");
+  assert(TAWASSUL_TOOL_NAMES.length === 45, "the disabled probe keeps 45 tools registered");
   assert(!existsSync(join(ownersDir, "owners.json.tmp")), "no temporary owner file survives the disabled probe");
 
   process.env.TAWASSUL_PROJECT_INDEX = "0";

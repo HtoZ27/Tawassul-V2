@@ -1,3 +1,5 @@
+import type { V2SessionInfo } from "../v2/types.ts";
+
 export type BackgroundItem =
   | { kind: "codemode"; sessionID: string; jobID: string }
   | { kind: "shell"; sessionID: string; shellID: string; command: string }
@@ -73,6 +75,18 @@ export type BackgroundSnapshot = {
 export type BackgroundControl = {
   cancelSubagent: (childSessionID: string) => Promise<void>;
   reviveSubagent: (childSessionID: string, text: string) => Promise<void>;
+  getSessionInfo: (childSessionID: string) => Promise<V2SessionInfo>;
+  interruptChild: (childSessionID: string) => Promise<void>;
+  switchAgentChild: (input: {
+    parentSessionID: string;
+    childSessionID: string;
+    agent: string;
+  }) => Promise<void>;
+  switchModelChild: (input: {
+    childSessionID: string;
+    model: { id: string; providerID: string; variant?: string };
+  }) => Promise<void>;
+  resumeChild: (childSessionID: string, text: string) => Promise<void>;
 };
 
 export const BACKGROUND_SNAPSHOT_TTL_MS = 10 * 60_000;

@@ -65,6 +65,10 @@ async function main(): Promise<void> {
     modelList: async () => ({ data: [] }),
     get: async () => ({ id: "ses-successor" }),
     list: async () => ({ data: [] }),
+    switchAgent: async () => undefined,
+    switchModel: async () => undefined,
+    compact: async () => undefined,
+    interrupt: async () => undefined,
   };
   assert(!("fork" in bridge), "the bridge has no fork entry");
 

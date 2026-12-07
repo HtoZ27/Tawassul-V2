@@ -1,6 +1,6 @@
 # Tools
 
-Tawassul registers 44 tools. They are grouped below by what they are for. Every
+Tawassul registers 45 tools. They are grouped below by what they are for. Every
 tool is subject to the permission guard: a denied call returns an error and
 performs no partial work.
 
@@ -15,7 +15,8 @@ performs no partial work.
 | `override` | Redirect, cancel, force-complete, or reroute a handoff |
 | `moa` | Run a task through several agents and combine their results |
 | `divide` | Split agreed tasks after a discussion reaches consensus |
-| `task_control` | Inspect, cancel, or revive background child work |
+| `task_control` | Inspect, cancel, or revive background work; rescue a stranded child |
+| `tag_team` | Run a Tag-Team chain of derived agent variants: start, status, steer, stop |
 
 ## Team management
 

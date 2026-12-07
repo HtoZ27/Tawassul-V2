@@ -12,7 +12,7 @@ src/index.ts                 plugin entry: id, server init, v2 setup
   src/bootstrap/             startup order, service factory, tool and hook wiring
   src/context/               per-workspace state: config, agents, models, ledger
   src/services/              domain logic: goals, handoffs, context packs, health
-  src/tools/                 the 44-tool surface
+  src/tools/                 the 45-tool surface
   src/hooks/                 guards that run before a tool effect
   src/utils/                 paths, atomic writes, logging, validation
 ```

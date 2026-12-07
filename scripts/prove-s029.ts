@@ -292,7 +292,17 @@ function runLoggerChild(extraEnv: Record<string, string>, dropKeys: string[] = [
           ),
         );
         assert(derivedKick.includes("Removed"), "the derived variant is kicked");
-        assert(resolveRole(dynamicTag) === null, "kick unregisters the dynamic role");
+        const afterDerivedKick = JSON.parse(readFileSync(jsonPath, "utf-8")) as {
+          agent?: Record<string, unknown>;
+        };
+        assert(
+          afterDerivedKick.agent?.[dynamicTag] === undefined,
+          "kick removes the derived variant from opencode.json",
+        );
+        assert(
+          resolveRole(dynamicTag) === "dev",
+          "a role-prefixed name still resolves by shape after kick",
+        );
       } finally {
         if (previousModels === undefined) delete process.env.TAWASSUL_MODELS_JSON;
         else process.env.TAWASSUL_MODELS_JSON = previousModels;
