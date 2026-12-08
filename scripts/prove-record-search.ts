@@ -364,6 +364,25 @@ async function main(): Promise<void> {
       (discCapped.merged.discussions ?? []).some((d) => (d as { id?: string }).id === "D-160"),
       "the merge keeps the newest discussions",
     );
+    const duplicateCopies: unknown[] = [];
+    for (let i = 0; i < 60; i += 1) {
+      duplicateCopies.push(discussion(`D-9${String(i).padStart(2, "0")}`, "2026-10-29T02:00:00.000Z"));
+    }
+    const distinctOlder: unknown[] = [];
+    for (let i = 1; i <= 4; i += 1) {
+      distinctOlder.push(discussion(`D-8${String(i).padStart(2, "0")}`, `2026-10-29T01:0${i}:00.000Z`));
+    }
+    const duplicateState = {
+      ...discBase,
+      discussions: [...duplicateCopies, ...distinctOlder],
+      discussionSeq: 300,
+    } as StateData;
+    const deduped = mergeFullScope(duplicateState, discBase, "ses_merge");
+    eq(deduped.merged.discussions?.length, 5, "duplicate copies do not crowd out distinct discussions");
+    assert(
+      (deduped.merged.discussions ?? []).some((d) => (d as { id?: string }).id === "D-801"),
+      "an older distinct discussion survives the content dedupe",
+    );
 
     const replayBlock: RecordEntry[] = [];
     for (let i = 0; i < 34; i += 1) {

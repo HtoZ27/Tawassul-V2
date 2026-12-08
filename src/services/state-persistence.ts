@@ -24,6 +24,7 @@ function normalizeMapKeys<T>(obj: Record<string, T>): Record<string, T> {
 }
 import type { Discussion } from "../discussion/discussion.ts";
 import type { EvidencedDiscussion } from "../discussion/evidence-types.ts";
+import { trimDiscussions } from "../discussion/discussion-trim.ts";
 
 const MAX_PERSISTED_DISCUSSIONS = 50;
 
@@ -378,13 +379,10 @@ export function mergeFullScope(
   
   const records = [...unionById(live.records ?? [], disk.records ?? [], ts)];
   const handoffs = [...unionById(live.handoffs ?? [], disk.handoffs ?? [], ts)];
-  const discussions = [
-    ...unionById((live.discussions ?? []) as Mergeable[], (disk.discussions ?? []) as Mergeable[], upd),
-  ];
-  if (discussions.length > MAX_PERSISTED_DISCUSSIONS) {
-    discussions.sort((a, b) => upd(b).localeCompare(upd(a)));
-    discussions.length = MAX_PERSISTED_DISCUSSIONS;
-  }
+  const discussions = trimDiscussions(
+    [...unionById((live.discussions ?? []) as Mergeable[], (disk.discussions ?? []) as Mergeable[], upd)],
+    MAX_PERSISTED_DISCUSSIONS,
+  );
 
   const merged: StateData = {
     records,

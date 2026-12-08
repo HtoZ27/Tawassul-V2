@@ -11,6 +11,7 @@ import type {
 } from "./discussion.ts";
 
 import { MAX_SOLUTION_LENGTH, MAX_PARTICIPANTS_PER_DISCUSSION, InputValidationError } from "./discussion.ts";
+import { trimDiscussions } from "./discussion-trim.ts";
 
 import { normalizeName } from "../utils/name-utils.ts";
 import {
@@ -115,12 +116,7 @@ export class DiscussionManager {
     }
     this.voteDeadlines.clear();
     this.discussions.clear();
-    const restored =
-      discussions.length > DiscussionManager.MAX_DISCUSSIONS
-        ? [...discussions]
-            .sort((a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")))
-            .slice(0, DiscussionManager.MAX_DISCUSSIONS)
-        : discussions;
+    const restored = trimDiscussions(discussions, DiscussionManager.MAX_DISCUSSIONS);
     for (const d of restored) {
       this.discussions.set(d.id, d);
     }
