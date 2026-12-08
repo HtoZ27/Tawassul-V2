@@ -87,7 +87,9 @@ export type TagTeamChain = {
   compactions: TagTeamCompactionRecord[];
   hooks?: TagTeamHooks;
   backgroundQuietVersion?: number;
+  backgroundQuietAt?: number;
   backgroundTimedOut?: boolean;
+  backgroundTimedOutVersion?: number;
   createdAt: number;
   updatedAt: number;
 };

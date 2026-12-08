@@ -442,7 +442,12 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
   }
 
   async function drainBackground(chain: TagTeamChain): Promise<TagTeamTerminalEvent | null> {
-    if (chain.backgroundTimedOut) return null;
+    if (chain.backgroundTimedOut) {
+      const abandoned = backgroundState(chain);
+      if (!abandoned.ownerRunning && abandoned.version === chain.backgroundTimedOutVersion) return null;
+      chain.backgroundTimedOut = false;
+      chain.backgroundTimedOutVersion = undefined;
+    }
     const startedAt = wall();
     const initialRuns = backgroundState(chain).ownerRuns;
     for (;;) {
@@ -453,10 +458,12 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
       if (view.ownerRuns > initialRuns && view.ownerOutcome && !view.ownerRunning && view.liveDescendants === 0) {
         if (view.ownerOutcome.kind === "interrupted") {
           chain.backgroundQuietVersion = view.version;
+          chain.backgroundQuietAt = current;
           return { kind: "interrupted" };
         }
         if (view.ownerOutcome.kind === "failed" && current - view.ownerUpdatedAt >= backgroundFailureGraceMs) {
           chain.backgroundQuietVersion = view.version;
+          chain.backgroundQuietAt = current;
           return { kind: "failed", error: view.ownerError };
         }
       }
@@ -467,16 +474,20 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
       if (!view.ownerRunning && !failedOwnerFresh && view.liveDescendants === 0) {
         if (!tagTeamHasDescendants(chain)) {
           chain.backgroundQuietVersion = view.version;
+          chain.backgroundQuietAt = current;
           return null;
         }
         if (chain.backgroundQuietVersion === view.version) return null;
-        if (current - view.lastEventAt >= backgroundGraceMs) {
+        const descendantSinceQuiet = view.lastDescendantAt > (chain.backgroundQuietAt ?? 0);
+        if (!descendantSinceQuiet || current - view.lastEventAt >= backgroundGraceMs) {
           chain.backgroundQuietVersion = view.version;
+          chain.backgroundQuietAt = current;
           return null;
         }
       }
       if (current - startedAt >= backgroundTimeoutMs) {
         chain.backgroundTimedOut = true;
+        chain.backgroundTimedOutVersion = view.version;
         logger.warn(
           `[tawassul] tag-team ${chain.id} released the background gate after ${backgroundTimeoutMs} ms with ${view.liveDescendants} descendant session(s) live.`,
         );

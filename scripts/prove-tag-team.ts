@@ -35,6 +35,7 @@ import {
   resetTagTeamState,
   runningChainCount,
   tagTeamActivityPath,
+  tagTeamBackgroundState,
 } from "../src/services/tag-team/state.ts";
 import {
   chainCompactionSummary,
@@ -1483,6 +1484,109 @@ async function main(): Promise<void> {
     );
     assert(sink.notices.length === 1, "the timed-out gate releases one final notice");
     assert(h.prompts.length === 1, "the timed-out hop is not re-prompted");
+  }
+
+  resetTagTeamState();
+  resetSessionOwnership();
+  markTagTeamBootReady();
+  {
+    const h = harness("ses-child-timeout-chain");
+    const sink = newSink();
+    const rt = runtimeFor(h, { backgroundTimeoutMs: 200, backgroundGraceMs: 10, backgroundPollMs: 5 });
+    h.state.onPrompt = (index) => {
+      rt.noteLifecycleEvent(
+        createdEvent(index === 0 ? "ses-bg-timeout-one" : "ses-bg-timeout-two", h.childSessionID),
+      );
+      rt.noteLifecycleEvent(terminalEvent(h.childSessionID, "succeeded"));
+    };
+    await rt.start(
+      startInput("ses-timeout-chain", [proofHop("dev-a"), proofHop("tester-a")], hooksFor(sink)),
+    );
+    await until(() => h.prompts.length === 2, "the timed-out first hop to advance", 3_000);
+    await delay(50);
+    assert(
+      rt.getChainForParent("ses-timeout-chain")?.state === "running",
+      "a new descendant re-arms the gate after a timeout",
+    );
+    assert(sink.notices.length === 0, "no report is sent while the new descendant lives");
+    rt.noteLifecycleEvent(terminalEvent("ses-bg-timeout-two", "succeeded"));
+    await until(
+      () => rt.getChainForParent("ses-timeout-chain")?.state === "completed",
+      "the re-armed chain to complete",
+      3_000,
+    );
+    assert(sink.notices.length === 1, "the re-armed gate sends one final notice");
+  }
+
+  resetTagTeamState();
+  resetSessionOwnership();
+  markTagTeamBootReady();
+  {
+    const h = harness("ses-child-stale-active");
+    const sink = newSink();
+    const rt = runtimeFor(h);
+    h.state.onPrompt = (index) => {
+      if (index === 0) {
+        rt.noteLifecycleEvent(terminalEvent(h.childSessionID, "failed", undefined, "first failure"));
+        return;
+      }
+      if (index === 1) {
+        rt.noteLifecycleEvent(terminalEvent(h.childSessionID, "succeeded"));
+      }
+      if (index === 2) {
+        rt.noteLifecycleEvent(startedEvent(h.childSessionID));
+      }
+    };
+    await rt.start(
+      startInput("ses-stale-active", [proofHop("dev-a", ["dev-b"]), proofHop("tester-a")], hooksFor(sink)),
+    );
+    await until(() => h.prompts.length === 3, "the third hop to run");
+    const chain = rt.getChainForParent("ses-stale-active");
+    assert(chain?.state === "running", "the later hop is running");
+    rt.noteLifecycleEvent(terminalEvent(h.childSessionID, "interrupted"));
+    await delay(10);
+    const state = chain ? tagTeamBackgroundState(chain) : undefined;
+    assert(state?.ownerRunning === true, "a late interrupt from a closed hop leaves the active run live");
+    assert(state?.ownerOutcome === undefined, "the late interrupt does not record a terminal outcome");
+    assert(
+      rt.getChainForParent("ses-stale-active")?.state === "running" && sink.notices.length === 0,
+      "the ignored interrupt sends no report",
+    );
+    rt.noteLifecycleEvent(terminalEvent(h.childSessionID, "succeeded"));
+    await until(
+      () => rt.getChainForParent("ses-stale-active")?.state === "completed",
+      "the active run to complete",
+    );
+    assert(sink.notices.length === 1, "the completed chain sends one final notice");
+  }
+
+  resetTagTeamState();
+  resetSessionOwnership();
+  markTagTeamBootReady();
+  {
+    const h = harness("ses-child-owner-only");
+    const sink = newSink();
+    const rt = runtimeFor(h, { backgroundGraceMs: 300, backgroundPollMs: 5, backgroundTimeoutMs: 3_000 });
+    h.state.onPrompt = (index) => {
+      if (index === 0) {
+        rt.noteLifecycleEvent(createdEvent("ses-bg-owner-only", h.childSessionID));
+      }
+      rt.noteLifecycleEvent(terminalEvent(h.childSessionID, "succeeded"));
+    };
+    await rt.start(
+      startInput("ses-owner-only", [proofHop("dev-a"), proofHop("tester-a")], hooksFor(sink)),
+    );
+    await until(() => h.prompts.length === 1, "the descendant hop to prompt");
+    rt.noteLifecycleEvent(terminalEvent("ses-bg-owner-only", "succeeded"));
+    await until(() => h.prompts.length === 2, "the second hop to start after the grace", 3_000);
+    const startedAt = Date.now();
+    await until(
+      () => rt.getChainForParent("ses-owner-only")?.state === "completed",
+      "the owner-only hop to complete without the descendant grace",
+      150,
+    );
+    assert(Date.now() - startedAt < 150, "the owner-only hop skips the descendant grace");
+    assert(sink.notices.length === 1, "the owner-only chain sends one final notice");
   }
 
   resetTagTeamState();

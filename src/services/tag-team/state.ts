@@ -333,6 +333,21 @@ export function tagTeamHasDescendants(chain: TagTeamChain): boolean {
   return (_descendants.get(chain.id)?.size ?? 0) > 0;
 }
 
+function staleInterruptDecision(
+  chain: TagTeamChain,
+  sessionID: string,
+  now: number,
+): "retry" | "ignore" | "none" {
+  const stale = chain.staleInterrupt;
+  if (!stale) return "none";
+  const age = now - stale.at;
+  if (age < 0 || age > STALE_INTERRUPT_TTL_MS) return "none";
+  if (chain.stopRequested === true || chain.steerTo) return "none";
+  const active = _settlers.get(sessionID);
+  if (active && active.generation === chain.generation && chain.hopIndex === stale.hopIndex) return "retry";
+  return "ignore";
+}
+
 export function noteTagTeamLifecycleEvent(event: unknown, now = Date.now(), wall = Date.now()): boolean {
   const record = rawRecord(event);
   if (!record) return false;
@@ -387,22 +402,28 @@ export function noteTagTeamLifecycleEvent(event: unknown, now = Date.now(), wall
   if (!outcome) return false;
   const directChain = _byChild.get(sessionID) ? _chains.get(_byChild.get(sessionID) as string) : undefined;
   const descendant = descendantOf(sessionID);
+  const staleDecision =
+    outcome === "interrupted" && directChain
+      ? staleInterruptDecision(directChain, sessionID, now)
+      : "none";
   const backgroundChain = directChain ?? descendant?.chain;
   const terminal: TagTeamTerminalEvent =
     outcome === "failed" ? { kind: "failed", error: rawError(record) } : { kind: outcome };
   if (backgroundChain) {
     if (directChain) {
-      const run = ownerRun(sessionID);
-      run.running = false;
-      run.outcome = terminal;
-      run.error = terminal.error;
-      run.updatedAt = wall;
+      if (staleDecision !== "ignore") {
+        const run = ownerRun(sessionID);
+        run.running = false;
+        run.outcome = terminal;
+        run.error = terminal.error;
+        run.updatedAt = wall;
+      }
     } else if (descendant) {
       descendant.node.live = false;
       descendant.node.outcome = terminal;
       descendant.node.updatedAt = wall;
     }
-    bumpBackground(backgroundChain.id, !directChain, wall);
+    if (staleDecision !== "ignore") bumpBackground(backgroundChain.id, !directChain, wall);
     backgroundChain.updatedAt = now;
   }
   const chain = directChain;
