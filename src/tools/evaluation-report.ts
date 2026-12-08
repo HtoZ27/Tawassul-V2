@@ -5,7 +5,14 @@ import { t } from "../translations.ts";
 import { randomUUID } from "node:crypto";
 import type { IssueSeverity, IssueCategory } from "../context/evaluation-report.ts";
 import { mergeEvaluationReports, deduplicateIssues, findCoverageGaps } from "../services/evaluation-utils.ts";
-import { scanToolOutput } from "../hooks/guards/threat_patterns.ts";
+import {
+  renderEvaluationIndex,
+  resolveEvalReportPaths,
+  sanitizeReportTextForConsumption,
+  severityLine,
+  writeEvaluationReportFiles,
+  type EvalReportPaths,
+} from "../services/evaluation-report-files.ts";
 
 const SEVERITIES: IssueSeverity[] = ["critical", "major", "minor", "info"];
 const CATEGORIES: IssueCategory[] = [
@@ -17,20 +24,18 @@ const CATEGORIES: IssueCategory[] = [
   "completeness",
 ];
 
-export function sanitizeReportTextForConsumption(text: string): string {
-  if (!text) return text;
-  const threats = scanToolOutput(text);
-  if (threats.length === 0) return text;
-  let softened = text;
-  const flags: string[] = [];
-  for (const threat of threats) {
-    if (!threat.match || threat.match.length === 0) continue;
-    const marker = `[softened:${threat.pattern}]`;
-    softened = softened.split(threat.match).join(marker);
-    flags.push(`${threat.pattern}(${threat.severity})`);
+function workspaceFor(cctx: ToolContext, ctx: TawassulContext): string | undefined {
+  return cctx.worktree?.trim() || cctx.directory?.trim() || ctx.projectRoot?.trim() || undefined;
+}
+
+function reportPathsFor(cctx: ToolContext, ctx: TawassulContext, featureId: string): EvalReportPaths | null {
+  const workspace = workspaceFor(cctx, ctx);
+  if (!workspace) return null;
+  try {
+    return resolveEvalReportPaths(workspace, featureId);
+  } catch {
+    return null;
   }
-  const body = softened.trim();
-  return `${body.length > 0 ? body : "[content hidden]"}\n\n⚠️ Security alert: the text contained threat patterns and was softened: ${flags.join(", ")}`;
 }
 
 export function buildEvaluationReportTool(ctx: TawassulContext) {
@@ -38,8 +43,8 @@ export function buildEvaluationReportTool(ctx: TawassulContext) {
     description: [
       "Evaluation Report — structured evaluation of a feature.",
       "",
-      "WRITE — Required: featureId, at least one issue with description and recommendation.",
-      'READ-BACK: evaluationreport(get: true, featureId: "my-feature") → all stored rounds for that feature',
+      "WRITE — Required: featureId, at least one issue with description and recommendation. The write returns a receipt plus project-local index and round files.",
+      "READ — evaluationreport(get: true, featureId) returns a compact index; open the round file you need.",
       "",
       "Each issue requires: severity critical|major|minor|info; category security|correctness|performance|usability|maintainability|completeness; description (the problem); recommendation (the fix).",
       "Optional per issue: file, line, relatedRecordIds (array of record/handoff IDs).",
@@ -98,21 +103,21 @@ export function buildEvaluationReportTool(ctx: TawassulContext) {
         if (reports.length === 0) {
           return { output: t("evalEmpty", { feature: feature.name }) };
         }
-        const body = reports
-          .map((r) =>
-            [
-              `**Round ${r.round}** — ${r.metadata?.agent ?? "?"} · ${r.metadata?.timestamp ?? ""}`,
-              r.summary ? `_${r.summary}_` : "",
-              ...(r.issues ?? []).map(
-                (i) =>
-                  `- **${i.severity}** (${i.category}): ${i.description} → ${i.recommendation}${i.file ? ` [${i.file}${i.line ? `:${i.line}` : ""}]` : ""}`,
-              ),
-            ]
-              .filter(Boolean)
-              .join("\n"),
-          )
-          .join("\n\n---\n\n");
-        return { title: t("evalReadTitle", { feature: feature.name, rounds: String(reports.length) }), output: body };
+        const paths = reportPathsFor(cctx, ctx, feature.id);
+        let note = "";
+        if (paths) {
+          const written = await writeEvaluationReportFiles(paths, feature, reports);
+          if (written.failures.length > 0) {
+            note = t("evalFilesWriteFailed", { error: written.failures[0] ?? "unknown" });
+          }
+        } else {
+          note = t("evalFilesUnavailable");
+        }
+        const body = renderEvaluationIndex(feature, reports, paths);
+        return {
+          title: t("evalReadTitle", { feature: feature.name, rounds: String(reports.length) }),
+          output: sanitizeReportTextForConsumption([body, note].filter((line) => line).join("\n\n")),
+        };
       }
 
       const issuesArg = args.issues;
@@ -173,15 +178,16 @@ export function buildEvaluationReportTool(ctx: TawassulContext) {
 
       const totalIssues = mergedReport.issues?.length ?? dedupedIssues.length;
 
-      const issueList = dedupedIssues
-        .map(
-          (i) =>
-            `- **${i.severity}** (${i.category}): ${i.description} → ${i.recommendation}${i.file ? ` [${i.file}${i.line ? `:${i.line}` : ""}]` : ""}`,
-        )
-        .join("\n");
+      const paths = reportPathsFor(cctx, ctx, feature.id);
+      const written = paths ? await writeEvaluationReportFiles(paths, feature, allReports) : null;
+      const roundPath = paths ? paths.roundFile(round) : "";
+      const fileNote = !paths
+        ? `\n\n${t("evalFilesUnavailable")}`
+        : written && written.failures.length > 0
+          ? `\n\n${t("evalFilesWriteFailed", { error: written.failures[0] ?? "unknown" })}`
+          : "";
 
-      const previousReports = featureIndex.getEvaluationReports(feature.id);
-      const coverageGaps = previousReports.length > 0 ? findCoverageGaps([...previousReports, report]) : [];
+      const coverageGaps = findCoverageGaps([...allReports]);
 
       const fallbackNote = fallbackUsed
         ? `\n${t("evalFallbackFeature", { featureId: args.featureId, featureName: feature.name })}`
@@ -192,17 +198,22 @@ export function buildEvaluationReportTool(ctx: TawassulContext) {
         ``,
         `**Feature:** ${feature.name} (${feature.id})`,
         `**Round:** ${round}`,
-        `**Issues:** ${totalIssues} (merged from ${allReports.length} report(s))`,
-        ``,
-        ``,
-        issueList,
+        `**Issues:** ${totalIssues} (merged from ${allReports.length} report(s); ${severityLine(mergedReport.issues ?? [])})`,
+        paths ? `**Index:** ${paths.indexFile}` : "",
+        paths ? `**This round:** ${roundPath}` : "",
+        paths
+          ? `Read one round file from \`${paths.indexFile}\`; the default read is the compact index.`
+          : "",
+        fileNote,
         args.recommendations?.length
           ? `\n**Recommendations:**\n${args.recommendations.map((r) => `- ${r}`).join("\n")}`
           : "",
         coverageGaps.length > 0 ? `\n**Coverage Gaps:**\n${coverageGaps.map((g) => `- ${g}`).join("\n")}` : "",
         fallbackNote,
         persistenceNote,
-      ].join("\n");
+      ]
+        .filter((line) => line !== "")
+        .join("\n");
 
       return sanitizeReportTextForConsumption(rawOutput);
     },

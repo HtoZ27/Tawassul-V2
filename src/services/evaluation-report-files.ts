@@ -1,0 +1,241 @@
+import { chmod, mkdir, readdir, unlink } from "node:fs/promises";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { atomicWriteFileFast } from "../infra/disk-utils.ts";
+import { scanToolOutput } from "../hooks/guards/threat_patterns.ts";
+import type {
+  EvaluationIssue,
+  TawassulEvaluationReport,
+} from "../context/evaluation-report.ts";
+
+export type EvalReportFeature = { id: string; name: string };
+
+export type EvalReportPaths = {
+  reportsRoot: string;
+  featureDir: string;
+  indexFile: string;
+  fullFile: string;
+  roundFile: (round: number) => string;
+};
+
+export type EvalReportWriteResult = {
+  failures: string[];
+  roundFiles: Map<number, string>;
+};
+
+export function sanitizeReportTextForConsumption(text: string): string {
+  if (!text) return text;
+  const threats = scanToolOutput(text);
+  if (threats.length === 0) return text;
+  let softened = text;
+  const flags: string[] = [];
+  for (const threat of threats) {
+    if (!threat.match || threat.match.length === 0) continue;
+    const marker = `[softened:${threat.pattern}]`;
+    softened = softened.split(threat.match).join(marker);
+    flags.push(`${threat.pattern}(${threat.severity})`);
+  }
+  const body = softened.trim();
+  return `${body.length > 0 ? body : "[content hidden]"}\n\n⚠️ Security alert: the text contained threat patterns and was softened: ${flags.join(", ")}`;
+}
+
+function isWithin(root: string, target: string): boolean {
+  const rel = relative(resolve(root), resolve(target));
+  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+}
+
+export function evalReportFeatureDirName(featureId: string): string {
+  const safe = featureId
+    .trim()
+    .replace(/[^A-Za-z0-9_-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
+  return safe || "feature";
+}
+
+export function resolveEvalReportPaths(workspace: string, featureId: string): EvalReportPaths {
+  const root = resolve(workspace);
+  if (dirname(root) === root) {
+    throw new Error("the filesystem root cannot hold evaluation report files");
+  }
+  const reportsRoot = resolve(root, ".opencode", "eval-reports");
+  if (!isWithin(root, reportsRoot)) {
+    throw new Error("the evaluation report directory must stay inside the project");
+  }
+  const featureDir = resolve(reportsRoot, evalReportFeatureDirName(featureId));
+  if (!isWithin(reportsRoot, featureDir)) {
+    throw new Error("the feature report directory must stay inside the evaluation root");
+  }
+  return {
+    reportsRoot,
+    featureDir,
+    indexFile: join(featureDir, "index.md"),
+    fullFile: join(featureDir, "full.md"),
+    roundFile: (round: number) => join(featureDir, `round-${round}.md`),
+  };
+}
+
+function inlineText(value: string): string {
+  return value.replace(/\s+/g, " ").trim();
+}
+
+function boundedLine(value: string, max: number): string {
+  const line = inlineText(value);
+  if (line.length <= max) return line;
+  return `${line.slice(0, Math.max(0, max - 24))}\n[truncated ${line.length - max} chars]`;
+}
+
+function severityCounts(issues: readonly EvaluationIssue[]): Record<string, number> {
+  const counts: Record<string, number> = { critical: 0, major: 0, minor: 0, info: 0 };
+  for (const issue of issues) counts[issue.severity] = (counts[issue.severity] ?? 0) + 1;
+  return counts;
+}
+
+export function severityLine(issues: readonly EvaluationIssue[]): string {
+  const counts = severityCounts(issues);
+  return `critical ${counts.critical} · major ${counts.major} · minor ${counts.minor} · info ${counts.info}`;
+}
+
+function issueLine(issue: EvaluationIssue): string {
+  const location = issue.file ? ` [${issue.file}${issue.line ? `:${issue.line}` : ""}]` : "";
+  const related = issue.relatedRecordIds?.length ? ` {records: ${issue.relatedRecordIds.join(", ")}}` : "";
+  return `- **${issue.severity}** (${issue.category}): ${inlineText(issue.description)} → ${inlineText(issue.recommendation)}${location}${related} (${issue.id}, ${issue.status})`;
+}
+
+export function renderEvaluationIndex(
+  feature: EvalReportFeature,
+  reports: readonly TawassulEvaluationReport[],
+  paths?: EvalReportPaths | null,
+): string {
+  const allIssues = reports.flatMap((report) => report.issues ?? []);
+  const lines = [
+    `# Evaluation index — ${inlineText(feature.name)}`,
+    "",
+    `Feature: ${inlineText(feature.name)} (${feature.id})`,
+    `Index: ${paths ? paths.indexFile : "unavailable"}`,
+    `Full history: ${paths ? paths.fullFile : "unavailable"}`,
+    `Rounds: ${reports.length}`,
+    `Issues: ${allIssues.length} (${severityLine(allIssues)})`,
+    "",
+    "Read a round: open the file listed under Rounds.",
+    "Full history: open the full history file.",
+    "",
+    "## Rounds",
+  ];
+  for (const report of reports) {
+    lines.push(
+      `- Round ${report.round} — ${report.metadata?.agent ?? "?"} · ${report.metadata?.timestamp ?? ""} · ${report.issues?.length ?? 0} issue(s) (${severityLine(report.issues ?? [])})`,
+      `  File: ${paths ? paths.roundFile(report.round) : "unavailable"}`,
+      report.summary ? `  Summary: ${boundedLine(report.summary, 200)}` : "",
+    );
+  }
+  return lines.filter((line) => line !== "").join("\n");
+}
+
+export function renderEvaluationFullHistory(reports: readonly TawassulEvaluationReport[]): string {
+  return reports
+    .map((report) =>
+      [
+        `**Round ${report.round}** — ${report.metadata?.agent ?? "?"} · ${report.metadata?.timestamp ?? ""}`,
+        report.summary ? `_${report.summary}_` : "",
+        ...(report.issues ?? []).map(
+          (issue) =>
+            `- **${issue.severity}** (${issue.category}): ${issue.description} → ${issue.recommendation}${issue.file ? ` [${issue.file}${issue.line ? `:${issue.line}` : ""}]` : ""}`,
+        ),
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    )
+    .join("\n\n---\n\n");
+}
+
+export function renderEvaluationRound(
+  feature: EvalReportFeature,
+  report: TawassulEvaluationReport,
+): string {
+  const lines = [
+    `# Evaluation round ${report.round} — ${inlineText(feature.name)}`,
+    "",
+    `Feature: ${inlineText(feature.name)} (${feature.id})`,
+    `Report: ${report.reportId}`,
+    `Agent: ${report.metadata?.agent ?? "?"}`,
+    `Session: ${report.metadata?.sessionId ?? "?"}`,
+    `Recorded: ${report.metadata?.timestamp ?? ""}`,
+    `Summary: ${report.summary ? inlineText(report.summary) : "(none)"}`,
+    "",
+    "## Issues",
+    ...(report.issues?.length
+      ? report.issues.map(issueLine)
+      : ["No issues recorded in this round."]),
+  ];
+  if (report.recommendations?.length) {
+    lines.push("", "## Recommendations", ...report.recommendations.map((item) => `- ${inlineText(item)}`));
+  }
+  if (report.uncoveredAreas?.length) {
+    lines.push("", "## Uncovered areas", ...report.uncoveredAreas.map((item) => `- ${inlineText(item)}`));
+  }
+  const coverage = Object.entries(report.coverageMap ?? {});
+  if (coverage.length) {
+    lines.push(
+      "",
+      "## Coverage map",
+      ...coverage.map(([area, files]) => `- ${inlineText(area)}: ${files.map((file) => inlineText(file)).join(", ")}`),
+    );
+  }
+  return lines.join("\n");
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export async function writeEvaluationReportFiles(
+  paths: EvalReportPaths,
+  feature: EvalReportFeature,
+  reports: readonly TawassulEvaluationReport[],
+): Promise<EvalReportWriteResult> {
+  const failures: string[] = [];
+  const roundFiles = new Map<number, string>();
+  try {
+    await mkdir(paths.featureDir, { recursive: true, mode: 0o700 });
+    await chmod(paths.featureDir, 0o700).catch(() => undefined);
+  } catch (error) {
+    failures.push(errorText(error));
+    return { failures, roundFiles };
+  }
+  for (const report of reports) {
+    const file = paths.roundFile(report.round);
+    roundFiles.set(report.round, file);
+    try {
+      await atomicWriteFileFast(file, sanitizeReportTextForConsumption(renderEvaluationRound(feature, report)));
+    } catch (error) {
+      failures.push(`${file}: ${errorText(error)}`);
+    }
+  }
+  try {
+    await atomicWriteFileFast(
+      paths.fullFile,
+      sanitizeReportTextForConsumption(renderEvaluationFullHistory(reports)),
+    );
+  } catch (error) {
+    failures.push(`${paths.fullFile}: ${errorText(error)}`);
+  }
+  try {
+    await atomicWriteFileFast(
+      paths.indexFile,
+      sanitizeReportTextForConsumption(renderEvaluationIndex(feature, reports, paths)),
+    );
+  } catch (error) {
+    failures.push(`${paths.indexFile}: ${errorText(error)}`);
+  }
+  try {
+    const keep = new Set([...roundFiles.values()].map((file) => basename(file)));
+    const entries = await readdir(paths.featureDir, { withFileTypes: true });
+    for (const entry of entries) {
+      if (!entry.isFile() || !/^round-\d+\.md$/.test(entry.name) || keep.has(entry.name)) continue;
+      await unlink(join(paths.featureDir, entry.name)).catch(() => undefined);
+    }
+  } catch {
+    return { failures, roundFiles };
+  }
+  return { failures, roundFiles };
+}

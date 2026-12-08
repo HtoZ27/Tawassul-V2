@@ -192,6 +192,8 @@
   "evalEmpty": "📭 لا تقييمات مسجلة بعد لـ**{feature}**.",
   "evalLimitReached": "⚠️ بلغت الحد الأقصى للتقارير ({max}) لهذه الميزة",
   "evalReadTitle": "📋 تقييم {feature} — {rounds} جولة مسجلة",
+  "evalFilesUnavailable": "⚠️ ملفات التقييم غير متاحة لأن مساحة المشروع لم تُحدَّد؛ هذه القراءة من الذاكرة فقط.",
+  "evalFilesWriteFailed": "⚠️ التقييم محفوظ في الذاكرة، لكن تعذّرت كتابة ملفه: {error}",
   "evalRecorded": "✅ سُجّل التقييم — {count} ملاحظة",
   "evalRequiredIssues": "⚠️ يجب تمرير `issues` (مصفوفة بملاحظة واحدة على الأقل) عند الكتابة، أو `get: true` للقراءة.",
   "fileNotFound": "⚠️ الملف `{file}` غير موجود. هل المسار صحيح؟",

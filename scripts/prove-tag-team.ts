@@ -1,5 +1,6 @@
 import "./proof-log-isolate.ts";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -1110,42 +1111,53 @@ async function main(): Promise<void> {
       "an incomplete ledger leaves the compaction result unset for the host summary",
     );
 
-    const featureIndex = new FeatureIndex();
-    const tracker = new EvaluationTracker(featureIndex);
-    const feature = featureIndex.register({
-      name: "Tag-Team hop findings",
-      description: "read-back between hops of one chain",
-    });
-    const evalContext = {
-      featureIndex,
-      evaluationTracker: tracker,
-      sessionId: "ses-chain-shared",
-      saveState: async () => undefined,
-      getSaveHealth: () => ({ stale: false, failureCount: 0 }),
-    } as never;
-    const evalTool = buildEvaluationReportTool(evalContext);
-    await evalTool.execute(
-      {
-        featureId: feature.id,
-        issues: [
-          {
-            severity: "major",
-            category: "correctness",
-            dedupKey: "chain-hop-finding",
-            description: "first hop finding",
-            recommendation: "read it in the next hop",
-          },
-        ],
-      },
-      { agent: "tester-a" } as never,
-    );
-    const readBack = (await evalTool.execute({ get: true, featureId: feature.id }, { agent: "analyst-a" } as never)) as {
-      output: string;
-    };
-    assert(
-      readBack.output.includes("first hop finding"),
-      "a finding written by one hop is readable by the next hop in the shared session",
-    );
+    const evalWorkspace = mkdtempSync(join(tmpdir(), "tawassul-tt-eval-"));
+    try {
+      const featureIndex = new FeatureIndex();
+      const tracker = new EvaluationTracker(featureIndex);
+      const feature = featureIndex.register({
+        name: "Tag-Team hop findings",
+        description: "read-back between hops of one chain",
+      });
+      const evalContext = {
+        featureIndex,
+        evaluationTracker: tracker,
+        sessionId: "ses-chain-shared",
+        projectRoot: evalWorkspace,
+        saveState: async () => undefined,
+        getSaveHealth: () => ({ stale: false, failureCount: 0 }),
+      } as never;
+      const evalTool = buildEvaluationReportTool(evalContext);
+      const writer = { agent: "tester-a", directory: evalWorkspace, worktree: evalWorkspace } as never;
+      const reader = { agent: "analyst-a", directory: evalWorkspace, worktree: evalWorkspace } as never;
+      await evalTool.execute(
+        {
+          featureId: feature.id,
+          issues: [
+            {
+              severity: "major",
+              category: "correctness",
+              dedupKey: "chain-hop-finding",
+              description: "first hop finding",
+              recommendation: "read it in the next hop",
+            },
+          ],
+        },
+        writer,
+      );
+      const readBack = (await evalTool.execute({ get: true, featureId: feature.id }, reader)) as {
+        output: string;
+      };
+      const roundFile = join(evalWorkspace, ".opencode", "eval-reports", feature.id, "round-1.md");
+      assert(readBack.output.includes(roundFile), "the compact read points the next hop at the round file");
+      assert(!readBack.output.includes("first hop finding"), "the compact read does not repeat the finding");
+      assert(
+        readFileSync(roundFile, "utf8").includes("first hop finding"),
+        "a finding written by one hop is readable by the next hop in the shared session",
+      );
+    } finally {
+      rmSync(evalWorkspace, { recursive: true, force: true });
+    }
   }
 
   resetTagTeamState();

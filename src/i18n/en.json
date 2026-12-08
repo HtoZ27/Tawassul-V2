@@ -192,6 +192,8 @@
   "evalEmpty": "📭 No evaluations recorded yet for **{feature}**.",
   "evalLimitReached": "⚠️ Maximum reports reached ({max}) for this feature",
   "evalReadTitle": "📋 Evaluation {feature} — {rounds} stored round(s)",
+  "evalFilesUnavailable": "⚠️ Evaluation files are unavailable because the project workspace could not be resolved; this read is in-memory only.",
+  "evalFilesWriteFailed": "⚠️ The evaluation is stored in memory, but its file could not be written: {error}",
   "evalRecorded": "✅ Evaluation recorded — {count} issues",
   "evalRequiredIssues": "⚠️ Must pass `issues` (array with at least one issue) when writing, or `get: true` to read back.",
   "fileNotFound": "⚠️ File `{file}` not found. Is the path correct?",

@@ -63,7 +63,7 @@ performs no partial work.
 
 | Tool | Purpose |
 | --- | --- |
-| `evaluationreport` | Structured evaluation of a feature: issues, coverage, summary |
+| `evaluationreport` | Structured evaluation of a feature: the write returns a receipt plus project-local files under `.opencode/eval-reports/`; the read is a compact index, and each round plus the full history is a file there |
 | `qualityreport` | Lint, typecheck, and tests in one pass |
 
 `qualityreport` resolves the project runner in this order:

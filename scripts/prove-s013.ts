@@ -1,5 +1,5 @@
 import "./proof-log-isolate.ts";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,6 +7,7 @@ import { FeatureIndex } from "../src/services/feature-index.ts";
 import { EvaluationTracker } from "../src/services/evaluation-tracker.ts";
 import { buildRecordTool } from "../src/tools/record.ts";
 import { buildEvaluationReportTool } from "../src/tools/evaluation-report.ts";
+import { resolveEvalReportPaths } from "../src/services/evaluation-report-files.ts";
 import { SecurityPolicy } from "../src/security-policy.ts";
 import { TAWASSUL_TOOL_ROLES, getAllowedToolsForRole } from "../src/role-matrix.ts";
 import { SYSTEM_CONCORDANCE_TEXT } from "../src/services/concordance.ts";
@@ -86,54 +87,182 @@ const warned = (await recordTool.execute(
 )) as { output: string };
 assert(warned.output.includes("Persistence warning"), "record writes disclose a stale on-disk save");
 
-const featureIndex = new FeatureIndex();
-const feature = featureIndex.register({ name: "Proof feature", description: "S-013 read-back" });
-const tracker = new EvaluationTracker(featureIndex);
-stale = false;
-const evalCtx = {
-  featureIndex,
-  evaluationTracker: tracker,
-  sessionId: "sess-s013",
-  saveState: async () => undefined,
-  getSaveHealth: () => ({ stale, failureCount: stale ? 3 : 0 }),
-} as never;
-const evalTool = buildEvaluationReportTool(evalCtx);
-const evalAgent = { agent: "tester" } as never;
-await evalTool.execute(
-  {
-    featureId: feature.id,
-    issues: [
-      {
-        severity: "major",
-        category: "correctness",
-        dedupKey: "s013-readback",
-        description: "read-back issue",
-        recommendation: "read it back",
-      },
-    ],
-  },
-  evalAgent,
-);
-const evalRead = (await evalTool.execute({ get: true, featureId: feature.id }, evalAgent)) as { output: string };
-assert(evalRead.output.includes("read-back issue"), "evaluationreport(get) reads the stored round back");
-stale = true;
-await evalTool.execute(
-  {
-    featureId: feature.id,
-    issues: [
-      {
-        severity: "minor",
-        category: "maintainability",
-        dedupKey: "s013-stale",
-        description: "stale issue",
-        recommendation: "disclose the save",
-      },
-    ],
-  },
-  evalAgent,
-);
-const evalStale = (await evalTool.execute({ get: true, featureId: feature.id }, evalAgent)) as { output: string };
-assert(evalStale.output.includes("stale issue"), "the stale round is still readable from memory");
+const evalWorkspace = mkdtempSync(join(tmpdir(), "tawassul-eval-"));
+const evalRoot = join(evalWorkspace, ".opencode", "eval-reports");
+try {
+  const featureIndex = new FeatureIndex();
+  const feature = featureIndex.register({ name: "Proof feature", description: "S-013 read-back" });
+  const tracker = new EvaluationTracker(featureIndex);
+  stale = false;
+  const evalCtx = {
+    featureIndex,
+    evaluationTracker: tracker,
+    sessionId: "sess-s013",
+    stateDir: evalWorkspace,
+    persistDir: join(evalWorkspace, ".local-install-state"),
+    projectRoot: evalWorkspace,
+    saveState: async () => undefined,
+    getSaveHealth: () => ({ stale, failureCount: stale ? 3 : 0 }),
+  } as never;
+  const evalTool = buildEvaluationReportTool(evalCtx);
+  const evalAgent = { agent: "tester", directory: evalWorkspace, worktree: evalWorkspace } as never;
+  const reportDir = join(evalRoot, feature.id);
+  const indexPath = join(reportDir, "index.md");
+  const firstRoundFile = join(reportDir, "round-1.md");
+
+  const firstReceipt = (await evalTool.execute(
+    {
+      featureId: feature.id,
+      issues: [
+        {
+          severity: "major",
+          category: "correctness",
+          dedupKey: "s013-readback",
+          description: "read-back issue",
+          recommendation: "read it back",
+        },
+      ],
+    },
+    evalAgent,
+  )) as string;
+  assert(existsSync(indexPath), "the evaluation index is written inside the project");
+  assert(existsSync(firstRoundFile), "the first round file is written inside the project");
+  assert(firstReceipt.includes(indexPath), "the record receipt points at the project-local index");
+  assert(firstReceipt.includes(firstRoundFile), "the record receipt points at the round file");
+  assert(!firstReceipt.includes("read-back issue"), "the record receipt does not repeat the full issue list");
+  assert(readFileSync(firstRoundFile, "utf8").includes("read-back issue"), "the round file keeps the full issue");
+  if (process.platform !== "win32") {
+    assert((statSync(firstRoundFile).mode & 0o777) === 0o600, "round files are owner-read/write only");
+    assert((statSync(reportDir).mode & 0o777) === 0o700, "the report directory is owner-only");
+  }
+
+  const evalRead = (await evalTool.execute({ get: true, featureId: feature.id }, evalAgent)) as { output: string };
+  assert(evalRead.output.includes(indexPath), "the compact read points at the index file");
+  assert(evalRead.output.includes("round-1.md"), "the compact read points at every round file");
+  assert(!evalRead.output.includes("read-back issue"), "the compact read does not repeat issue text");
+  assert(evalRead.output.length < 4_000, "the compact index stays small for a short history");
+
+  const fullHistoryFile = join(reportDir, "full.md");
+  assert(evalRead.output.includes(fullHistoryFile), "the compact read points at the full history file");
+  assert(existsSync(fullHistoryFile), "the full history file is written inside the project");
+  assert(
+    readFileSync(fullHistoryFile, "utf8").includes("read-back issue"),
+    "the full history file keeps the legacy all-rounds body",
+  );
+
+  stale = true;
+  await evalTool.execute(
+    {
+      featureId: feature.id,
+      issues: [
+        {
+          severity: "minor",
+          category: "maintainability",
+          dedupKey: "s013-stale",
+          description: "stale issue",
+          recommendation: "disclose the save",
+        },
+      ],
+    },
+    evalAgent,
+  );
+  const staleRoundFile = join(reportDir, "round-2.md");
+  assert(existsSync(staleRoundFile), "a stale save still writes its round file");
+  assert(readFileSync(staleRoundFile, "utf8").includes("stale issue"), "the stale round survives on disk");
+  const evalStale = (await evalTool.execute({ get: true, featureId: feature.id }, evalAgent)) as { output: string };
+  assert(!evalStale.output.includes("stale issue"), "the compact index stays free of issue text after a second round");
+  const fullHistory = readFileSync(fullHistoryFile, "utf8");
+  assert(
+    fullHistory.includes("read-back issue") && fullHistory.includes("stale issue"),
+    "the full history file keeps every round",
+  );
+
+  const localState = join(evalWorkspace, ".opencode", "plugins", "tawassul");
+  const globalState = join(tmpdir(), `tawassul-global-state-${process.pid}`);
+  const localTool = buildEvaluationReportTool({
+    featureIndex,
+    evaluationTracker: tracker,
+    sessionId: "sess-local",
+    stateDir: localState,
+    persistDir: localState,
+    saveState: async () => undefined,
+    getSaveHealth: () => ({ stale: false, failureCount: 0 }),
+  } as never);
+  const globalTool = buildEvaluationReportTool({
+    featureIndex,
+    evaluationTracker: tracker,
+    sessionId: "sess-global",
+    stateDir: globalState,
+    persistDir: globalState,
+    saveState: async () => undefined,
+    getSaveHealth: () => ({ stale: false, failureCount: 0 }),
+  } as never);
+  const localReceipt = (await localTool.execute(
+    {
+      featureId: feature.id,
+      issues: [
+        {
+          severity: "info",
+          category: "correctness",
+          dedupKey: "s013-local-install",
+          description: "local install probe",
+          recommendation: "keep one path",
+        },
+      ],
+    },
+    evalAgent,
+  )) as string;
+  const globalReceipt = (await globalTool.execute(
+    {
+      featureId: feature.id,
+      issues: [
+        {
+          severity: "info",
+          category: "correctness",
+          dedupKey: "s013-global-install",
+          description: "global install probe",
+          recommendation: "keep one path",
+        },
+      ],
+    },
+    evalAgent,
+  )) as string;
+  assert(localReceipt.includes(indexPath), "the local install writes the project-local index");
+  assert(globalReceipt.includes(indexPath), "the global install writes the same project-local index");
+  assert(
+    !localReceipt.includes(localState) && !globalReceipt.includes(globalState),
+    "install state never relocates the report files",
+  );
+  const escaped = resolveEvalReportPaths(evalWorkspace, "../../escape");
+  assert(escaped.featureDir === join(evalRoot, "escape"), "a hostile feature id stays inside the evaluation root");
+
+  const bulk = featureIndex.register({ name: "Bulk proof", description: "S-013 long history" });
+  let lastBulkReceipt = "";
+  for (let round = 1; round <= 12; round += 1) {
+    const issues = Array.from({ length: 6 }, (_, index) => ({
+      severity: "major" as const,
+      category: "correctness" as const,
+      dedupKey: `s013-bulk-${round}-${index}`,
+      description: `bulk-marker-${round}-${index} ${"x".repeat(850)}`,
+      recommendation: "keep the middle round intact",
+    }));
+    lastBulkReceipt = (await evalTool.execute({ featureId: bulk.id, issues }, evalAgent)) as string;
+  }
+  const bulkDir = join(evalRoot, bulk.id);
+  const bulkIndex = readFileSync(join(bulkDir, "index.md"), "utf8");
+  assert(bulkIndex.length < 6_000, "the compact index stays small for a long history");
+  assert(lastBulkReceipt.length < 4_000, "a record receipt stays small for a long history");
+  const middleRoundFile = join(bulkDir, "round-6.md");
+  assert(readFileSync(middleRoundFile, "utf8").includes("bulk-marker-6-3"), "the middle round file keeps every issue");
+  const middleRoundContent = readFileSync(middleRoundFile, "utf8");
+  assert(middleRoundContent.includes("bulk-marker-6-3"), "the middle round is readable after twelve rounds");
+  assert(middleRoundContent.length > 5_000, "the middle round is returned without item truncation");
+  assert(bulkIndex.includes(middleRoundFile), "the long-history index points at the middle round file");
+  const bulkFull = readFileSync(join(bulkDir, "full.md"), "utf8");
+  assert(bulkFull.length > 50_000, "the full history file exceeds the tool-output cap for a long history");
+} finally {
+  rmSync(evalWorkspace, { recursive: true, force: true });
+}
 
 assert(!existsSync(join(repo, ".opencode", "mcp")), "the v2 tree has no MCP directory");
 assert(!existsSync(join(repo, ".opencode", "mcp", "tawassul.mjs")), "the v2 tree ships no MCP entrypoint");
