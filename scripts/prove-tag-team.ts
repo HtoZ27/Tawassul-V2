@@ -1,5 +1,5 @@
 import "./proof-log-isolate.ts";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -31,8 +31,10 @@ import {
   installSettler,
   isTagTeamQuarantined,
   markTagTeamBootReady,
+  removeChain,
   resetTagTeamState,
   runningChainCount,
+  tagTeamActivityPath,
 } from "../src/services/tag-team/state.ts";
 import {
   chainCompactionSummary,
@@ -1045,6 +1047,29 @@ async function main(): Promise<void> {
     );
   }
 
+  resetTagTeamState();
+  assert(!existsSync(tagTeamActivityPath()), "no activity marker exists while no chain is active");
+  {
+    const marked = createChain({
+      parentSessionID: "ses-marker",
+      request: "Tag-Team dev-a",
+      task: "activity marker",
+      messageID: null,
+      hops: [],
+      hooks: hooksFor(newSink()),
+      now: 1_002,
+    });
+    const marker = JSON.parse(readFileSync(tagTeamActivityPath(), "utf8")) as {
+      pid?: number;
+      chains?: string[];
+    };
+    assert(
+      marker.pid === process.pid && marker.chains?.includes(marked.id) === true,
+      "the activity marker lists the running chain and its owner",
+    );
+    removeChain(marked.id);
+    assert(!existsSync(tagTeamActivityPath()), "the activity marker is removed when the last active chain stops");
+  }
   resetTagTeamState();
   resetSessionOwnership();
   markTagTeamBootReady();

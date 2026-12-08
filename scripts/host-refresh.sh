@@ -200,6 +200,30 @@ service_pid() {
   printf '%s\n' "$pid"
 }
 
+ACTIVE_MARKER="${TAWASSUL_TAG_TEAM_ACTIVE_FILE:-$(dirname "$LOG")/tag-team-active.json}"
+
+active_tag_team_chains() {
+  [ -f "$ACTIVE_MARKER" ] || return 0
+  local pid=""
+  local chains=""
+  pid="$(sed -n 's/.*"pid":\([0-9][0-9]*\).*/\1/p' "$ACTIVE_MARKER" 2>/dev/null | head -n 1)"
+  chains="$(sed -n 's/.*"chains":\[\([^]]*\)\].*/\1/p' "$ACTIVE_MARKER" 2>/dev/null | head -n 1 | tr -d '"' | tr ',' ' ')"
+  [ -n "$chains" ] || return 0
+  if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then
+    printf 'host-refresh: WARN ignoring a stale Tag-Team activity marker from dead pid %s\n' "$pid" >&2
+    return 0
+  fi
+  printf '%s\n' "$chains"
+}
+
+guard_tag_team() {
+  local chains=""
+  chains="$(active_tag_team_chains)" || return 0
+  if [ -n "$chains" ]; then
+    fail "Tag-Team is active (${chains}); refusing to reload the host while a chain is running. Stop it with tag_team stop, or wait for it to finish, then retry."
+  fi
+}
+
 now_iso() {
   date -u +%Y-%m-%dT%H:%M:%SZ
 }
@@ -275,6 +299,7 @@ run_reload() {
     printf 'host-refresh: DRY RUN would run: cd %q && timeout %ss %q reload\n' "$ROOT" "$RELOAD_TIMEOUT" "$CLI"
     return 0
   fi
+  guard_tag_team
   start="$(date +%s)"
   if ! output="$(cd "$ROOT" && timeout "${RELOAD_TIMEOUT}s" "$CLI" reload 2>&1)"; then
     printf '%s\n' "$output" | sed 's/^/host-refresh: /' >&2
@@ -333,7 +358,7 @@ schedule_restart() {
   local name=""
   local value=""
   local digest=""
-  local restart_env=(TAWASSUL_HOST_CLI XDG_DATA_HOME XDG_STATE_HOME TAWASSUL_SERVICE_JSON TAWASSUL_PLUGIN_LOG TAWASSUL_ENTRY_FILE TAWASSUL_REFRESH_TIMEOUT TAWASSUL_REFRESH_INTERVAL TAWASSUL_REFRESH_REPORT)
+  local restart_env=(TAWASSUL_HOST_CLI XDG_DATA_HOME XDG_STATE_HOME TAWASSUL_SERVICE_JSON TAWASSUL_PLUGIN_LOG TAWASSUL_TAG_TEAM_ACTIVE_FILE TAWASSUL_ENTRY_FILE TAWASSUL_REFRESH_TIMEOUT TAWASSUL_REFRESH_INTERVAL TAWASSUL_REFRESH_REPORT)
   digest="$(current_digest)"
   unit="tawassul-host-refresh-$(date +%s)-$$"
   args=(systemd-run --user --collect --unit="$unit" --on-active="${RESTART_DELAY}s")
@@ -352,6 +377,7 @@ schedule_restart() {
     printf '\n'
     return 0
   fi
+  guard_tag_team
   if ! "${args[@]}" >/dev/null 2>&1; then
     fail "systemd-run could not schedule the restart"
   fi
@@ -361,6 +387,7 @@ schedule_restart() {
 
 restart_now() {
   preflight_entry
+  guard_tag_team
   CLI="$(resolve_cli)"
   local start=0
   local init_epoch=""
@@ -400,6 +427,7 @@ restart_now() {
 
 printf 'host-refresh: plugin_log=%s\n' "$LOG"
 printf 'host-refresh: service=%s\n' "$SERVICE_JSON"
+printf 'host-refresh: activity_marker=%s\n' "$ACTIVE_MARKER"
 
 case "$MODE" in
   reload) run_reload ;;

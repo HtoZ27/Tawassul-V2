@@ -105,6 +105,10 @@ function defaultLogPath(): string {
 }
 const LOG_FILE_PATH = LOG_FILE_ENV === undefined ? defaultLogPath() : LOG_FILE_ENV;
 
+export function logFilePath(): string {
+  return LOG_FILE_PATH;
+}
+
 
 
 

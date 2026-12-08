@@ -15,6 +15,7 @@ import {
   releaseTagTeamQuarantine,
   removeChain,
   runningChainCount,
+  syncTagTeamActivity,
   tagTeamBootReady,
   waitForCompaction,
 } from "./state.ts";
@@ -249,6 +250,7 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
     chain.state = produced ? "completed" : "failed";
     chain.running = false;
     chain.updatedAt = now();
+    syncTagTeamActivity();
     releaseSessionOwnership(chain.childSessionID);
     timeline(chain, "task_completed", `Tag-Team ${chain.id} ${chain.state}`, "tawa", {
       success: produced,
@@ -270,6 +272,7 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
     chain.running = false;
     chain.stopRequested = false;
     chain.updatedAt = now();
+    syncTagTeamActivity();
     releaseSessionOwnership(chain.childSessionID);
     record(chain, "note", `Tag-Team ${chain.id} stopped`, renderFinalReport(chain), "tawa");
     await notify(chain, renderFinalReport(chain));
@@ -653,6 +656,7 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
         logger.error(`[tawassul] tag-team runner failed for ${chain.id}:`, e);
         chain.state = "failed";
         chain.running = false;
+        syncTagTeamActivity();
       })
       .finally(() => active.delete(chain.id));
   }

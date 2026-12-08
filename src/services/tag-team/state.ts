@@ -1,4 +1,6 @@
-import { logger } from "../../utils/logger.ts";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { logger, logFilePath } from "../../utils/logger.ts";
 import type { TagTeamChain, TagTeamHooks, TagTeamTerminalEvent } from "./types.ts";
 
 type Settler = {
@@ -57,6 +59,7 @@ export function createChain(input: {
   };
   _chains.set(id, chain);
   pruneTerminalChains();
+  syncTagTeamActivity();
   return chain;
 }
 
@@ -96,6 +99,32 @@ export function activeChainCount(): number {
     if (chain.state === "running" || chain.state === "awaiting-decision") count += 1;
   }
   return count;
+}
+
+export const TAG_TEAM_ACTIVITY_FILE = "tag-team-active.json";
+
+export function tagTeamActivityPath(): string {
+  const log = logFilePath();
+  return log ? join(dirname(log), TAG_TEAM_ACTIVITY_FILE) : "";
+}
+
+export function syncTagTeamActivity(): void {
+  const path = tagTeamActivityPath();
+  if (!path) return;
+  const chains = [..._chains.values()]
+    .filter((chain) => chain.state === "running" || chain.state === "awaiting-decision")
+    .map((chain) => chain.id);
+  try {
+    if (chains.length === 0) {
+      rmSync(path, { force: true });
+      return;
+    }
+    mkdirSync(dirname(path), { recursive: true });
+    const body = { pid: process.pid, chains, updatedAt: Date.now() };
+    writeFileSync(path, `${JSON.stringify(body)}\n`, { mode: 0o600 });
+  } catch (e) {
+    logger.debug("[tawassul] tag-team activity marker update failed:", e);
+  }
 }
 
 const MAX_TERMINAL_CHAINS = 32;
@@ -231,6 +260,7 @@ export function removeChain(chainID: string): void {
     _settlers.delete(chain.childSessionID);
     _compactions.delete(chain.childSessionID);
   }
+  syncTagTeamActivity();
 }
 
 let _bootReady = false;
@@ -268,4 +298,5 @@ export function resetTagTeamState(): void {
   _quarantine.clear();
   _bootReady = false;
   _seq = 0;
+  syncTagTeamActivity();
 }
