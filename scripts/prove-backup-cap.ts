@@ -1,5 +1,5 @@
 import "./proof-log-isolate.ts";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { atomicWriteFile } from "../src/utils/atomic.ts";
@@ -86,6 +86,61 @@ try {
   await rotate(large);
   check("a state file above the warning size still gets a backup", existsSync(`${large}.bak.0`));
   check("the large backup keeps the full content", existsSync(`${large}.bak.0`) && statSync(`${large}.bak.0`).size === largeBytes);
+
+  const loadCap = StateManager.MAX_STATE_LOAD_BYTES;
+  StateManager.MAX_STATE_LOAD_BYTES = 1024;
+
+  const huge = join(root, "huge-state.json");
+  const hugeBytes = 2048;
+  writeFileSync(huge, "x".repeat(hugeBytes), "utf8");
+  const hugeManager = new StateManager(root, () => huge);
+  const hugeRotate = (hugeManager as unknown as { rotateBackups: (fp: string) => Promise<void> }).rotateBackups.bind(hugeManager);
+  await hugeRotate(huge);
+  const movedQuarantine = readdirSync(root).find((entry) => entry.startsWith("huge-state.json.quarantine-"));
+  check("a state file above the load limit is not copied to .bak.0", !existsSync(`${huge}.bak.0`));
+  check(
+    "the oversized state file is preserved by a quarantine rename",
+    movedQuarantine !== undefined && statSync(join(root, movedQuarantine)).size === hugeBytes,
+  );
+  check("the oversized canonical is moved aside", !existsSync(huge));
+
+  const tiny = join(root, "tiny-state.json");
+  writeFileSync(tiny, "y".repeat(hugeBytes), "utf8");
+  const tinyManager = new StateManager(root, () => tiny);
+  const rejected = await tinyManager.tryLoadFile(tiny);
+  check("a state file above the load limit is rejected before parsing", rejected === null);
+  check(
+    "the oversize rejection is recorded",
+    tinyManager.getRejectedStateFiles().some((entry) => entry.path === tiny && entry.reason === "oversize"),
+  );
+
+  const pruneTarget = join(root, "prune-state.json");
+  writeFileSync(pruneTarget, "current", "utf8");
+  writeFileSync(`${pruneTarget}.bak.0`, "x".repeat(hugeBytes), "utf8");
+  writeFileSync(`${pruneTarget}.bak.1`, "small", "utf8");
+  writeFileSync(`${pruneTarget}.bak.2`, "small", "utf8");
+  const old = new Date(Date.now() - StateManager.MAX_BACKUP_AGE_MS - 60_000);
+  for (const at of [100, 200, 300, 400]) {
+    const path = `${pruneTarget}.bak.${at}.aaaaaaaaaaaa`;
+    writeFileSync(path, `old-${at}`, "utf8");
+    if (at <= 200) utimesSync(path, old, old);
+  }
+  const pruneManager = new StateManager(root, () => pruneTarget);
+  const prune = (pruneManager as unknown as { pruneOldBackups: (fp: string) => Promise<void> }).pruneOldBackups.bind(pruneManager);
+  await prune(pruneTarget);
+  check("an oversized numbered backup is deleted", !existsSync(`${pruneTarget}.bak.0`));
+  check("a numbered backup inside the chain is kept", existsSync(`${pruneTarget}.bak.1`));
+  check("a numbered backup beyond the chain is deleted", !existsSync(`${pruneTarget}.bak.2`));
+  check(
+    "old atomic backups are deleted",
+    !existsSync(`${pruneTarget}.bak.100.aaaaaaaaaaaa`) && !existsSync(`${pruneTarget}.bak.200.aaaaaaaaaaaa`),
+  );
+  check(
+    "recent atomic backups are capped at two",
+    existsSync(`${pruneTarget}.bak.300.aaaaaaaaaaaa`) && existsSync(`${pruneTarget}.bak.400.aaaaaaaaaaaa`),
+  );
+
+  StateManager.MAX_STATE_LOAD_BYTES = loadCap;
 } finally {
   rmSync(root, { recursive: true, force: true });
 }
@@ -94,4 +149,4 @@ if (failures > 0) {
   console.error(`PROOF FAIL: ${failures} check(s) failed`);
   process.exit(1);
 }
-console.log("PROOF PASS: backup schemes are namespaced and capped without evicting the recovery chain");
+console.log("PROOF PASS: backup schemes are namespaced, size-capped and pruned without evicting the recovery chain");

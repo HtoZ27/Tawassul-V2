@@ -27,6 +27,10 @@ import { logger } from "../../utils/logger.ts";
 
 const INCREMENTAL_SAVE_INTERVAL = 5;
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 
 
 export type StateData = {
@@ -91,7 +95,10 @@ export class StateManager {
   recordIndex: Map<string, RecordEntry> = new Map();
 
   static MAX_BACKUPS = 1;
+  static MAX_STAMPED_BACKUPS = 2;
   static BACKUP_SIZE_WARN_BYTES = 5 * 1024 * 1024;
+  static MAX_STATE_LOAD_BYTES = 32 * 1024 * 1024;
+  static MAX_BACKUP_AGE_MS = 7 * 24 * 60 * 60 * 1000;
   static MAX_QUARANTINE_COPIES = 5;
 
   
@@ -257,6 +264,13 @@ export class StateManager {
     
     try {
       const st = await stat(fp);
+      if (st.size > StateManager.MAX_STATE_LOAD_BYTES) {
+        logger.warn(
+          `[tawassul] State file ${st.size} bytes exceeds the ${StateManager.MAX_STATE_LOAD_BYTES} byte limit; it is moved to quarantine instead of being copied to .bak.0`,
+        );
+        await this.quarantineRename(fp);
+        return;
+      }
       if (st.size > StateManager.BACKUP_SIZE_WARN_BYTES) {
         logger.warn(
           `State file ${st.size} bytes exceeds ${StateManager.BACKUP_SIZE_WARN_BYTES} bytes; backing up anyway to preserve recovery`,
@@ -460,7 +474,16 @@ export class StateManager {
     }
 
     if (this.rejectedStateFiles.has(fp)) {
-      await this.quarantineCopy(fp);
+      if (this.rejectedStateFiles.get(fp) === "oversize") {
+        const moved = await this.quarantineRename(fp);
+        if (moved) {
+          this.rejectedStateFiles.delete(fp);
+        } else {
+          logger.warn(`[tawassul] The oversized state file ${fp} could not be moved aside before the save.`);
+        }
+      } else {
+        await this.quarantineCopy(fp);
+      }
     }
     await this.rotateBackups(fp);
 
@@ -669,6 +692,69 @@ export class StateManager {
     }
   }
 
+  private async quarantineRename(fp: string): Promise<boolean> {
+    if (isIsolationActiveSync()) return false;
+    try {
+      await stat(fp);
+      const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+      const dest = `${fp}.quarantine-${stamp}`;
+      await rename(fp, dest);
+      await this.pruneQuarantineCopies(fp, StateManager.MAX_QUARANTINE_COPIES);
+      logger.warn(`[tawassul] Oversized state file moved to quarantine: ${dest}`);
+      return true;
+    } catch (e) {
+      logger.warn(`[tawassul] Oversized state file could not be moved to quarantine: ${fp}:`, e);
+      return false;
+    }
+  }
+
+  private async pruneOldBackups(fp: string): Promise<void> {
+    try {
+      const dir = dirname(fp);
+      const base = basename(fp);
+      const now = Date.now();
+      const numbered = new RegExp(`^${escapeRegExp(base)}\\.bak\\.(\\d+)$`);
+      const stamped = new RegExp(`^${escapeRegExp(base)}\\.bak\\.(\\d+)\\.[0-9a-f]{12}$`);
+      const entries = await readdir(dir);
+      const stampedKept: Array<{ name: string; at: number }> = [];
+      for (const entry of entries) {
+        const numberedMatch = numbered.exec(entry);
+        const stampedMatch = stamped.exec(entry);
+        if (!numberedMatch && !stampedMatch) continue;
+        const path = join(dir, entry);
+        let size = 0;
+        let mtime = 0;
+        try {
+          const st = await stat(path);
+          size = st.size;
+          mtime = st.mtimeMs;
+        } catch {
+          continue;
+        }
+        const tooLarge = size > StateManager.MAX_STATE_LOAD_BYTES;
+        const tooOld = now - mtime > StateManager.MAX_BACKUP_AGE_MS;
+        if (numberedMatch) {
+          const index = Number(numberedMatch[1]);
+          if (index > StateManager.MAX_BACKUPS || tooLarge || tooOld) {
+            await unlink(path).catch(() => undefined);
+          }
+          continue;
+        }
+        if (tooLarge || tooOld) {
+          await unlink(path).catch(() => undefined);
+          continue;
+        }
+        stampedKept.push({ name: entry, at: Number(stampedMatch?.[1] ?? 0) });
+      }
+      stampedKept.sort((a, b) => b.at - a.at);
+      for (const stale of stampedKept.slice(StateManager.MAX_STAMPED_BACKUPS)) {
+        await unlink(join(dir, stale.name)).catch(() => undefined);
+      }
+    } catch (e) {
+      logger.debug(`StateManager: backup prune skipped for ${fp}:`, e);
+    }
+  }
+
   async validateBeforeSave(data: Record<string, unknown>, fp?: string): Promise<Record<string, unknown>> {
     if (this.validateStateData(data).valid) return data;
     const healed = this.sanitizeStateData(data);
@@ -689,6 +775,17 @@ export class StateManager {
     } catch {
       this.markReadable(path);
       return null;
+    }
+    try {
+      const st = await stat(path);
+      if (st.size > StateManager.MAX_STATE_LOAD_BYTES) {
+        logger.warn(
+          `[tawassul] State file ${path} is ${st.size} bytes, above the ${StateManager.MAX_STATE_LOAD_BYTES} byte load limit; it is not read.`,
+        );
+        return this.markRejected(path, "oversize");
+      }
+    } catch (e) {
+      logger.debug(`[tawassul] State size check failed for ${path}:`, e);
     }
     try {
       const fileContent = await readFile(path, "utf-8");
@@ -796,27 +893,38 @@ export class StateManager {
 
     
     data = await this.tryLoadFile(fp);
+    const primaryLoaded = data !== null && !this.rejectedStateFiles.has(fp);
     const primaryRejection = this.rejectedStateFiles.get(fp);
     if (primaryRejection) {
-      const rotation = primaryRejection === "hmac" && (await this.signedBeforeKey(fp));
-      if (rotation) {
-        const moved = await this.quarantineMove(fp);
-        if (moved) {
-          this.rejectedStateFiles.delete(fp);
-          logger.warn(
-            `[tawassul] The canonical state file ${fp} predates the current HMAC key (key rotation); the rejected file was moved to quarantine so the session resumes writes with the current key.`,
-          );
+      if (primaryRejection === "oversize") {
+        const moved = await this.quarantineRename(fp);
+        if (moved) this.rejectedStateFiles.delete(fp);
+        logger.error(
+          moved
+            ? `[tawassul] The canonical state file ${fp} is above the load limit and was moved to quarantine; recovering from the newest readable backup.`
+            : `[tawassul] The canonical state file ${fp} is above the load limit and could not be moved; recovering from the newest readable backup without reading it.`,
+        );
+      } else {
+        const rotation = primaryRejection === "hmac" && (await this.signedBeforeKey(fp));
+        if (rotation) {
+          const moved = await this.quarantineMove(fp);
+          if (moved) {
+            this.rejectedStateFiles.delete(fp);
+            logger.warn(
+              `[tawassul] The canonical state file ${fp} predates the current HMAC key (key rotation); the rejected file was moved to quarantine so the session resumes writes with the current key.`,
+            );
+          } else {
+            await this.quarantineCopy(fp);
+            logger.error(
+              `[tawassul] The canonical state file ${fp} predates the current HMAC key but could not be moved to quarantine; the session stays read-only.`,
+            );
+          }
         } else {
           await this.quarantineCopy(fp);
           logger.error(
-            `[tawassul] The canonical state file ${fp} predates the current HMAC key but could not be moved to quarantine; the session stays read-only.`,
+            `[tawassul] The canonical state file ${fp} exists but was rejected (${primaryRejection}); recovering from the newest readable backup. The rejected file is quarantined and is never rotated over .bak.0.`,
           );
         }
-      } else {
-        await this.quarantineCopy(fp);
-        logger.error(
-          `[tawassul] The canonical state file ${fp} exists but was rejected (${primaryRejection}); recovering from the newest readable backup. The rejected file is quarantined and is never rotated over .bak.0.`,
-        );
       }
     }
 
@@ -844,6 +952,8 @@ export class StateManager {
     }
 
     if (!data) return stateData;
+
+    if (primaryLoaded) await this.pruneOldBackups(fp);
 
     if (data.version !== STATE_VERSION) {
       logger.warn(t("loadStateVersionMismatch", { version: String(data.version), expected: String(STATE_VERSION) }));
