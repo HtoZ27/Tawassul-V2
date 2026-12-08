@@ -11,8 +11,12 @@ import { TAG_TEAM_MEMORY_BYTES, TAG_TEAM_SOFT_COMPACT_FRACTION } from "./types.t
 
 const MAX_TEXT = 1600;
 const HOP_DIRECTIVE_MAX_BYTES = 4_096;
-const HOP_DIRECTIVE_MIN_BYTES = 256;
+const HOP_DIRECTIVE_MIN_BYTES = 448;
 const HOP_DIRECTIVE_WINDOW_FRACTION = 0.01;
+const HOP_CHECKPOINT_CONTRACT = [
+  'End your reply with one fenced json block: {"status":"done|blocked|needs-input","completed":[],"remaining":[],"filesChanged":[],"decisions":[{"title":"","detail":""}],"unverified":[]}',
+  "Use done when the hop is complete, blocked when you cannot continue, and needs-input when the user must decide.",
+].join("\n\n");
 
 export function boundedText(text: string, max = MAX_TEXT): string {
   if (text.length <= max) return text;
@@ -297,23 +301,32 @@ export function renderHopDirective(
   budgetBytes = HOP_DIRECTIVE_MAX_BYTES,
 ): string {
   const memory = renderChainMemory(chain);
+  const contractBytes = Buffer.byteLength(HOP_CHECKPOINT_CONTRACT, "utf8");
+  const bodyBudget = Math.max(0, budgetBytes - contractBytes - 2);
+  if (bodyBudget < 1) return HOP_CHECKPOINT_CONTRACT;
+  const taskBudget = Math.max(64, Math.floor(bodyBudget / 2));
+  const task = fitInjectionTo(
+    `Task: ${chain.task}`,
+    "hop_directive",
+    taskBudget,
+    "shorten the task or raise the model window",
+  ).text;
   const text = [
     `Tag-Team hop ${hop.index + 1} of ${chain.hops.length}. Act as ${hop.agent}.`,
-    `Task: ${chain.task}`,
+    task,
     renderPriorCheckpoint(prior),
     memory,
     "Work in this session and keep the work moving. Do not replay the transcript.",
-    'End your reply with one fenced json block: {"status":"done|blocked|needs-input","completed":[],"remaining":[],"filesChanged":[],"decisions":[{"title":"","detail":""}],"unverified":[]}',
-    "Use done when the hop is complete, blocked when you cannot continue, and needs-input when the user must decide.",
   ]
     .filter((line) => line)
     .join("\n\n");
-  return fitInjectionTo(
+  const body = fitInjectionTo(
     text,
     "hop_directive",
-    budgetBytes,
+    bodyBudget,
     "shorten the task or raise the model window",
   ).text;
+  return `${body}\n\n${HOP_CHECKPOINT_CONTRACT}`;
 }
 
 export function renderChainSummary(chain: TagTeamChain): string {

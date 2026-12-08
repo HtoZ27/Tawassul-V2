@@ -953,10 +953,20 @@ async function main(): Promise<void> {
     assert(Buffer.byteLength(slice, "utf8") <= TAG_TEAM_MEMORY_BYTES, "the memory slice is capped at 4 KB");
     assert(slice.includes("hop_directive truncated"), "an oversized memory slice is truncated with a pointer");
     assert(hopDirectiveBudget(200_000) === 4_096, "the directive budget is capped at 4 KB on a large window");
-    assert(hopDirectiveBudget(10_000) === 400, "the directive budget follows the model window on a small one");
+    assert(hopDirectiveBudget(15_000) === 600, "the directive budget follows the model window on a small one");
+    assert(hopDirectiveBudget(6_000) === 448, "the directive floor keeps the checkpoint contract on a small window");
     const directive = renderHopDirective(chain, chain.hops[0]!, undefined, 4_096);
     assert(Buffer.byteLength(directive, "utf8") <= 4_096, "the hop directive fits its byte budget");
     assert(directive.includes("hop_directive truncated"), "an oversized directive is fitted with a pointer");
+    assert(directive.includes("Task: x"), "the task start survives the directive truncation");
+    assert(
+      directive.includes("End your reply with one fenced json block"),
+      "the checkpoint contract survives a long task",
+    );
+    assert(
+      directive.includes("Use done when the hop is complete"),
+      "the checkpoint status vocabulary survives a long task",
+    );
 
     const base: TagTeamMeasurement = {
       hopIndex: 0,
@@ -1303,6 +1313,51 @@ async function main(): Promise<void> {
     const stopped = await rt.stop("ses-switchfail");
     assert(stopped.ok && rt.getChainForParent("ses-switchfail")?.state === "stopped", "stop closes an awaiting chain");
     assert(!isSessionOwned(h.childSessionID), "a confirmed stop releases ownership");
+  }
+
+  resetTagTeamState();
+  resetSessionOwnership();
+  markTagTeamBootReady();
+  {
+    const h = harness("ses-child-stop-race");
+    const sink = newSink();
+    const rt = runtimeFor(h);
+    h.state.onPrompt = () => undefined;
+    await rt.start(startInput("ses-stop-race", [proofHop("dev-a")], hooksFor(sink)));
+    await until(() => h.prompts.length === 1, "the running hop to prompt");
+    const stopped = await rt.stop("ses-stop-race");
+    assert(stopped.ok, "stop is accepted while the hop runs");
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    assert(
+      rt.getChainForParent("ses-stop-race")?.state === "stopped",
+      "a late settlement timeout cannot reopen a stopped chain",
+    );
+    assert(sink.notices.length === 1, "a stopped chain sends only the stop notice");
+    assert(!isSessionOwned(h.childSessionID), "a stopped chain releases ownership");
+  }
+
+  resetTagTeamState();
+  resetSessionOwnership();
+  markTagTeamBootReady();
+  {
+    const h = harness("ses-child-stop-idle");
+    const sink = newSink();
+    const rt = runtimeFor(h);
+    h.state.contextBlock = checkpointBlock("blocked");
+    h.state.onPrompt = () => {
+      rt.noteLifecycleEvent(terminalEvent(h.childSessionID, "succeeded"));
+    };
+    h.state.interruptFailsFor.add(h.childSessionID);
+    await rt.start(startInput("ses-stop-idle", [proofHop("dev-a")], hooksFor(sink)));
+    await until(
+      () => rt.getChainForParent("ses-stop-idle")?.state === "awaiting-decision",
+      "the idle chain to wait",
+    );
+    const stopped = await rt.stop("ses-stop-idle");
+    assert(stopped.ok, "stop closes an idle chain even when the interrupt is refused");
+    assert(rt.getChainForParent("ses-stop-idle")?.state === "stopped", "the idle chain is stopped");
+    assert(h.interrupts.length === 0, "an idle stop does not call interrupt");
+    assert(!isSessionOwned(h.childSessionID), "an idle stop releases ownership");
   }
 
   resetTagTeamState();

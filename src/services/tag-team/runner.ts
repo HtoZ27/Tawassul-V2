@@ -219,6 +219,7 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
     state: "failed",
     reason: string,
   ): Promise<void> {
+    if (chain.state === "stopped" || chain.state === "completed" || chain.state === "failed") return;
     chain.state = "awaiting-decision";
     chain.running = false;
     chain.updatedAt = now();
@@ -270,7 +271,6 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
     if (chain.state === "stopped") return;
     chain.state = "stopped";
     chain.running = false;
-    chain.stopRequested = false;
     chain.updatedAt = now();
     syncTagTeamActivity();
     releaseSessionOwnership(chain.childSessionID);
@@ -802,15 +802,17 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
     if (chain.state === "stopped" || chain.state === "completed") {
       return { ok: true, message: `Chain ${chain.id} is already ${chain.state}.` };
     }
-    chain.stopRequested = true;
-    try {
-      await deps.bridge.interrupt({ sessionID: chain.childSessionID });
-    } catch (e) {
-      chain.stopRequested = false;
-      return {
-        ok: false,
-        error: `The stop interrupt could not be confirmed; the chain keeps ownership of its child: ${errorText(e)}`,
-      };
+    if (chain.running) {
+      chain.stopRequested = true;
+      try {
+        await deps.bridge.interrupt({ sessionID: chain.childSessionID });
+      } catch (e) {
+        chain.stopRequested = false;
+        return {
+          ok: false,
+          error: `The stop interrupt could not be confirmed; the chain keeps ownership of its child: ${errorText(e)}`,
+        };
+      }
     }
     await stopConfirmed(chain);
     return { ok: true, message: renderFinalReport(chain) };
