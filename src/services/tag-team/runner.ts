@@ -1,4 +1,5 @@
 import { logger } from "../../utils/logger.ts";
+import { readBackgroundSnapshot } from "../background-tasks.ts";
 import { byteLength, resolveModelWindow } from "../context-pack/accounting.ts";
 import { isSessionOwned, releaseSessionOwnership, takeSessionOwnership } from "../session-ownership.ts";
 import {
@@ -38,6 +39,7 @@ import type {
   TagTeamTerminalEvent,
 } from "./types.ts";
 import {
+  TAG_TEAM_BACKGROUND_POLL_MS,
   TAG_TEAM_MAX_CHAINS,
   TAG_TEAM_MAX_HOPS,
   TAG_TEAM_MAX_RUNNING,
@@ -132,6 +134,10 @@ function errorText(error: unknown): string {
   } catch {
     return String(error);
   }
+}
+
+function terminalChainState(state: TagTeamChain["state"]): boolean {
+  return state === "stopped" || state === "failed";
 }
 
 export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
@@ -247,6 +253,11 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
   }
 
   async function complete(chain: TagTeamChain): Promise<void> {
+    if (terminalChainState(chain.state)) return;
+    const wasAwaiting = chain.state === "awaiting-decision";
+    await drainBackground(chain);
+    if (terminalChainState(chain.state) || chain.stopRequested) return;
+    if (wasAwaiting && chain.state !== "awaiting-decision") return;
     const produced = chain.hops.some((hop) => hop.state === "done" && hop.checkpoint);
     chain.state = produced ? "completed" : "failed";
     chain.running = false;
@@ -397,6 +408,46 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
     return { kind: "indeterminate" };
   }
 
+  function sleep(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      setTimer(resolve, ms);
+    });
+  }
+
+  function liveBackgroundItems(chain: TagTeamChain): number {
+    const snapshot = readBackgroundSnapshot(chain.childSessionID, now());
+    if (!snapshot.found || snapshot.stale) return 0;
+    return snapshot.items.length;
+  }
+
+  async function drainBackground(chain: TagTeamChain): Promise<void> {
+    for (;;) {
+      if (chain.stopRequested) return;
+      if (chain.state !== "running" && chain.state !== "awaiting-decision") return;
+      if (liveBackgroundItems(chain) === 0) return;
+      await sleep(TAG_TEAM_BACKGROUND_POLL_MS);
+    }
+  }
+
+  async function awaitBackground(chain: TagTeamChain): Promise<TagTeamTerminalEvent | null> {
+    for (;;) {
+      if (chain.state !== "running" || chain.stopRequested || chain.steerTo) {
+        clearSettler(chain);
+        return null;
+      }
+      if (liveBackgroundItems(chain) === 0) {
+        clearSettler(chain);
+        return null;
+      }
+      const settlement = installSettler(chain, chain.generation);
+      const first = await Promise.race([
+        settlement.then((event) => ({ kind: "event" as const, event })),
+        sleep(TAG_TEAM_BACKGROUND_POLL_MS).then(() => ({ kind: "poll" as const })),
+      ]);
+      if (first.kind === "event" && first.event.kind !== "succeeded") return first.event;
+    }
+  }
+
   async function readUsage(
     chain: TagTeamChain,
   ): Promise<{ input: number; cacheRead: number; cacheWrite: number } | null> {
@@ -519,6 +570,22 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
         const switched = await applyIdentity(chain, hop, target, true, false);
         if (!switched) return;
       }
+      let archived = false;
+      try {
+        const info = await deps.bridge.get({ sessionID: chain.childSessionID });
+        archived = typeof info.time?.archived === "number" && info.time.archived > 0;
+      } catch (e) {
+        logger.debug("[tawassul] tag-team archived check failed:", e);
+      }
+      if (archived) {
+        await pause(
+          chain,
+          hop,
+          "failed",
+          "the chain child is archived; unarchive it before the next prompt. The hop was not prompted.",
+        );
+        return;
+      }
       chain.generation += 1;
       chain.seqGap = false;
       chain.lastSeq = undefined;
@@ -553,10 +620,19 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
         await pause(chain, hop, "failed", `the hop prompt failed: ${errorText(e)}`);
         return;
       }
-      const outcome = await settle(chain, settlement);
+      let outcome = await settle(chain, settlement);
+      if (outcome.kind === "succeeded") {
+        const resumed = await awaitBackground(chain);
+        if (resumed) outcome = resumed;
+      }
       chain.noticeSent = false;
       if (chain.stopRequested) {
         await stopConfirmed(chain);
+        return;
+      }
+      if (outcome.kind === "indeterminate") {
+        chain.steerTo = null;
+        await pause(chain, hop, "failed", "outcome unknown: no terminal event arrived within the settlement bound.");
         return;
       }
       if (chain.steerTo) continue;
@@ -566,10 +642,6 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
           continue;
         }
         await pause(chain, hop, "failed", "the hop was interrupted; use steer next, steer skip or stop.");
-        return;
-      }
-      if (outcome.kind === "indeterminate") {
-        await pause(chain, hop, "failed", "outcome unknown: no terminal event arrived within the settlement bound.");
         return;
       }
       if (outcome.kind === "failed") {
@@ -662,13 +734,32 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
     if (active.has(chain.id)) return;
     active.add(chain.id);
     void runChain(chain)
-      .catch((e) => {
+      .catch(async (e) => {
         logger.error(`[tawassul] tag-team runner failed for ${chain.id}:`, e);
+        if (chain.state !== "running" && chain.state !== "awaiting-decision") return;
         chain.state = "failed";
         chain.running = false;
+        chain.updatedAt = now();
         syncTagTeamActivity();
+        releaseSessionOwnership(chain.childSessionID);
+        record(
+          chain,
+          "incident",
+          `Tag-Team ${chain.id} runner failed`,
+          boundedText(errorText(e), 900),
+          "tawa",
+          "moderate",
+        );
+        chain.noticeSent = false;
+        await notify(
+          chain,
+          `Tag-Team ${chain.id} stopped on an internal runner error: ${boundedText(errorText(e), 500)}\n${renderStatus(chain)}`,
+        );
       })
-      .finally(() => active.delete(chain.id));
+      .finally(() => {
+        active.delete(chain.id);
+        if (chain.state === "running" && !chain.stopRequested) schedule(chain);
+      });
   }
 
   async function start(input: TagTeamStartInput): Promise<TagTeamStartResult> {

@@ -132,6 +132,7 @@ export const TAG_TEAM_MAX_HOPS = 12;
 export const TAG_TEAM_MAX_RUNNING = 4;
 export const TAG_TEAM_MAX_CHAINS = 8;
 export const TAG_TEAM_SETTLE_TIMEOUT_MS = 30_000;
+export const TAG_TEAM_BACKGROUND_POLL_MS = 1_000;
 export const TAG_TEAM_AUTH_TTL_MS = 10 * 60_000;
 export const TAG_TEAM_METADATA_KEY = "tawassulChain";
 export const TAG_TEAM_MEMORY_BYTES = 4_096;

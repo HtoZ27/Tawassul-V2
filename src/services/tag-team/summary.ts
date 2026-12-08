@@ -16,6 +16,7 @@ const HOP_DIRECTIVE_WINDOW_FRACTION = 0.01;
 const HOP_CHECKPOINT_CONTRACT = [
   'End your reply with one fenced json block: {"status":"done|blocked|needs-input","completed":[],"remaining":[],"filesChanged":[],"decisions":[{"title":"","detail":""}],"unverified":[]}',
   "Use done when the hop is complete, blocked when you cannot continue, and needs-input when the user must decide.",
+  "Record full findings with evaluationreport before your final summary; keep this block to short decisions and read prior findings with evaluationreport(get: true, featureId) instead of repeating them.",
 ].join("\n\n");
 
 export function boundedText(text: string, max = MAX_TEXT): string {
