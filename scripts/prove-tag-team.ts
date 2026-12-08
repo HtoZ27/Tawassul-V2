@@ -288,6 +288,14 @@ async function main(): Promise<void> {
   assert(mentions?.join(",") === "dev-a,tester-a", "an @ mention resolves against the effective pool");
   const prose = extractRequestedNames("Tag-Team dev and tester, then dev again", mentionPool);
   assert(prose?.join(",") === "dev,tester", "prose names are deduplicated so a repeated word does not change the list");
+  assert(
+    extractRequestedNames("Tag-Team please fix the dev server", mentionPool) === null,
+    "a role word inside prose is not an explicit list",
+  );
+  assert(
+    extractRequestedNames("use Tag-Team to fix dev and tester", mentionPool) === null,
+    "a role word away from the mention is not an explicit list",
+  );
   const repeatedCommand = extractRequestedNames("Tag-Team --agents dev,dev,tester -- work", mentionPool);
   assert(repeatedCommand?.join(",") === "dev,dev,tester", "the command form keeps explicit repeats");
 
@@ -420,6 +428,39 @@ async function main(): Promise<void> {
     context: async () => transcript,
   });
   assert(!recoveredMismatch.ok && recoveredMismatch.error.includes("does not match"), "the transcript refuses a changed list");
+  resetTagTeamAuth();
+  const staleNow = 20 * 60_000;
+  const stale = await recoverTagTeamAuthorisation({
+    sessionID: "ses-parent",
+    agents: ["dev-a", "tester-a"],
+    pool: authPool,
+    context: async () => [
+      {
+        type: "user",
+        id: "msg-stale",
+        text: "Tag-Team @dev-a @tester-a ship it",
+        time: { created: 0 },
+      },
+    ],
+    now: staleNow,
+  });
+  assert(!stale.ok && stale.error.includes("older than"), "recovery refuses a directive older than the TTL");
+  const fresh = await recoverTagTeamAuthorisation({
+    sessionID: "ses-parent",
+    agents: ["dev-a", "tester-a"],
+    pool: authPool,
+    context: async () => [
+      {
+        type: "user",
+        id: "msg-fresh",
+        text: "Tag-Team @dev-a @tester-a ship it",
+        time: { created: staleNow - 1_000 },
+      },
+    ],
+    now: staleNow,
+  });
+  assert(fresh.ok, "recovery accepts a directive inside the TTL");
+  resetTagTeamAuth();
   const assistantOnly = await recoverTagTeamAuthorisation({
     sessionID: "ses-parent",
     agents: ["dev-a", "tester-a"],

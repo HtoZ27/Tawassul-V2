@@ -121,6 +121,20 @@ export function takeTagTeamAuthorisation(
 const NO_REQUEST =
   "Tag-Team needs an explicit user request. Ask the user to name the agents and ask for the feature.";
 
+function messageCreatedAt(message: Record<string, unknown>): number | null {
+  const time = message.time;
+  if (time && typeof time === "object" && !Array.isArray(time)) {
+    const created = (time as Record<string, unknown>).created;
+    if (typeof created === "number" && Number.isFinite(created)) return created;
+    if (typeof created === "string" && created.trim() !== "" && Number.isFinite(Number(created))) {
+      return Number(created);
+    }
+  }
+  const direct = message.created;
+  if (typeof direct === "number" && Number.isFinite(direct)) return direct;
+  return null;
+}
+
 const HOST_USER_LIMIT = 200;
 const hostRequire = createRequire(import.meta.url);
 
@@ -178,6 +192,7 @@ export async function recoverTagTeamAuthorisation(input: {
   const wanted = input.agents.map((agent) => normalizeRequestedName(agent));
   let users = 0;
   let named = 0;
+  let expired = 0;
   const scan = (messages: Array<Record<string, unknown>>): AuthorisationResult | null => {
     for (let i = messages.length - 1; i >= 0; i -= 1) {
       const message = messages[i];
@@ -185,6 +200,11 @@ export async function recoverTagTeamAuthorisation(input: {
       const text = messageText(message).trim();
       if (!text || isChainNoticeText(text)) continue;
       users += 1;
+      const createdAt = messageCreatedAt(message);
+      if (createdAt !== null && now - createdAt > TAG_TEAM_AUTH_TTL_MS) {
+        expired += 1;
+        continue;
+      }
       const agents = extractRequestedNames(text, input.pool);
       if (!agents || agents.length === 0) continue;
       named += 1;
@@ -210,7 +230,7 @@ export async function recoverTagTeamAuthorisation(input: {
         messageID: typeof id === "string" && id ? id : null,
         request: text,
         agents,
-        at: now,
+        at: createdAt ?? now,
         consumed: true,
       };
       list.push(record);
@@ -233,8 +253,16 @@ export async function recoverTagTeamAuthorisation(input: {
     if (fromStored) return fromStored;
   }
   logger.info(
-    `[tawassul] tag-team authorisation recovery found no directive: context=${messages.length} users=${users} named=${named} stored=${input.stored ? "read" : "off"}`,
+    `[tawassul] tag-team authorisation recovery found no directive: context=${messages.length} users=${users} named=${named} expired=${expired} stored=${input.stored ? "read" : "off"}`,
   );
+  if (expired > 0) {
+    const minutes = Math.round(TAG_TEAM_AUTH_TTL_MS / 60_000);
+    return {
+      ok: false,
+      reason: "empty",
+      error: `Tag-Team needs a fresh explicit user request: the last directive is older than ${minutes} minutes. Ask the user to repeat the request before starting again.`,
+    };
+  }
   return { ok: false, reason: "empty", error: NO_REQUEST };
 }
 

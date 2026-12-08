@@ -186,7 +186,8 @@ export function parseTagTeamCommand(text: string): { agents: string[]; task: str
 }
 
 export function extractRequestedNames(text: string, pool: EffectivePool): string[] | null {
-  if (!FEATURE_MENTION.test(text)) return null;
+  const feature = FEATURE_MENTION.exec(text);
+  if (!feature) return null;
   const command = parseTagTeamCommand(text);
   if (command) return command.agents;
   const mentions: string[] = [];
@@ -195,16 +196,17 @@ export function extractRequestedNames(text: string, pool: EffectivePool): string
     if (name !== "") mentions.push(name);
   }
   if (mentions.length > 0) return mentions;
-  const words = text.split(/\s+/);
+  const tail = text.slice(feature.index + feature[0].length);
+  const tokens = tail.match(/[A-Za-z0-9][A-Za-z0-9._-]*/g) ?? [];
   const found: string[] = [];
   const seen = new Set<string>();
-  for (const word of words) {
-    const name = normalizeRequestedName(word);
-    if (name === "" || seen.has(name)) continue;
-    if (isExecutionRole(name) || resolveRole(name) !== null || pool.agents.has(name)) {
-      seen.add(name);
-      found.push(name);
-    }
+  for (const token of tokens) {
+    const name = normalizeRequestedName(token);
+    if (name === "and") continue;
+    if (name === "" || (!isExecutionRole(name) && resolveRole(name) === null && !pool.agents.has(name))) break;
+    if (seen.has(name)) continue;
+    seen.add(name);
+    found.push(name);
   }
   return found.length > 0 ? found : null;
 }
