@@ -17,6 +17,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { TOOL_COUNT, TOOL_NAME_SET_HASH } from "../src/generated/tool-tripwire.ts";
 import { DYNAMIC_MODEL_SENTINEL } from "../src/services/proxy-fallback-chains.ts";
+import { regenerateProjectConfigPassively } from "../src/bootstrap/f6-regen.ts";
 
 const REPO = dirname(dirname(fileURLToPath(import.meta.url)));
 const PROJECT_ENTRY = join(REPO, ".opencode", "plugins", "tawassul.js");
@@ -347,10 +348,6 @@ try {
     firstSince(projectEnv.TAWASSUL_LOG_FILE as string, /Boot repair done:/, beforeProject).length > 0,
     "a project-scope boot runs boot repair",
   );
-  assert(
-    firstSince(projectEnv.TAWASSUL_LOG_FILE as string, /F6 passive regen: drift auto-fixed/, beforeProject).length > 0,
-    "a project-scope boot runs F6 passive regen",
-  );
   const projectConfig = JSON.parse(projectConfigRaw) as {
     agent?: Record<string, { permission?: { edit?: string } }>;
   };
@@ -359,6 +356,39 @@ try {
     "the project-scope boot tightens the tawa edit permission",
   );
   assert(projectConfig.agent?.dev !== undefined, "the project-scope boot restores the generated roster");
+
+  const f6Root = mkdtempSync(join(ROOT, "f6-regen-"));
+  const f6ConfigPath = join(f6Root, "opencode.json");
+  const f6Drifted =
+    JSON.stringify(
+      {
+        $schema: "https://opencode.ai/config.json",
+        agent: { tawa: { model: DYNAMIC_MODEL_SENTINEL, permission: { edit: "allow" } } },
+      },
+      null,
+      2,
+    ) + "\n";
+  writeFileSync(f6ConfigPath, f6Drifted);
+  const previousProjectDir = process.env.TAWASSUL_PROJECT_DIR;
+  process.env.TAWASSUL_PROJECT_DIR = f6Root;
+  try {
+    await regenerateProjectConfigPassively();
+    const f6Repaired = readFileSync(f6ConfigPath, "utf-8");
+    assert(f6Repaired !== f6Drifted, "F6 passive regen repairs a drifted project config");
+    const f6Config = JSON.parse(f6Repaired) as {
+      agent?: Record<string, { model?: string; permission?: { edit?: string } }>;
+    };
+    assert(f6Config.agent?.dev !== undefined, "F6 passive regen restores the generated roster");
+    await regenerateProjectConfigPassively();
+    assert(
+      readFileSync(f6ConfigPath, "utf-8") === f6Repaired,
+      "a second passive regen leaves the repaired config unchanged",
+    );
+  } finally {
+    if (previousProjectDir === undefined) delete process.env.TAWASSUL_PROJECT_DIR;
+    else process.env.TAWASSUL_PROJECT_DIR = previousProjectDir;
+    rmSync(f6Root, { recursive: true, force: true });
+  }
 
   console.log(
     `PROOF PASS: isolated global install, one effective plugin in coexistence, and direct tools (${passed} assertions)`,

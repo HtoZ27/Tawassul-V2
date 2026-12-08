@@ -1,6 +1,6 @@
 
 
-import { readFileSync, existsSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
@@ -49,17 +49,13 @@ import { resolveRole } from "../utils/agent.ts";
 import { resolveProjectIdentity } from "../utils/project-identity.ts";
 import { prepareProjectState } from "../utils/project-state-migration.ts";
 import {
-  acquireOpencodeConfigLock,
-  ensureBaseAgentFiles,
   ensureGlobalRosterSeed,
   ensureMinimalProjectContract,
   repairProjectConfigBoot,
-  sleepBootJitter,
 } from "../utils/opencode-config.ts";
-import { releaseFSLock } from "../infra/file-lock.ts";
 import { createHandoffEntry } from "../services/handoff-entry.ts";
 import { resolveAgentModelRef } from "../services/model-refs.ts";
-import { isInsideGlobalConfigDir, resolveActiveConfigPath } from "../utils/path-resolver.ts";
+import { resolveActiveConfigPath } from "../utils/path-resolver.ts";
 import { setContextHandoffConfig } from "../services/context-pack/index.ts";
 import { configureContinuity } from "../services/continuity/owner.ts";
 import { detectInterrupted, resetContinuity } from "../services/continuity/detect.ts";
@@ -73,6 +69,7 @@ import {
   shouldDeferRateLimitToHost,
 } from "../services/free-limit.ts";
 import { detectInstallScope, claimCoexistence, isCoexistenceOwner, releaseCoexistence } from "../core/install-scope.ts";
+import { regenerateProjectConfigPassively } from "./f6-regen.ts";
 import {
   ensureAddAgentToolPermissions,
   ensureTawaToolPermissions,
@@ -795,67 +792,9 @@ export function initPlugin(ctx: PluginInput, deps?: { TawassulContext?: typeof T
 
       
       
-      void (async () => {
-        if (coexistenceScope !== "project") return;
-        try {
-          const { checkGeneratedConfig, buildExpectedConfig, resolveGenPaths } =
-            await import("../scripts/gen-opencode-config.ts");
-          const paths = resolveGenPaths();
-          if (isInsideGlobalConfigDir(paths.configPath)) {
-            logger.debug(`[tawassul] F6 passive regen: refusing to write the global config ${paths.configPath}`);
-            return;
-          }
-          if (!existsSync(paths.configPath)) return;
-          await ensureBaseAgentFiles(paths.agentsDir);
-          const chk = checkGeneratedConfig();
-          if (chk.ok) return;
-          const raw = readFileSync(paths.configPath, "utf-8");
-          const expected = buildExpectedConfig(raw);
-          if (expected !== raw) {
-            
-            
-            
-            
-            
-            const lockAnchor = dirname(paths.configPath);
-            
-            
-            
-            
-            await sleepBootJitter();
-            
-            
-            
-            const { acquired: f6acq, lockName: f6lock, owner: f6owner } = await acquireOpencodeConfigLock(lockAnchor);
-            if (!f6acq) {
-              logger.debug(
-                `[tawassul] F6 passive regen: config lock busy for ${paths.configPath} — skipping drift auto-fix this boot`,
-              );
-            } else {
-              try {
-                
-                const rawLocked = readFileSync(paths.configPath, "utf-8");
-                const expectedLocked = buildExpectedConfig(rawLocked);
-                if (expectedLocked !== rawLocked) {
-                  const { atomicWriteFile } = await import("../utils/atomic.ts");
-                  await atomicWriteFile(paths.configPath, expectedLocked);
-                  logger.warn(
-                    `[tawassul] F6 passive regen: drift auto-fixed — ${chk.diff?.slice(0, 120) ?? "out of sync"}`,
-                  );
-                }
-              } finally {
-                try {
-                  await releaseFSLock(f6lock, f6owner);
-                } catch (err) {
-                  logger.debug("[tawassul] F6 FS lock release failed:", err);
-                }
-              }
-            }
-          }
-        } catch (e) {
-          logger.debug(`[tawassul] F6 passive regen skipped: ${e instanceof Error ? e.message : String(e)}`);
-        }
-      })();
+      if (coexistenceScope === "project") {
+        void regenerateProjectConfigPassively();
+      }
 
       
       initTimeoutMs = tawaCtx.configManager.config.initTimeoutMs ?? 30_000;
