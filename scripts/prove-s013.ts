@@ -7,7 +7,12 @@ import { FeatureIndex } from "../src/services/feature-index.ts";
 import { EvaluationTracker } from "../src/services/evaluation-tracker.ts";
 import { buildRecordTool } from "../src/tools/record.ts";
 import { buildEvaluationReportTool } from "../src/tools/evaluation-report.ts";
-import { resolveEvalReportPaths } from "../src/services/evaluation-report-files.ts";
+import {
+  evalReportFeatureDirName,
+  resolveEvalReportPaths,
+  writeEvaluationReportFiles,
+} from "../src/services/evaluation-report-files.ts";
+import type { TawassulEvaluationReport } from "../src/context/evaluation-report.ts";
 import { SecurityPolicy } from "../src/security-policy.ts";
 import { TAWASSUL_TOOL_ROLES, getAllowedToolsForRole } from "../src/role-matrix.ts";
 import { SYSTEM_CONCORDANCE_TEXT } from "../src/services/concordance.ts";
@@ -106,7 +111,7 @@ try {
   } as never;
   const evalTool = buildEvaluationReportTool(evalCtx);
   const evalAgent = { agent: "tester", directory: evalWorkspace, worktree: evalWorkspace } as never;
-  const reportDir = join(evalRoot, feature.id);
+  const reportDir = join(evalRoot, evalReportFeatureDirName(feature.id));
   const indexPath = join(reportDir, "index.md");
   const firstRoundFile = join(reportDir, "round-1.md");
 
@@ -233,8 +238,42 @@ try {
     !localReceipt.includes(localState) && !globalReceipt.includes(globalState),
     "install state never relocates the report files",
   );
+  const fallbackTool = buildEvaluationReportTool({
+    featureIndex,
+    evaluationTracker: tracker,
+    sessionId: "sess-project-root",
+    stateDir: join(evalWorkspace, ".fallback-state"),
+    persistDir: join(evalWorkspace, ".fallback-state"),
+    projectRoot: evalWorkspace,
+    saveState: async () => undefined,
+    getSaveHealth: () => ({ stale: false, failureCount: 0 }),
+  } as never);
+  const fallbackReceipt = (await fallbackTool.execute(
+    {
+      featureId: feature.id,
+      issues: [
+        {
+          severity: "info",
+          category: "correctness",
+          dedupKey: "s013-project-root",
+          description: "project root fallback",
+          recommendation: "resolve the same index",
+        },
+      ],
+    },
+    { agent: "tester" } as never,
+  )) as string;
+  assert(fallbackReceipt.includes(indexPath), "the projectRoot fallback writes the same project-local index");
   const escaped = resolveEvalReportPaths(evalWorkspace, "../../escape");
-  assert(escaped.featureDir === join(evalRoot, "escape"), "a hostile feature id stays inside the evaluation root");
+  assert(
+    escaped.featureDir === join(evalRoot, evalReportFeatureDirName("../../escape")),
+    "a hostile feature id stays at its own directory inside the evaluation root",
+  );
+  assert(
+    resolveEvalReportPaths(evalWorkspace, "a/b").featureDir !==
+      resolveEvalReportPaths(evalWorkspace, "a-b").featureDir,
+    "distinct feature ids that sanitise alike get distinct directories",
+  );
 
   const staleFeatureDir = join(evalRoot, "stale-feature");
   mkdirSync(staleFeatureDir, { recursive: true });
@@ -277,7 +316,7 @@ try {
     }));
     lastBulkReceipt = (await evalTool.execute({ featureId: bulk.id, issues }, evalAgent)) as string;
   }
-  const bulkDir = join(evalRoot, bulk.id);
+  const bulkDir = join(evalRoot, evalReportFeatureDirName(bulk.id));
   const bulkIndex = readFileSync(join(bulkDir, "index.md"), "utf8");
   assert(bulkIndex.length < 6_000, "the compact index stays small for a long history");
   assert(lastBulkReceipt.length < 4_000, "a record receipt stays small for a long history");
@@ -289,6 +328,42 @@ try {
   assert(bulkIndex.includes(middleRoundFile), "the long-history index points at the middle round file");
   const bulkFull = readFileSync(join(bulkDir, "full.md"), "utf8");
   assert(bulkFull.length > 50_000, "the full history file exceeds the tool-output cap for a long history");
+
+  const concurrentFeature = featureIndex.register({ name: "Concurrent proof", description: "S-013 write queue" });
+  const concurrentOne = {
+    featureId: concurrentFeature.id,
+    reportId: "eval-concurrent-1",
+    round: 1,
+    issues: [],
+    recommendations: [],
+    uncoveredAreas: [],
+    summary: "concurrent round one",
+    coverageMap: {},
+    metadata: { agent: "tester", sessionId: "sess-concurrent", timestamp: new Date().toISOString() },
+  } satisfies TawassulEvaluationReport;
+  const concurrentTwo = {
+    ...concurrentOne,
+    reportId: "eval-concurrent-2",
+    round: 2,
+    summary: "concurrent round two",
+  } satisfies TawassulEvaluationReport;
+  const concurrentPaths = resolveEvalReportPaths(evalWorkspace, concurrentFeature.id);
+  let concurrentSnapshot: TawassulEvaluationReport[] = [concurrentOne];
+  const pendingOne = writeEvaluationReportFiles(concurrentPaths, concurrentFeature, () => concurrentSnapshot);
+  concurrentSnapshot = [concurrentOne, concurrentTwo];
+  const pendingTwo = writeEvaluationReportFiles(concurrentPaths, concurrentFeature, () => concurrentSnapshot);
+  const [firstWrite, secondWrite] = await Promise.all([pendingOne, pendingTwo]);
+  assert(
+    firstWrite.failures.length === 0 && secondWrite.failures.length === 0,
+    "queued report writes report no failures",
+  );
+  assert(firstWrite.roundFiles.has(2), "a queued write evaluates its report source when it runs");
+  const concurrentIndex = readFileSync(concurrentPaths.indexFile, "utf8");
+  assert(concurrentIndex.includes("concurrent round two"), "queued writes leave the latest index");
+  assert(
+    readFileSync(concurrentPaths.roundFile(2), "utf8").includes("concurrent round two"),
+    "queued writes keep the later round file",
+  );
 } finally {
   rmSync(evalWorkspace, { recursive: true, force: true });
 }

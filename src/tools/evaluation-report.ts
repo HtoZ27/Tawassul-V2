@@ -106,16 +106,19 @@ export function buildEvaluationReportTool(ctx: TawassulContext) {
         const paths = reportPathsFor(cctx, ctx, feature.id);
         let note = "";
         if (paths) {
-          const written = await writeEvaluationReportFiles(paths, feature, reports);
+          const written = await writeEvaluationReportFiles(paths, feature, () =>
+            featureIndex.getEvaluationReports(feature.id),
+          );
           if (written.failures.length > 0) {
             note = t("evalFilesWriteFailed", { error: written.failures[0] ?? "unknown" });
           }
         } else {
           note = t("evalFilesUnavailable");
         }
-        const body = renderEvaluationIndex(feature, reports, paths);
+        const current = featureIndex.getEvaluationReports(feature.id);
+        const body = renderEvaluationIndex(feature, current, paths);
         return {
-          title: t("evalReadTitle", { feature: feature.name, rounds: String(reports.length) }),
+          title: t("evalReadTitle", { feature: feature.name, rounds: String(current.length) }),
           output: sanitizeReportTextForConsumption([body, note].filter((line) => line).join("\n\n")),
         };
       }
@@ -173,21 +176,22 @@ export function buildEvaluationReportTool(ctx: TawassulContext) {
         ? `\n\n⚠️ Persistence warning: on-disk save failed (${String(health.failureCount)} failure(s)) — this report is in memory but may not survive a restart.`
         : "";
 
-      const allReports = featureIndex.getEvaluationReports(feature.id);
-      const mergedReport = allReports.length > 1 ? mergeEvaluationReports(allReports) : report;
-
-      const totalIssues = mergedReport.issues?.length ?? dedupedIssues.length;
-
       const paths = reportPathsFor(cctx, ctx, feature.id);
-      const written = paths ? await writeEvaluationReportFiles(paths, feature, allReports) : null;
-      const roundPath = paths ? paths.roundFile(round) : "";
+      const written = paths
+        ? await writeEvaluationReportFiles(paths, feature, () => featureIndex.getEvaluationReports(feature.id))
+        : null;
+      const finalReports = featureIndex.getEvaluationReports(feature.id);
+      const mergedReport = finalReports.length > 1 ? mergeEvaluationReports(finalReports) : report;
+      const totalIssues = mergedReport.issues?.length ?? dedupedIssues.length;
+      const roundWritten = written?.roundFiles.has(round) ?? false;
+      const roundPath = paths && roundWritten ? paths.roundFile(round) : "";
       const fileNote = !paths
         ? `\n\n${t("evalFilesUnavailable")}`
         : written && written.failures.length > 0
           ? `\n\n${t("evalFilesWriteFailed", { error: written.failures[0] ?? "unknown" })}`
           : "";
 
-      const coverageGaps = findCoverageGaps([...allReports]);
+      const coverageGaps = findCoverageGaps([...finalReports]);
 
       const fallbackNote = fallbackUsed
         ? `\n${t("evalFallbackFeature", { featureId: args.featureId, featureName: feature.name })}`
@@ -198,9 +202,9 @@ export function buildEvaluationReportTool(ctx: TawassulContext) {
         ``,
         `**Feature:** ${feature.name} (${feature.id})`,
         `**Round:** ${round}`,
-        `**Issues:** ${totalIssues} (merged from ${allReports.length} report(s); ${severityLine(mergedReport.issues ?? [])})`,
+        `**Issues:** ${totalIssues} (merged from ${finalReports.length} report(s); ${severityLine(mergedReport.issues ?? [])})`,
         paths ? `**Index:** ${paths.indexFile}` : "",
-        paths ? `**This round:** ${roundPath}` : "",
+        roundPath ? `**This round:** ${roundPath}` : "",
         paths
           ? `Read one round file from \`${paths.indexFile}\`; the default read is the compact index.`
           : "",

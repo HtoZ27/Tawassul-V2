@@ -1,5 +1,6 @@
 import type { Dirent } from "node:fs";
 import { chmod, mkdir, readdir, rm, stat, unlink } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { atomicWriteFileFast } from "../infra/disk-utils.ts";
 import { scanToolOutput } from "../hooks/guards/threat_patterns.ts";
@@ -23,7 +24,22 @@ export type EvalReportWriteResult = {
   roundFiles: Map<number, string>;
 };
 
+export type EvalReportSource =
+  | readonly TawassulEvaluationReport[]
+  | (() => readonly TawassulEvaluationReport[]);
+
 const EVAL_REPORT_TTL_MS = 24 * 60 * 60 * 1000;
+
+const writeChains = new Map<string, Promise<unknown>>();
+
+function serializeReportWrite<T>(key: string, task: () => Promise<T>): Promise<T> {
+  const previous = writeChains.get(key) ?? Promise.resolve();
+  const run = previous.catch(() => undefined).then(task);
+  writeChains.set(key, run);
+  return run.finally(() => {
+    if (writeChains.get(key) === run) writeChains.delete(key);
+  });
+}
 
 export function sanitizeReportTextForConsumption(text: string): string {
   if (!text) return text;
@@ -47,12 +63,14 @@ function isWithin(root: string, target: string): boolean {
 }
 
 export function evalReportFeatureDirName(featureId: string): string {
-  const safe = featureId
-    .trim()
+  const trimmed = featureId.trim();
+  const safe = trimmed
     .replace(/[^A-Za-z0-9_-]+/g, "-")
     .replace(/^-+|-+$/g, "")
-    .slice(0, 80);
-  return safe || "feature";
+    .slice(0, 80)
+    .replace(/-+$/g, "");
+  const digest = createHash("sha256").update(trimmed).digest("hex").slice(0, 8);
+  return `${safe || "feature"}-${digest}`;
 }
 
 export function resolveEvalReportPaths(workspace: string, featureId: string): EvalReportPaths {
@@ -84,7 +102,7 @@ function inlineText(value: string): string {
 function boundedLine(value: string, max: number): string {
   const line = inlineText(value);
   if (line.length <= max) return line;
-  return `${line.slice(0, Math.max(0, max - 24))}\n[truncated ${line.length - max} chars]`;
+  return `${line.slice(0, Math.max(0, max - 24))} [truncated ${line.length - max} chars]`;
 }
 
 function severityCounts(issues: readonly EvaluationIssue[]): Record<string, number> {
@@ -228,7 +246,8 @@ async function pruneStaleFeatureDirs(root: string, keepDir: string, now: number)
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
     const dir = join(root, entry.name);
-    if (resolve(dir) === keep) continue;
+    const target = resolve(dir);
+    if (target === keep || writeChains.has(target)) continue;
     const newest = await newestFileMtime(dir);
     if (newest === 0 || newest >= cutoff) continue;
     await rm(dir, { recursive: true, force: true }).catch(() => undefined);
@@ -238,52 +257,62 @@ async function pruneStaleFeatureDirs(root: string, keepDir: string, now: number)
 export async function writeEvaluationReportFiles(
   paths: EvalReportPaths,
   feature: EvalReportFeature,
-  reports: readonly TawassulEvaluationReport[],
+  reports: EvalReportSource,
 ): Promise<EvalReportWriteResult> {
-  const failures: string[] = [];
-  const roundFiles = new Map<number, string>();
-  try {
-    await mkdir(paths.featureDir, { recursive: true, mode: 0o700 });
-    await chmod(paths.featureDir, 0o700).catch(() => undefined);
-  } catch (error) {
-    failures.push(errorText(error));
-    return { failures, roundFiles };
-  }
-  for (const report of reports) {
-    const file = paths.roundFile(report.round);
-    roundFiles.set(report.round, file);
+  return serializeReportWrite(paths.featureDir, async () => {
+    const failures: string[] = [];
+    const roundFiles = new Map<number, string>();
+    let current: readonly TawassulEvaluationReport[];
     try {
-      await atomicWriteFileFast(file, sanitizeReportTextForConsumption(renderEvaluationRound(feature, report)));
+      current = [...(typeof reports === "function" ? reports() : reports)];
     } catch (error) {
-      failures.push(`${file}: ${errorText(error)}`);
+      failures.push(errorText(error));
+      return { failures, roundFiles };
     }
-  }
-  try {
-    await atomicWriteFileFast(
-      paths.fullFile,
-      sanitizeReportTextForConsumption(renderEvaluationFullHistory(reports)),
-    );
-  } catch (error) {
-    failures.push(`${paths.fullFile}: ${errorText(error)}`);
-  }
-  try {
-    await atomicWriteFileFast(
-      paths.indexFile,
-      sanitizeReportTextForConsumption(renderEvaluationIndex(feature, reports, paths)),
-    );
-  } catch (error) {
-    failures.push(`${paths.indexFile}: ${errorText(error)}`);
-  }
-  try {
-    const keep = new Set([...roundFiles.values()].map((file) => basename(file)));
-    const entries = await readdir(paths.featureDir, { withFileTypes: true });
-    for (const entry of entries) {
-      if (!entry.isFile() || !/^round-\d+\.md$/.test(entry.name) || keep.has(entry.name)) continue;
-      await unlink(join(paths.featureDir, entry.name)).catch(() => undefined);
+    try {
+      await mkdir(paths.featureDir, { recursive: true, mode: 0o700 });
+      await chmod(paths.featureDir, 0o700).catch(() => undefined);
+    } catch (error) {
+      failures.push(errorText(error));
+      return { failures, roundFiles };
     }
-  } catch (error) {
-    failures.push(`${paths.featureDir}: ${errorText(error)}`);
-  }
-  await pruneStaleFeatureDirs(paths.reportsRoot, paths.featureDir, Date.now());
-  return { failures, roundFiles };
+    const keepNames = new Set<string>();
+    for (const report of current) {
+      const file = paths.roundFile(report.round);
+      keepNames.add(basename(file));
+      try {
+        await atomicWriteFileFast(file, sanitizeReportTextForConsumption(renderEvaluationRound(feature, report)));
+        roundFiles.set(report.round, file);
+      } catch (error) {
+        failures.push(`${file}: ${errorText(error)}`);
+      }
+    }
+    try {
+      await atomicWriteFileFast(
+        paths.fullFile,
+        sanitizeReportTextForConsumption(renderEvaluationFullHistory(current)),
+      );
+    } catch (error) {
+      failures.push(`${paths.fullFile}: ${errorText(error)}`);
+    }
+    try {
+      await atomicWriteFileFast(
+        paths.indexFile,
+        sanitizeReportTextForConsumption(renderEvaluationIndex(feature, current, paths)),
+      );
+    } catch (error) {
+      failures.push(`${paths.indexFile}: ${errorText(error)}`);
+    }
+    try {
+      const entries = await readdir(paths.featureDir, { withFileTypes: true });
+      for (const entry of entries) {
+        if (!entry.isFile() || !/^round-\d+\.md$/.test(entry.name) || keepNames.has(entry.name)) continue;
+        await unlink(join(paths.featureDir, entry.name)).catch(() => undefined);
+      }
+    } catch (error) {
+      failures.push(`${paths.featureDir}: ${errorText(error)}`);
+    }
+    await pruneStaleFeatureDirs(paths.reportsRoot, paths.featureDir, Date.now());
+    return { failures, roundFiles };
+  });
 }

@@ -69,6 +69,7 @@ import type {
 import { TAG_TEAM_MEMORY_BYTES } from "../src/services/tag-team/types.ts";
 import { buildTagTeamTool } from "../src/tools/tag-team.ts";
 import { buildEvaluationReportTool } from "../src/tools/evaluation-report.ts";
+import { evalReportFeatureDirName } from "../src/services/evaluation-report-files.ts";
 import { FeatureIndex } from "../src/services/feature-index.ts";
 import { EvaluationTracker } from "../src/services/evaluation-tracker.ts";
 import {
@@ -1148,7 +1149,13 @@ async function main(): Promise<void> {
       const readBack = (await evalTool.execute({ get: true, featureId: feature.id }, reader)) as {
         output: string;
       };
-      const roundFile = join(evalWorkspace, ".opencode", "eval-reports", feature.id, "round-1.md");
+      const roundFile = join(
+        evalWorkspace,
+        ".opencode",
+        "eval-reports",
+        evalReportFeatureDirName(feature.id),
+        "round-1.md",
+      );
       assert(readBack.output.includes(roundFile), "the compact read points the next hop at the round file");
       assert(!readBack.output.includes("first hop finding"), "the compact read does not repeat the finding");
       assert(

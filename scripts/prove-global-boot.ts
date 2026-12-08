@@ -388,6 +388,35 @@ try {
       readFileSync(f6ConfigPath, "utf-8") === f6Repaired,
       "a second passive regen leaves the repaired config unchanged",
     );
+
+    const missingRoot = mkdtempSync(join(ROOT, "f6-missing-"));
+    process.env.TAWASSUL_PROJECT_DIR = missingRoot;
+    await regenerateProjectConfigPassively();
+    assert(
+      !existsSync(join(missingRoot, "opencode.json")),
+      "F6 passive regen does not create a missing project config",
+    );
+    rmSync(missingRoot, { recursive: true, force: true });
+
+    const globalRoot = mkdtempSync(join(ROOT, "f6-global-"));
+    const globalConfigDir = join(globalRoot, "opencode");
+    mkdirSync(globalConfigDir, { recursive: true });
+    const globalConfigPath = join(globalConfigDir, "opencode.json");
+    writeFileSync(globalConfigPath, f6Drifted);
+    const previousGlobalDir = process.env.TAWASSUL_GLOBAL_DIR;
+    process.env.TAWASSUL_GLOBAL_DIR = globalRoot;
+    process.env.TAWASSUL_PROJECT_DIR = globalConfigDir;
+    try {
+      await regenerateProjectConfigPassively();
+      assert(
+        readFileSync(globalConfigPath, "utf-8") === f6Drifted,
+        "F6 passive regen refuses to write the global config",
+      );
+    } finally {
+      if (previousGlobalDir === undefined) delete process.env.TAWASSUL_GLOBAL_DIR;
+      else process.env.TAWASSUL_GLOBAL_DIR = previousGlobalDir;
+      rmSync(globalRoot, { recursive: true, force: true });
+    }
   } finally {
     if (previousProjectDir === undefined) delete process.env.TAWASSUL_PROJECT_DIR;
     else process.env.TAWASSUL_PROJECT_DIR = previousProjectDir;

@@ -63,8 +63,14 @@ performs no partial work.
 
 | Tool | Purpose |
 | --- | --- |
-| `evaluationreport` | Structured evaluation of a feature: the write returns a receipt plus project-local files under `.opencode/eval-reports/`; the read is a compact index, and each round plus the full history is a file there; feature folders untouched for 24 hours are pruned on the next write |
+| `evaluationreport` | Structured evaluation of a feature: the write returns a receipt plus project-local files under `.opencode/eval-reports/`; the read is a compact index, and each round plus the full history is a file there; feature folders untouched for 24 hours are pruned on the next read or write |
 | `qualityreport` | Lint, typecheck, and tests in one pass |
+
+Evaluation files are a projection owned by the one live host. A read or write
+refreshes a feature folder's 24-hour clock, and pruning is lazy: it runs on the
+next `evaluationreport` read or write, so a project that never calls the tool
+again keeps its files. Two hosts must not write the same workspace; the
+supported one-host model serialises reads and writes per feature folder.
 
 `qualityreport` resolves the project runner in this order:
 `TAWASSUL_PACKAGE_MANAGER`, the `packageManager` field, the lockfile manager
