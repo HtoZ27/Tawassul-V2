@@ -97,7 +97,9 @@ export class StateManager {
   static MAX_BACKUPS = 1;
   static MAX_STAMPED_BACKUPS = 2;
   static BACKUP_SIZE_WARN_BYTES = 5 * 1024 * 1024;
-  static MAX_STATE_LOAD_BYTES = 32 * 1024 * 1024;
+  static MAX_STATE_LOAD_BYTES = 64 * 1024 * 1024;
+  static MAX_BACKUP_BYTES = 40 * 1024 * 1024;
+  static STATE_SOFT_LIMIT_BYTES = 16 * 1024 * 1024;
   static MAX_BACKUP_AGE_MS = 7 * 24 * 60 * 60 * 1000;
   static MAX_QUARANTINE_COPIES = 5;
 
@@ -264,11 +266,10 @@ export class StateManager {
     
     try {
       const st = await stat(fp);
-      if (st.size > StateManager.MAX_STATE_LOAD_BYTES) {
+      if (st.size > StateManager.MAX_BACKUP_BYTES) {
         logger.warn(
-          `[tawassul] State file ${st.size} bytes exceeds the ${StateManager.MAX_STATE_LOAD_BYTES} byte limit; it is moved to quarantine instead of being copied to .bak.0`,
+          `[tawassul] State file ${st.size} bytes exceeds the ${StateManager.MAX_BACKUP_BYTES} byte backup limit; no .bak copy is made for this save`,
         );
-        await this.quarantineRename(fp);
         return;
       }
       if (st.size > StateManager.BACKUP_SIZE_WARN_BYTES) {
@@ -335,6 +336,7 @@ export class StateManager {
   private _lastWrittenJson: Map<string, string> = new Map();
   private static readonly MAX_LAST_WRITTEN = 8;
   private rejectedStateFiles: Map<string, string> = new Map();
+  private _softTrimWarned = false;
 
   getRejectedStateFiles(): Array<{ path: string; reason: string }> {
     return [...this.rejectedStateFiles.entries()].map(([path, reason]) => ({ path, reason }));
@@ -438,7 +440,7 @@ export class StateManager {
     }
 
     const checked = await this.validateBeforeSave(hmacData, fp);
-    const jsonPayload = JSON.stringify(checked);
+    const jsonPayload = JSON.stringify(this.trimPayloadToSoftLimit(checked));
 
     
     if (this._lastWrittenJson.get(fp) === this.cmpKey(fp, jsonPayload)) {
@@ -731,7 +733,7 @@ export class StateManager {
         } catch {
           continue;
         }
-        const tooLarge = size > StateManager.MAX_STATE_LOAD_BYTES;
+        const tooLarge = size > StateManager.MAX_BACKUP_BYTES;
         const tooOld = now - mtime > StateManager.MAX_BACKUP_AGE_MS;
         if (numberedMatch) {
           const index = Number(numberedMatch[1]);
@@ -752,6 +754,45 @@ export class StateManager {
       }
     } catch (e) {
       logger.debug(`StateManager: backup prune skipped for ${fp}:`, e);
+    }
+  }
+
+  private trimPayloadToSoftLimit(state: Record<string, unknown>): Record<string, unknown> {
+    try {
+      if (Buffer.byteLength(JSON.stringify(state)) <= StateManager.STATE_SOFT_LIMIT_BYTES) return state;
+      const discussions = Array.isArray(state.discussions)
+        ? (state.discussions as Array<Record<string, unknown>>)
+        : [];
+      if (discussions.length <= 1) return state;
+      const base = { ...state, discussions: [] };
+      const budget = StateManager.STATE_SOFT_LIMIT_BYTES - Buffer.byteLength(JSON.stringify(base)) - 2;
+      const ordered = [...discussions].sort((a, b) => {
+        const left = a.phase === "completed" ? 0 : 1;
+        const right = b.phase === "completed" ? 0 : 1;
+        if (left !== right) return right - left;
+        return String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? ""));
+      });
+      const kept: Array<Record<string, unknown>> = [];
+      let used = 0;
+      for (const item of ordered) {
+        const size = Buffer.byteLength(JSON.stringify(item)) + 1;
+        if (kept.length === 0 || used + size <= budget) {
+          kept.push(item);
+          used += size;
+        }
+      }
+      if (kept.length === discussions.length) return state;
+      state.discussions = kept;
+      if (!this._softTrimWarned) {
+        this._softTrimWarned = true;
+        logger.warn(
+          `[tawassul] State payload exceeded the ${StateManager.STATE_SOFT_LIMIT_BYTES} byte soft limit; kept ${kept.length} of ${discussions.length} discussion(s), oldest completed first to go.`,
+        );
+      }
+      return state;
+    } catch (e) {
+      logger.debug("[tawassul] State soft-limit trim skipped:", e);
+      return state;
     }
   }
 

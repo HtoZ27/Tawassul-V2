@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { atomicWriteFile } from "../src/utils/atomic.ts";
+import { unwrapWithHmac } from "../src/utils/crypto.ts";
 import { ensureAgentModels } from "../src/utils/opencode-config.ts";
 import { StateManager } from "../src/context/managers/StateManager.ts";
 
@@ -88,7 +89,9 @@ try {
   check("the large backup keeps the full content", existsSync(`${large}.bak.0`) && statSync(`${large}.bak.0`).size === largeBytes);
 
   const loadCap = StateManager.MAX_STATE_LOAD_BYTES;
+  const backupCap = StateManager.MAX_BACKUP_BYTES;
   StateManager.MAX_STATE_LOAD_BYTES = 1024;
+  StateManager.MAX_BACKUP_BYTES = 1024;
 
   const huge = join(root, "huge-state.json");
   const hugeBytes = 2048;
@@ -96,13 +99,8 @@ try {
   const hugeManager = new StateManager(root, () => huge);
   const hugeRotate = (hugeManager as unknown as { rotateBackups: (fp: string) => Promise<void> }).rotateBackups.bind(hugeManager);
   await hugeRotate(huge);
-  const movedQuarantine = readdirSync(root).find((entry) => entry.startsWith("huge-state.json.quarantine-"));
-  check("a state file above the load limit is not copied to .bak.0", !existsSync(`${huge}.bak.0`));
-  check(
-    "the oversized state file is preserved by a quarantine rename",
-    movedQuarantine !== undefined && statSync(join(root, movedQuarantine)).size === hugeBytes,
-  );
-  check("the oversized canonical is moved aside", !existsSync(huge));
+  check("a state file above the backup limit gets no .bak copy", !existsSync(`${huge}.bak.0`));
+  check("the oversized canonical is left for the save", existsSync(huge));
 
   const tiny = join(root, "tiny-state.json");
   writeFileSync(tiny, "y".repeat(hugeBytes), "utf8");
@@ -141,6 +139,51 @@ try {
   );
 
   StateManager.MAX_STATE_LOAD_BYTES = loadCap;
+  StateManager.MAX_BACKUP_BYTES = backupCap;
+
+  const softOriginal = StateManager.STATE_SOFT_LIMIT_BYTES;
+  StateManager.STATE_SOFT_LIMIT_BYTES = 4_096;
+  const softPath = join(root, "soft-state.json");
+  const softManager = new StateManager(root, () => softPath);
+  const bigMessage = "z".repeat(1_500);
+  const makeDiscussion = (id: string, at: string) => ({
+    id,
+    phase: "completed" as const,
+    errors: [{ id: `E-${id}`, file: "a.ts", line: 1, type: "test", severity: "low" as const, message: bigMessage }],
+    participants: ["dev"],
+    proposals: [],
+    votes: [],
+    createdAt: at,
+    updatedAt: at,
+  });
+  const softPayload = {
+    records: [],
+    handoffs: [],
+    recSeq: 0,
+    hoffSeq: 0,
+    agentErrors: {},
+    agentRatings: {},
+    dynamicAgents: [],
+    agentModelMap: {},
+    discussions: [
+      makeDiscussion("D-1", "2026-01-01T00:00:00Z"),
+      makeDiscussion("D-2", "2026-01-02T00:00:00Z"),
+      makeDiscussion("D-3", "2026-01-03T00:00:00Z"),
+      makeDiscussion("D-4", "2026-01-04T00:00:00Z"),
+    ],
+  };
+  const save = (softManager as unknown as { saveIncremental: (fp: string, data: Record<string, unknown>) => Promise<boolean> }).saveIncremental.bind(softManager);
+  await save(softPath, softPayload);
+  const softRaw = readFileSync(softPath, "utf8");
+  const softJson = unwrapWithHmac(softRaw) ?? "";
+  const softRestored = JSON.parse(softJson) as { discussions?: Array<{ id: string }> };
+  check("the soft limit bounds the persisted payload", Buffer.byteLength(softJson) <= 4_096);
+  check(
+    "the oldest discussions are dropped first",
+    softRestored.discussions?.length === 2 && !softRestored.discussions.some((item) => item.id === "D-1"),
+  );
+  check("the newest discussion survives the soft trim", softRestored.discussions?.some((item) => item.id === "D-4") === true);
+  StateManager.STATE_SOFT_LIMIT_BYTES = softOriginal;
 } finally {
   rmSync(root, { recursive: true, force: true });
 }
@@ -149,4 +192,4 @@ if (failures > 0) {
   console.error(`PROOF FAIL: ${failures} check(s) failed`);
   process.exit(1);
 }
-console.log("PROOF PASS: backup schemes are namespaced, size-capped and pruned without evicting the recovery chain");
+console.log("PROOF PASS: backup schemes are namespaced, size-capped, pruned and soft-trimmed without evicting the recovery chain");
