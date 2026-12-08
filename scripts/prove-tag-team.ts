@@ -1470,6 +1470,68 @@ async function main(): Promise<void> {
   resetSessionOwnership();
   markTagTeamBootReady();
   {
+    const h = harness("ses-child-late-interrupt");
+    const sink = newSink();
+    const rt = runtimeFor(h);
+    h.state.onPrompt = (index) => {
+      if (index === 0) {
+        rt.noteLifecycleEvent(terminalEvent(h.childSessionID, "failed", undefined, "first failure"));
+      }
+      if (index === 2) {
+        rt.noteLifecycleEvent(terminalEvent(h.childSessionID, "succeeded"));
+      }
+    };
+    await rt.start(startInput("ses-late-interrupt", [proofHop("dev-a", ["dev-b"])], hooksFor(sink)));
+    await until(() => h.prompts.length === 2, "the replacement hop to prompt");
+    rt.noteLifecycleEvent(terminalEvent(h.childSessionID, "interrupted"));
+    await until(() => h.prompts.length === 3, "the late interrupt to retry the hop");
+    await until(
+      () => rt.getChainForParent("ses-late-interrupt")?.state === "completed",
+      "the retried hop to finish",
+    );
+    const chain = rt.getChainForParent("ses-late-interrupt");
+    assert(
+      chain?.hops[0]?.state === "done" && chain?.hops[0]?.agent === "dev-b",
+      "the replacement hop survives the late interrupt",
+    );
+    assert(h.interrupts.length === 1, "the replacement still interrupts the failed hop once");
+    assert(
+      sink.notices.length === 1 && sink.notices[0]?.text.includes("completed") === true,
+      "the late interrupt sends no pause notice",
+    );
+  }
+
+  resetTagTeamState();
+  resetSessionOwnership();
+  markTagTeamBootReady();
+  {
+    const h = harness("ses-child-long-report");
+    const sink = newSink();
+    const rt = runtimeFor(h);
+    const longRequest = `Build the feature ${"x".repeat(6_000)}`;
+    h.state.onPrompt = () => {
+      rt.noteLifecycleEvent(terminalEvent(h.childSessionID, "succeeded"));
+    };
+    const input = startInput("ses-long-report", [proofHop("dev-a"), proofHop("tester-a")], hooksFor(sink));
+    input.request = longRequest;
+    input.task = longRequest;
+    await rt.start(input);
+    await until(
+      () => rt.getChainForParent("ses-long-report")?.state === "completed",
+      "the long-request chain to finish",
+    );
+    const notice = sink.notices[0]?.text ?? "";
+    assert(notice.length <= 1801, "the final notice stays bounded");
+    assert(notice.includes("[truncated"), "the long request is marked as truncated");
+    assert(notice.includes("Executed plan: dev-a -> tester-a"), "the executed plan survives a long request");
+    assert(notice.includes("Child session: ses-child-long-report"), "the child session survives a long request");
+    assert(notice.includes("Context:"), "the usage summary survives a long request");
+  }
+
+  resetTagTeamState();
+  resetSessionOwnership();
+  markTagTeamBootReady();
+  {
     const h = harness("ses-child-stale");
     const rt = runtimeFor(h);
     const chain = createChain({
@@ -1720,6 +1782,30 @@ async function main(): Promise<void> {
     assert(!h.interrupts.includes("ses-plain"), "the boot scan skips untagged sessions");
     assert(!h.interrupts.includes("ses-orphan-3"), "the boot scan skips sessions the plugin already owns");
     assert(isTagTeamQuarantined("ses-orphan-2"), "an interrupted-failure orphan stays quarantined");
+    resetSessionOwnership();
+  }
+
+  resetTagTeamState();
+  resetSessionOwnership();
+  markTagTeamBootReady();
+  {
+    const h = harness();
+    const rt = runtimeFor(h);
+    const seen: Array<string | undefined> = [];
+    h.bridge.list = async (input) => {
+      seen.push(input?.cursor);
+      if (input?.cursor === "page-2") {
+        return { data: [{ id: "ses-page-2", metadata: { tawassulChain: "TT-201" } }], cursor: { next: null } };
+      }
+      return { data: [{ id: "ses-page-1", metadata: { tawassulChain: "TT-200" } }], cursor: { next: "page-2" } };
+    };
+    const scan = await rt.scanOrphans();
+    assert(scan.stopped === 2, "the boot scan reaches every page of orphans");
+    assert(
+      h.interrupts.includes("ses-page-1") && h.interrupts.includes("ses-page-2"),
+      "both page orphans are interrupted",
+    );
+    assert(seen.join(",") === ",page-2", "the boot scan passes the cursor to the next page");
     resetSessionOwnership();
   }
 

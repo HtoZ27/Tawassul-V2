@@ -289,9 +289,15 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
     const previousAgent = hop.agent;
     const rollbackAgent = rollbackTo ?? previousAgent;
     if (interruptFirst) {
+      chain.staleInterrupt = {
+        count: (chain.staleInterrupt?.count ?? 0) + 1,
+        at: now(),
+        hopIndex: hop.index,
+      };
       try {
         await deps.bridge.interrupt({ sessionID: chain.childSessionID });
       } catch (e) {
+        chain.staleInterrupt = undefined;
         await pause(chain, hop, "failed", `the interrupt before the identity switch failed: ${errorText(e)}`);
         return false;
       }
@@ -555,6 +561,10 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
       }
       if (chain.steerTo) continue;
       if (outcome.kind === "interrupted") {
+        if (chain.retryInterruptedHop) {
+          chain.retryInterruptedHop = false;
+          continue;
+        }
         await pause(chain, hop, "failed", "the hop was interrupted; use steer next, steer skip or stop.");
         return;
       }
@@ -825,7 +835,7 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
     for (;;) {
       let page: { data: TagTeamBridgeInfo[]; cursor?: { next?: string | null } | null };
       try {
-        page = await deps.bridge.list({ limit: 50, order: "desc" });
+        page = await deps.bridge.list({ limit: 50, order: "desc", ...(cursor ? { cursor } : {}) });
       } catch (e) {
         logger.warn("[tawassul] tag-team boot scan could not list sessions:", errorText(e));
         break;

@@ -351,11 +351,13 @@ export function renderFinalReport(chain: TagTeamChain): string {
   return boundedText(
     [
       `Tag-Team ${chain.id} ${chain.state}.`,
-      `User request: ${chain.request}`,
-      `Executed plan: ${executed || "none"}`,
-      replaced.length > 0 ? `Runtime replacements: ${replaced.join(", ")}` : "Runtime replacements: none",
+      `Executed plan: ${boundedText(executed || "none", 400)}`,
       `Child session: ${chain.childSessionID}`,
-      renderUsageSummary(chain),
+      boundedText(renderUsageSummary(chain), 400),
+      replaced.length > 0
+        ? `Runtime replacements: ${boundedText(replaced.join(", "), 300)}`
+        : "Runtime replacements: none",
+      `User request: ${boundedText(chain.request, 500)}`,
     ].join("\n"),
     1800,
   );

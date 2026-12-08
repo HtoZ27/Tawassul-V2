@@ -78,6 +78,8 @@ export type TagTeamChain = {
   replacements: number;
   stopRequested?: boolean;
   steerTo?: { agent: string; model: TagTeamModel } | null;
+  staleInterrupt?: { count: number; at: number; hopIndex: number };
+  retryInterruptedHop?: boolean;
   lastSeq?: number;
   seqGap?: boolean;
   baseline?: { input: number; cacheRead: number; cacheWrite: number };

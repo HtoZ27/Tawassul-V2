@@ -20,6 +20,7 @@ const _chains = new Map<string, TagTeamChain>();
 const _byChild = new Map<string, string>();
 const _settlers = new Map<string, Settler>();
 const _compactions = new Map<string, CompactionWaiter>();
+const STALE_INTERRUPT_TTL_MS = 5_000;
 let _seq = 0;
 
 function nextChainId(): string {
@@ -229,6 +230,26 @@ export function noteTagTeamLifecycleEvent(event: unknown, now = Date.now()): boo
       chain.lastSeq = Math.max(chain.lastSeq ?? 0, seq.seq);
     }
     chain.updatedAt = now;
+  }
+  if (outcome === "interrupted" && chain?.staleInterrupt) {
+    const stale = chain.staleInterrupt;
+    const age = now - stale.at;
+    const expected = age >= 0 && age <= STALE_INTERRUPT_TTL_MS;
+    if (expected && chain.stopRequested !== true && !chain.steerTo) {
+      stale.count -= 1;
+      if (stale.count <= 0) chain.staleInterrupt = undefined;
+      const active = _settlers.get(sessionID);
+      if (active && active.generation === chain.generation && chain.hopIndex === stale.hopIndex) {
+        _settlers.delete(sessionID);
+        chain.retryInterruptedHop = true;
+        active.resolve({ kind: "interrupted" });
+        logger.debug(`[tawassul] tag-team retried the hop after a late interrupt for ${sessionID}`);
+        return true;
+      }
+      logger.debug(`[tawassul] tag-team ignored an interrupt from a closed hop for ${sessionID}`);
+      return true;
+    }
+    chain.staleInterrupt = undefined;
   }
   const settler = _settlers.get(sessionID);
   if (!settler) {
