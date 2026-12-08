@@ -355,7 +355,11 @@ try {
     projectConfig.agent?.tawa?.permission?.edit === "deny",
     "the project-scope boot tightens the tawa edit permission",
   );
-  assert(projectConfig.agent?.dev !== undefined, "the project-scope boot restores the generated roster");
+  const initSource = readFileSync(join(REPO, "src", "bootstrap", "plugin-init.ts"), "utf-8");
+  assert(
+    /coexistenceScope === "project"\) \{\s*void regenerateProjectConfigPassively\(\);/.test(initSource),
+    "the project-scope boot schedules the F6 passive regen",
+  );
 
   const f6Root = mkdtempSync(join(ROOT, "f6-regen-"));
   const f6ConfigPath = join(f6Root, "opencode.json");
