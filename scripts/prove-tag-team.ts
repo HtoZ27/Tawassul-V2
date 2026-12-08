@@ -1,5 +1,5 @@
 import "./proof-log-isolate.ts";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -66,7 +66,7 @@ import type {
   TagTeamRecordEvent,
   TagTeamTimelineEvent,
 } from "../src/services/tag-team/types.ts";
-import { TAG_TEAM_MEMORY_BYTES } from "../src/services/tag-team/types.ts";
+import { TAG_TEAM_BACKGROUND_TIMEOUT_MS, TAG_TEAM_MEMORY_BYTES } from "../src/services/tag-team/types.ts";
 import { buildTagTeamTool } from "../src/tools/tag-team.ts";
 import { buildEvaluationReportTool } from "../src/tools/evaluation-report.ts";
 import { evalReportFeatureDirName } from "../src/services/evaluation-report-files.ts";
@@ -381,6 +381,10 @@ async function main(): Promise<void> {
   assert(names.length === TOOL_COUNT, "the declared surface size matches the tripwire count");
 
   resetTagTeamAuth();
+  assert(
+    TAG_TEAM_BACKGROUND_TIMEOUT_MS === 10 * 60_000,
+    "the ten-minute bound belongs to each agent's background gate",
+  );
   const authPool = poolOf(["dev", "dev-a", "dev-b", "tester", "tester-a"]);
   const captured = captureTagTeamRequest({
     sessionID: "ses-parent",
@@ -391,9 +395,9 @@ async function main(): Promise<void> {
   });
   assert(captured !== null && captured.agents.join(",") === "dev-a,tester-a", "a user message captures the authorised list");
   assert(tagTeamAuthorisationCount() === 1, "the capture ledger holds one record");
-  const consumed = takeTagTeamAuthorisation("ses-parent", ["dev-a", "tester-a"], 1_001);
+  const consumed = takeTagTeamAuthorisation("ses-parent", ["dev-a", "tester-a"]);
   assert(consumed.ok, "the matching list consumes the authorisation");
-  const again = takeTagTeamAuthorisation("ses-parent", ["dev-a", "tester-a"], 1_002);
+  const again = takeTagTeamAuthorisation("ses-parent", ["dev-a", "tester-a"]);
   assert(!again.ok && again.error.includes("explicit user request"), "one authorisation permits exactly one start");
   captureTagTeamRequest({
     sessionID: "ses-parent",
@@ -402,7 +406,7 @@ async function main(): Promise<void> {
     pool: authPool,
     now: 2_000,
   });
-  const changed = takeTagTeamAuthorisation("ses-parent", ["tester-a"], 2_001);
+  const changed = takeTagTeamAuthorisation("ses-parent", ["tester-a"]);
   assert(!changed.ok && changed.error.includes("does not match"), "a changed list is refused instead of silently substituted");
   assert(!changed.ok && changed.reason === "mismatch", "a changed list carries the mismatch reason");
   assert(!again.ok && again.reason === "consumed", "a spent authorisation carries the consumed reason");
@@ -422,7 +426,7 @@ async function main(): Promise<void> {
   assert(recovered.ok && recovered.record.messageID === "msg-user-1", "the first user directive authorises the chain after a reload");
   assert(recovered.ok && recovered.record.request.includes("ship it"), "the recovered directive is the recorded request");
   assert(tagTeamAuthorisationCount() === 1, "the recovered directive enters the consumed ledger");
-  const afterRecovery = takeTagTeamAuthorisation("ses-parent", ["dev-a", "tester-a"], 3_001);
+  const afterRecovery = takeTagTeamAuthorisation("ses-parent", ["dev-a", "tester-a"]);
   assert(!afterRecovery.ok && afterRecovery.reason === "consumed", "the recovered directive cannot authorise a second start");
   const recoveredMismatch = await recoverTagTeamAuthorisation({
     sessionID: "ses-parent",
@@ -447,7 +451,8 @@ async function main(): Promise<void> {
     ],
     now: staleNow,
   });
-  assert(!stale.ok && stale.error.includes("older than"), "recovery refuses a directive older than the TTL");
+  assert(stale.ok && stale.record.messageID === "msg-stale", "recovery accepts an old directive; the ten-minute bound is per agent, not per session");
+  resetTagTeamAuth();
   const fresh = await recoverTagTeamAuthorisation({
     sessionID: "ses-parent",
     agents: ["dev-a", "tester-a"],
@@ -462,7 +467,7 @@ async function main(): Promise<void> {
     ],
     now: staleNow,
   });
-  assert(fresh.ok, "recovery accepts a directive inside the TTL");
+  assert(fresh.ok, "recovery accepts a recent directive");
   resetTagTeamAuth();
   const assistantOnly = await recoverTagTeamAuthorisation({
     sessionID: "ses-parent",
@@ -1190,6 +1195,14 @@ async function main(): Promise<void> {
     removeChain(marked.id);
     assert(!existsSync(tagTeamActivityPath()), "the activity marker is removed when the last active chain stops");
   }
+  const bootMarker = tagTeamActivityPath();
+  writeFileSync(bootMarker, JSON.stringify({ pid: process.pid, chains: ["TT-001"] }));
+  beginTagTeamBoot();
+  assert(!existsSync(bootMarker), "boot clears a same-process activity marker left by a reload");
+  writeFileSync(bootMarker, JSON.stringify({ pid: process.ppid, chains: ["TT-002"] }));
+  beginTagTeamBoot();
+  assert(existsSync(bootMarker), "boot keeps an activity marker owned by another live process");
+  rmSync(bootMarker, { force: true });
   resetTagTeamState();
   resetSessionOwnership();
   markTagTeamBootReady();

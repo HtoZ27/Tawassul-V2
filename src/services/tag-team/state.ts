@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { logger, logFilePath } from "../../utils/logger.ts";
 import type { TagTeamChain, TagTeamHooks, TagTeamTerminalEvent } from "./types.ts";
@@ -131,6 +131,8 @@ export function activeChainCount(): number {
 export const TAG_TEAM_ACTIVITY_FILE = "tag-team-active.json";
 
 export function tagTeamActivityPath(): string {
+  const override = process.env.TAWASSUL_TAG_TEAM_ACTIVE_FILE?.trim();
+  if (override) return override;
   const log = logFilePath();
   return log ? join(dirname(log), TAG_TEAM_ACTIVITY_FILE) : "";
 }
@@ -494,6 +496,14 @@ const _quarantine = new Set<string>();
 
 export function beginTagTeamBoot(): void {
   _bootReady = false;
+  const path = tagTeamActivityPath();
+  if (!path) return;
+  try {
+    const body = JSON.parse(readFileSync(path, "utf8")) as { pid?: unknown };
+    if (body && typeof body === "object" && body.pid === process.pid) rmSync(path, { force: true });
+  } catch (e) {
+    logger.debug("[tawassul] tag-team boot marker cleanup skipped:", e);
+  }
 }
 
 export function markTagTeamBootReady(): void {

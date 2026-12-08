@@ -1,7 +1,6 @@
 import { extractRequestedNames, normalizeRequestedName, sameAgentList } from "./planner.ts";
 import type { EffectivePool } from "./planner.ts";
 import { messageRole, messageText } from "./summary.ts";
-import { TAG_TEAM_AUTH_TTL_MS } from "./types.ts";
 import { logger } from "../../utils/logger.ts";
 import { createRequire } from "node:module";
 
@@ -24,12 +23,7 @@ function isChainNoticeText(text: string): boolean {
   return CHAIN_NOTICE.test(text.trim());
 }
 
-function prune(now: number): void {
-  for (const [sessionID, list] of _records) {
-    const kept = list.filter((record) => record.consumed || now - record.at <= TAG_TEAM_AUTH_TTL_MS);
-    if (kept.length === 0) _records.delete(sessionID);
-    else _records.set(sessionID, kept);
-  }
+function prune(): void {
   if (_records.size <= MAX_SESSIONS) return;
   const oldest = [..._records.entries()]
     .sort((a, b) => {
@@ -53,7 +47,7 @@ export function captureTagTeamRequest(input: {
   const agents = extractRequestedNames(input.text, input.pool);
   if (!agents || agents.length === 0) return null;
   const now = input.now ?? Date.now();
-  prune(now);
+  prune();
   const messageID = typeof input.messageID === "string" && input.messageID ? input.messageID : null;
   const list = _records.get(input.sessionID) ?? [];
   const duplicate = list.find((record) => messageID !== null && record.messageID === messageID);
@@ -81,9 +75,8 @@ export type AuthorisationResult =
 export function takeTagTeamAuthorisation(
   sessionID: string,
   agents: readonly string[],
-  now = Date.now(),
 ): AuthorisationResult {
-  prune(now);
+  prune();
   const list = _records.get(sessionID) ?? [];
   const wanted = agents.map((agent) => normalizeRequestedName(agent));
   for (let i = list.length - 1; i >= 0; i -= 1) {
@@ -188,11 +181,10 @@ export async function recoverTagTeamAuthorisation(input: {
   now?: number;
 }): Promise<AuthorisationResult> {
   const now = input.now ?? Date.now();
-  prune(now);
+  prune();
   const wanted = input.agents.map((agent) => normalizeRequestedName(agent));
   let users = 0;
   let named = 0;
-  let expired = 0;
   const scan = (messages: Array<Record<string, unknown>>): AuthorisationResult | null => {
     for (let i = messages.length - 1; i >= 0; i -= 1) {
       const message = messages[i];
@@ -201,10 +193,6 @@ export async function recoverTagTeamAuthorisation(input: {
       if (!text || isChainNoticeText(text)) continue;
       users += 1;
       const createdAt = messageCreatedAt(message);
-      if (createdAt !== null && now - createdAt > TAG_TEAM_AUTH_TTL_MS) {
-        expired += 1;
-        continue;
-      }
       const agents = extractRequestedNames(text, input.pool);
       if (!agents || agents.length === 0) continue;
       named += 1;
@@ -253,16 +241,8 @@ export async function recoverTagTeamAuthorisation(input: {
     if (fromStored) return fromStored;
   }
   logger.info(
-    `[tawassul] tag-team authorisation recovery found no directive: context=${messages.length} users=${users} named=${named} expired=${expired} stored=${input.stored ? "read" : "off"}`,
+    `[tawassul] tag-team authorisation recovery found no directive: context=${messages.length} users=${users} named=${named} stored=${input.stored ? "read" : "off"}`,
   );
-  if (expired > 0) {
-    const minutes = Math.round(TAG_TEAM_AUTH_TTL_MS / 60_000);
-    return {
-      ok: false,
-      reason: "empty",
-      error: `Tag-Team needs a fresh explicit user request: the last directive is older than ${minutes} minutes. Ask the user to repeat the request before starting again.`,
-    };
-  }
   return { ok: false, reason: "empty", error: NO_REQUEST };
 }
 

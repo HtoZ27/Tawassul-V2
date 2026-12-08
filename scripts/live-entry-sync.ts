@@ -19,11 +19,13 @@ export type LiveEntrySyncOptions = {
   fs?: Partial<LiveEntryFs>;
   attempts?: number;
   retryDelayMs?: number;
+  blockedBy?: string;
 };
 
 export type LiveEntrySyncResult = {
   written: boolean;
   target: string;
+  blockedBy?: string;
 };
 
 const DEFAULT_ATTEMPTS = 4;
@@ -39,6 +41,30 @@ function errorCode(error: unknown): string | undefined {
     : undefined;
 }
 
+function pidAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return errorCode(error) === "EPERM";
+  }
+}
+
+export function readTagTeamActivity(markerPath: string): string[] {
+  if (!markerPath) return [];
+  let body: { pid?: unknown; chains?: unknown };
+  try {
+    body = JSON.parse(nodeFs.readFileSync(markerPath, "utf8")) as { pid?: unknown; chains?: unknown };
+  } catch {
+    return [];
+  }
+  if (!body || typeof body !== "object") return [];
+  const pid = typeof body.pid === "number" && Number.isFinite(body.pid) ? body.pid : null;
+  if (pid !== null && !pidAlive(pid)) return [];
+  if (!Array.isArray(body.chains)) return [];
+  return body.chains.filter((chain): chain is string => typeof chain === "string" && chain.length > 0);
+}
+
 export function syncLiveEntry(
   sourcePath: string,
   livePath: string,
@@ -47,6 +73,10 @@ export function syncLiveEntry(
   const f: LiveEntryFs = { ...(nodeFs as LiveEntryFs), ...options.fs };
   const attempts = options.attempts ?? DEFAULT_ATTEMPTS;
   const retryDelayMs = options.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS;
+
+  if (options.blockedBy) {
+    return { written: false, target: livePath, blockedBy: options.blockedBy };
+  }
 
   let bytes: Buffer;
   try {

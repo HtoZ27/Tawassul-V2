@@ -35,7 +35,7 @@
           "status": "verified",
           "anchor": {
             "file": "build-v2.mjs",
-            "line": 19,
+            "line": 20,
             "marker": "import.meta.resolve"
           },
           "proofs": [
@@ -691,7 +691,7 @@
           "status": "verified",
           "anchor": {
             "file": "build-v2.mjs",
-            "line": 133,
+            "line": 134,
             "marker": "tawassul.js"
           },
           "proofs": [

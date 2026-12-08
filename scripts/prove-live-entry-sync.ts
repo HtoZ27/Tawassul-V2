@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { syncLiveEntry } from "./live-entry-sync.ts";
+import { readTagTeamActivity, syncLiveEntry } from "./live-entry-sync.ts";
 
 function fail(message: string): never {
   console.error(`PROOF FAIL: ${message}`);
@@ -201,12 +201,32 @@ try {
   equal(epermAttempts, 2, "the EPERM retry runs exactly twice");
   assert(readFileSync(epermLive, "utf8").includes("failing"), "the retried rename replaces the entry");
 
+  writeFileSync(source, "console.log('blocked')\n");
+  const blockedBefore = statSync(live);
+  const blocked = syncLiveEntry(source, live, {
+    blockedBy: "Tag-Team chain TT-001 is running",
+  });
+  equal(blocked.written, false, "a chain-active guard skips the live entry write");
+  equal(blocked.blockedBy, "Tag-Team chain TT-001 is running", "the skipped write reports the chain reason");
+  equal(statSync(live).mtimeMs, blockedBefore.mtimeMs, "the chain-active guard leaves the entry untouched");
+
+  const markerRoot = mkdtempSync(join(work, "marker-"));
+  const marker = join(markerRoot, "tag-team-active.json");
+  writeFileSync(marker, JSON.stringify({ pid: process.pid, chains: ["TT-001", "TT-002"] }));
+  equal(readTagTeamActivity(marker).join(","), "TT-001,TT-002", "a live activity marker reports its chains");
+  writeFileSync(marker, JSON.stringify({ pid: 999_999_999, chains: ["TT-003"] }));
+  equal(readTagTeamActivity(marker).length, 0, "a dead activity pid invalidates the marker");
+  writeFileSync(marker, "{not json");
+  equal(readTagTeamActivity(marker).length, 0, "a malformed activity marker is ignored");
+
   equal(tempsIn(work).length, 0, "the sync leaves no temp residue in the work root");
   equal(tempsIn(linkRoot).length, 0, "the sync leaves no temp residue beside a link target");
   equal(tempsIn(failingRoot).length, 0, "the sync leaves no temp residue after a failure");
 
   const build = readFileSync(join(repo, "build-v2.mjs"), "utf8");
   assert(build.includes("syncLiveEntry("), "the build calls syncLiveEntry for the live entry");
+  assert(build.includes("readTagTeamActivity("), "the build reads the chain activity marker");
+  assert(build.includes("blockedBy:"), "the build blocks the live entry while a chain is active");
   const smoke = readFileSync(join(repo, "scripts", "release-smoke.sh"), "utf8");
   const comparator = 'if ! cmp -s "$ENTRY" "$REPO/dist/index.js"; then';
   assert(smoke.includes(comparator), "release smoke pins the comparator line");
@@ -232,7 +252,7 @@ try {
   });
   equal(missingPair.status, 3, "the smoke comparator maps a missing file to exit 3");
 
-  console.log("PROOF PASS: live entry sync is byte-exact, atomic, symlink-safe, and smoke-pinned");
+  console.log("PROOF PASS: live entry sync is byte-exact, atomic, symlink-safe, chain-guarded, and smoke-pinned");
 } finally {
   rmSync(work, { recursive: true, force: true });
 }
