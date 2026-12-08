@@ -1,4 +1,5 @@
-import { chmod, mkdir, readdir, unlink } from "node:fs/promises";
+import type { Dirent } from "node:fs";
+import { chmod, mkdir, readdir, rm, stat, unlink } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { atomicWriteFileFast } from "../infra/disk-utils.ts";
 import { scanToolOutput } from "../hooks/guards/threat_patterns.ts";
@@ -21,6 +22,8 @@ export type EvalReportWriteResult = {
   failures: string[];
   roundFiles: Map<number, string>;
 };
+
+const EVAL_REPORT_TTL_MS = 24 * 60 * 60 * 1000;
 
 export function sanitizeReportTextForConsumption(text: string): string {
   if (!text) return text;
@@ -188,6 +191,50 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+async function newestFileMtime(dir: string): Promise<number> {
+  let entries: Dirent[];
+  try {
+    entries = await readdir(dir, { withFileTypes: true });
+  } catch {
+    return 0;
+  }
+  let newest = 0;
+  for (const entry of entries) {
+    if (!entry.isFile()) continue;
+    try {
+      const info = await stat(join(dir, entry.name));
+      if (info.mtimeMs > newest) newest = info.mtimeMs;
+    } catch {
+      continue;
+    }
+  }
+  if (newest > 0) return newest;
+  try {
+    return (await stat(dir)).mtimeMs;
+  } catch {
+    return 0;
+  }
+}
+
+async function pruneStaleFeatureDirs(root: string, keepDir: string, now: number): Promise<void> {
+  let entries: Dirent[];
+  try {
+    entries = await readdir(root, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  const cutoff = now - EVAL_REPORT_TTL_MS;
+  const keep = resolve(keepDir);
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const dir = join(root, entry.name);
+    if (resolve(dir) === keep) continue;
+    const newest = await newestFileMtime(dir);
+    if (newest === 0 || newest >= cutoff) continue;
+    await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
 export async function writeEvaluationReportFiles(
   paths: EvalReportPaths,
   feature: EvalReportFeature,
@@ -234,8 +281,9 @@ export async function writeEvaluationReportFiles(
       if (!entry.isFile() || !/^round-\d+\.md$/.test(entry.name) || keep.has(entry.name)) continue;
       await unlink(join(paths.featureDir, entry.name)).catch(() => undefined);
     }
-  } catch {
-    return { failures, roundFiles };
+  } catch (error) {
+    failures.push(`${paths.featureDir}: ${errorText(error)}`);
   }
+  await pruneStaleFeatureDirs(paths.reportsRoot, paths.featureDir, Date.now());
   return { failures, roundFiles };
 }

@@ -1,5 +1,5 @@
 import "./proof-log-isolate.ts";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -235,6 +235,35 @@ try {
   );
   const escaped = resolveEvalReportPaths(evalWorkspace, "../../escape");
   assert(escaped.featureDir === join(evalRoot, "escape"), "a hostile feature id stays inside the evaluation root");
+
+  const staleFeatureDir = join(evalRoot, "stale-feature");
+  mkdirSync(staleFeatureDir, { recursive: true });
+  const staleFeatureFile = join(staleFeatureDir, "index.md");
+  writeFileSync(staleFeatureFile, "# stale feature\n");
+  const staleTime = new Date(Date.now() - 25 * 60 * 60 * 1000);
+  utimesSync(staleFeatureFile, staleTime, staleTime);
+  utimesSync(staleFeatureDir, staleTime, staleTime);
+  const freshFeatureDir = join(evalRoot, "fresh-feature");
+  mkdirSync(freshFeatureDir, { recursive: true });
+  writeFileSync(join(freshFeatureDir, "index.md"), "# fresh feature\n");
+  await evalTool.execute(
+    {
+      featureId: feature.id,
+      issues: [
+        {
+          severity: "info",
+          category: "maintainability",
+          dedupKey: "s013-prune",
+          description: "prune probe",
+          recommendation: "drop stale feature folders",
+        },
+      ],
+    },
+    evalAgent,
+  );
+  assert(!existsSync(staleFeatureDir), "a feature folder untouched for 24 hours is pruned on the next write");
+  assert(existsSync(freshFeatureDir), "a fresh feature folder survives the prune");
+  assert(existsSync(firstRoundFile), "the written feature keeps its round files through the prune");
 
   const bulk = featureIndex.register({ name: "Bulk proof", description: "S-013 long history" });
   let lastBulkReceipt = "";
