@@ -86,6 +86,8 @@ export type TagTeamChain = {
   measurements: TagTeamMeasurement[];
   compactions: TagTeamCompactionRecord[];
   hooks?: TagTeamHooks;
+  backgroundQuietVersion?: number;
+  backgroundTimedOut?: boolean;
   createdAt: number;
   updatedAt: number;
 };
@@ -133,6 +135,9 @@ export const TAG_TEAM_MAX_RUNNING = 4;
 export const TAG_TEAM_MAX_CHAINS = 8;
 export const TAG_TEAM_SETTLE_TIMEOUT_MS = 30_000;
 export const TAG_TEAM_BACKGROUND_POLL_MS = 1_000;
+export const TAG_TEAM_BACKGROUND_GRACE_MS = 1_500;
+export const TAG_TEAM_BACKGROUND_TIMEOUT_MS = 10 * 60_000;
+export const TAG_TEAM_BACKGROUND_FAILURE_GRACE_MS = 5_000;
 export const TAG_TEAM_AUTH_TTL_MS = 10 * 60_000;
 export const TAG_TEAM_METADATA_KEY = "tawassulChain";
 export const TAG_TEAM_MEMORY_BYTES = 4_096;

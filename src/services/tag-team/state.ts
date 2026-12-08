@@ -16,10 +16,36 @@ type CompactionWaiter = {
   promise: Promise<boolean>;
 };
 
+type DescendantNode = {
+  sessionID: string;
+  parentID: string;
+  live: boolean;
+  outcome?: TagTeamTerminalEvent;
+  updatedAt: number;
+};
+
+type OwnerRun = {
+  running: boolean;
+  runs: number;
+  outcome?: TagTeamTerminalEvent;
+  error?: unknown;
+  updatedAt: number;
+};
+
+type BackgroundVersion = {
+  version: number;
+  lastEventAt: number;
+  lastDescendantAt: number;
+};
+
 const _chains = new Map<string, TagTeamChain>();
 const _byChild = new Map<string, string>();
 const _settlers = new Map<string, Settler>();
 const _compactions = new Map<string, CompactionWaiter>();
+const _descendants = new Map<string, Map<string, DescendantNode>>();
+const _descendantChain = new Map<string, string>();
+const _ownerRuns = new Map<string, OwnerRun>();
+const _backgroundVersions = new Map<string, BackgroundVersion>();
 const STALE_INTERRUPT_TTL_MS = 5_000;
 let _seq = 0;
 
@@ -200,12 +226,149 @@ function rawSeq(record: Record<string, unknown>): { aggregateID: string; seq: nu
   return { aggregateID, seq };
 }
 
-export function noteTagTeamLifecycleEvent(event: unknown, now = Date.now()): boolean {
+function rawParentID(record: Record<string, unknown>): string | undefined {
+  const data = rawRecord(record.data);
+  if (data && typeof data.parentID === "string") return data.parentID;
+  return undefined;
+}
+
+function backgroundVersion(chainID: string): BackgroundVersion {
+  let entry = _backgroundVersions.get(chainID);
+  if (!entry) {
+    entry = { version: 0, lastEventAt: 0, lastDescendantAt: 0 };
+    _backgroundVersions.set(chainID, entry);
+  }
+  return entry;
+}
+
+function bumpBackground(chainID: string, descendant: boolean, wall = Date.now()): void {
+  const entry = backgroundVersion(chainID);
+  entry.version += 1;
+  entry.lastEventAt = wall;
+  if (descendant) entry.lastDescendantAt = wall;
+}
+
+function ownerRun(sessionID: string): OwnerRun {
+  let run = _ownerRuns.get(sessionID);
+  if (!run) {
+    run = { running: false, runs: 0, updatedAt: 0 };
+    _ownerRuns.set(sessionID, run);
+  }
+  return run;
+}
+
+function descendantOf(sessionID: string): { chain: TagTeamChain; node: DescendantNode } | undefined {
+  const chainID = _descendantChain.get(sessionID);
+  if (!chainID) return undefined;
+  const chain = _chains.get(chainID);
+  const node = _descendants.get(chainID)?.get(sessionID);
+  if (!chain || !node) return undefined;
+  return { chain, node };
+}
+
+function chainOwningSession(sessionID: string): TagTeamChain | undefined {
+  const direct = _byChild.get(sessionID);
+  if (direct) return _chains.get(direct);
+  const descendant = _descendantChain.get(sessionID);
+  return descendant ? _chains.get(descendant) : undefined;
+}
+
+function registerDescendant(chain: TagTeamChain, sessionID: string, parentID: string, wall: number): void {
+  if (!sessionID || sessionID === chain.childSessionID) return;
+  if (_descendantChain.has(sessionID)) return;
+  let nodes = _descendants.get(chain.id);
+  if (!nodes) {
+    nodes = new Map<string, DescendantNode>();
+    _descendants.set(chain.id, nodes);
+  }
+  nodes.set(sessionID, { sessionID, parentID, live: true, updatedAt: wall });
+  _descendantChain.set(sessionID, chain.id);
+  bumpBackground(chain.id, true, wall);
+}
+
+export type TagTeamBackgroundState = {
+  liveDescendants: number;
+  ownerRunning: boolean;
+  ownerRuns: number;
+  ownerOutcome?: TagTeamTerminalEvent;
+  ownerError?: unknown;
+  ownerUpdatedAt: number;
+  version: number;
+  lastEventAt: number;
+  lastDescendantAt: number;
+};
+
+export function tagTeamBackgroundState(
+  chain: TagTeamChain,
+  options: { now?: number; failureGraceMs?: number } = {},
+): TagTeamBackgroundState {
+  const current = options.now ?? Date.now();
+  const failureGraceMs = options.failureGraceMs ?? 0;
+  let liveDescendants = 0;
+  for (const node of _descendants.get(chain.id)?.values() ?? []) {
+    if (node.live) {
+      liveDescendants += 1;
+      continue;
+    }
+    if (node.outcome?.kind === "failed" && current - node.updatedAt < failureGraceMs) {
+      liveDescendants += 1;
+    }
+  }
+  const owner = _ownerRuns.get(chain.childSessionID);
+  const entry = _backgroundVersions.get(chain.id);
+  return {
+    liveDescendants,
+    ownerRunning: owner?.running === true,
+    ownerRuns: owner?.runs ?? 0,
+    ownerOutcome: owner?.outcome,
+    ownerError: owner?.error,
+    ownerUpdatedAt: owner?.updatedAt ?? 0,
+    version: entry?.version ?? 0,
+    lastEventAt: entry?.lastEventAt ?? 0,
+    lastDescendantAt: entry?.lastDescendantAt ?? 0,
+  };
+}
+
+export function tagTeamHasDescendants(chain: TagTeamChain): boolean {
+  return (_descendants.get(chain.id)?.size ?? 0) > 0;
+}
+
+export function noteTagTeamLifecycleEvent(event: unknown, now = Date.now(), wall = Date.now()): boolean {
   const record = rawRecord(event);
   if (!record) return false;
   const type = typeof record.type === "string" ? record.type : typeof record.event === "string" ? record.event : "";
   const sessionID = rawSessionID(record);
   if (!sessionID) return false;
+  if (type === "session.created") {
+    const parentID = rawParentID(record);
+    if (!parentID) return false;
+    const owner = chainOwningSession(parentID);
+    if (!owner) return false;
+    registerDescendant(owner, sessionID, parentID, wall);
+    return true;
+  }
+  if (type === "session.retry.scheduled" || type === "session.execution.started") {
+    const owner = chainOwningSession(sessionID);
+    if (!owner) return false;
+    const direct = owner.childSessionID === sessionID;
+    if (direct) {
+      const run = ownerRun(sessionID);
+      if (type === "session.execution.started") run.runs += 1;
+      run.running = true;
+      run.outcome = undefined;
+      run.error = undefined;
+      run.updatedAt = wall;
+    } else {
+      const descendant = descendantOf(sessionID);
+      if (!descendant) return false;
+      descendant.node.live = true;
+      descendant.node.outcome = undefined;
+      descendant.node.updatedAt = wall;
+    }
+    bumpBackground(owner.id, !direct, wall);
+    owner.updatedAt = now;
+    return true;
+  }
   if (type === "session.compaction.ended" || type === "session.compaction.failed") {
     const waiter = _compactions.get(sessionID);
     if (!waiter) return false;
@@ -222,7 +385,27 @@ export function noteTagTeamLifecycleEvent(event: unknown, now = Date.now()): boo
           ? "interrupted"
           : null;
   if (!outcome) return false;
-  const chain = _byChild.get(sessionID) ? _chains.get(_byChild.get(sessionID) as string) : undefined;
+  const directChain = _byChild.get(sessionID) ? _chains.get(_byChild.get(sessionID) as string) : undefined;
+  const descendant = descendantOf(sessionID);
+  const backgroundChain = directChain ?? descendant?.chain;
+  const terminal: TagTeamTerminalEvent =
+    outcome === "failed" ? { kind: "failed", error: rawError(record) } : { kind: outcome };
+  if (backgroundChain) {
+    if (directChain) {
+      const run = ownerRun(sessionID);
+      run.running = false;
+      run.outcome = terminal;
+      run.error = terminal.error;
+      run.updatedAt = wall;
+    } else if (descendant) {
+      descendant.node.live = false;
+      descendant.node.outcome = terminal;
+      descendant.node.updatedAt = wall;
+    }
+    bumpBackground(backgroundChain.id, !directChain, wall);
+    backgroundChain.updatedAt = now;
+  }
+  const chain = directChain;
   if (chain) {
     const seq = rawSeq(record);
     if (seq) {
@@ -262,13 +445,7 @@ export function noteTagTeamLifecycleEvent(event: unknown, now = Date.now()): boo
     return false;
   }
   _settlers.delete(sessionID);
-  settler.resolve(
-    outcome === "failed"
-      ? { kind: "failed", error: rawError(record) }
-      : outcome === "interrupted"
-        ? { kind: "interrupted" }
-        : { kind: "succeeded" },
-  );
+  settler.resolve(terminal);
   return true;
 }
 
@@ -280,7 +457,14 @@ export function removeChain(chainID: string): void {
     _byChild.delete(chain.childSessionID);
     _settlers.delete(chain.childSessionID);
     _compactions.delete(chain.childSessionID);
+    _ownerRuns.delete(chain.childSessionID);
   }
+  const descendants = _descendants.get(chainID);
+  if (descendants) {
+    for (const sessionID of descendants.keys()) _descendantChain.delete(sessionID);
+    _descendants.delete(chainID);
+  }
+  _backgroundVersions.delete(chainID);
   syncTagTeamActivity();
 }
 
@@ -316,6 +500,10 @@ export function resetTagTeamState(): void {
   _byChild.clear();
   _settlers.clear();
   _compactions.clear();
+  _descendants.clear();
+  _descendantChain.clear();
+  _ownerRuns.clear();
+  _backgroundVersions.clear();
   _quarantine.clear();
   _bootReady = false;
   _seq = 0;

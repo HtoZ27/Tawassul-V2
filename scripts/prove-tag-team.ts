@@ -84,11 +84,6 @@ import {
   takeSessionOwnership,
 } from "../src/services/session-ownership.ts";
 import { runRetryFailover } from "../src/v2/setup.ts";
-import {
-  BACKGROUND_SNAPSHOT_TTL_MS,
-  recordBackgroundSnapshot,
-  resetBackgroundState,
-} from "../src/services/background-tasks.ts";
 import { TOOL_COUNT, TOOL_NAME_SET_HASH } from "../src/generated/tool-tripwire.ts";
 import { toolNameSetHash } from "../src/services/tool-tripwire.ts";
 
@@ -633,6 +628,7 @@ async function main(): Promise<void> {
   );
 
   const sourceRunner = readFileSync(join(repo, "src", "services", "tag-team", "runner.ts"), "utf8");
+  const sourceState = readFileSync(join(repo, "src", "services", "tag-team", "state.ts"), "utf8");
   const sourcePlanner = readFileSync(join(repo, "src", "services", "tag-team", "planner.ts"), "utf8");
   const sourceSetup = readFileSync(join(repo, "src", "v2", "setup.ts"), "utf8");
   const tawaTemplate = readFileSync(join(repo, "src", "core", "agent-data.ts"), "utf8");
@@ -650,6 +646,16 @@ async function main(): Promise<void> {
     "the live tawa prompt carries the same Tag-Team judgement rule as the template",
   );
   assert(!sourceRunner.includes("experimental.idle") && !sourceRunner.includes("noteIdle"), "the runner never uses experimental.idle");
+  assert(
+    !sourceRunner.includes("readBackgroundSnapshot"),
+    "the chain gate reads no idle snapshot",
+  );
+  assert(
+    sourceRunner.includes("tagTeamBackgroundState") &&
+      sourceState.includes("session.created") &&
+      sourceState.includes("session.retry.scheduled"),
+    "the chain gate follows session creation, execution, and retry events",
+  );
   assert(!sourcePlanner.includes("free-limit") && !sourcePlanner.includes("classifyTerminalFailure"), "planning consults no health or quota signal");
   assert(
     sourceSetup.includes("tagTeamRuntime.noteLifecycleEvent(raw)"),
@@ -756,10 +762,6 @@ async function main(): Promise<void> {
     };
   }
 
-  function runningSubagent(sessionID: string, childSessionID = "ses-bg-child") {
-    return { kind: "subagent" as const, sessionID, childSessionID, agent: "explore", description: "scan the tree" };
-  }
-
   function checkpointBlock(status: TagTeamCheckpointStatus = "done"): string {
     return [
       "Work is reported below.",
@@ -801,6 +803,27 @@ async function main(): Promise<void> {
         sessionID: childSessionID,
         ...(error !== undefined ? { error } : {}),
         ...(seq !== undefined ? { durable: { aggregateID: childSessionID, seq } } : {}),
+      },
+    };
+  }
+
+  function createdEvent(sessionID: string, parentID: string): Record<string, unknown> {
+    return { type: "session.created", data: { sessionID, parentID } };
+  }
+
+  function startedEvent(sessionID: string): Record<string, unknown> {
+    return { type: "session.execution.started", data: { sessionID } };
+  }
+
+  function retryScheduledEvent(sessionID: string): Record<string, unknown> {
+    return {
+      type: "session.retry.scheduled",
+      data: {
+        sessionID,
+        assistantMessageID: "msg-retry",
+        attempt: 1,
+        at: Date.now() + 1_000,
+        error: { type: "quota", message: "quota exhausted", retryAfterMs: 1_000 },
       },
     };
   }
@@ -938,6 +961,7 @@ async function main(): Promise<void> {
     return createTagTeamRuntime({
       bridge: h.bridge,
       now: () => 1_000,
+      wallClock: () => Date.now(),
       setTimer: (callback, ms) => {
         const handle = setTimeout(callback, ms);
         handle.unref?.();
@@ -945,6 +969,10 @@ async function main(): Promise<void> {
       },
       clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
       settleTimeoutMs: 20,
+      backgroundPollMs: 5,
+      backgroundGraceMs: 20,
+      backgroundTimeoutMs: 2_000,
+      backgroundFailureGraceMs: 10,
       ...extra,
     });
   }
@@ -966,6 +994,10 @@ async function main(): Promise<void> {
       if (Date.now() - started > ms) fail(`timed out waiting for ${name}`);
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
+  }
+
+  function delay(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
   resetTagTeamState();
@@ -1193,102 +1225,268 @@ async function main(): Promise<void> {
 
   resetTagTeamState();
   resetSessionOwnership();
-  resetBackgroundState();
   markTagTeamBootReady();
   {
-    const h = harness("ses-child-background");
+    const h = harness("ses-child-live");
     const sink = newSink();
     const rt = runtimeFor(h);
-    h.state.onPrompt = (index) => {
-      if (index === 0) {
-        recordBackgroundSnapshot(h.childSessionID, [runningSubagent(h.childSessionID)], 1_000);
-      }
+    h.state.onPrompt = () => {
+      rt.noteLifecycleEvent(createdEvent("ses-bg-child", h.childSessionID));
       rt.noteLifecycleEvent(terminalEvent(h.childSessionID, "succeeded"));
     };
-    await rt.start(startInput("ses-background", [proofHop("dev-a"), proofHop("tester-a")], hooksFor(sink)));
-    await until(() => h.prompts.length === 1, "the background hop to prompt");
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    await rt.start(startInput("ses-live", [proofHop("dev-a"), proofHop("tester-a")], hooksFor(sink)));
+    await until(() => h.prompts.length === 1, "the gated hop to prompt");
+    await delay(40);
     assert(
-      rt.getChainForParent("ses-background")?.state === "running",
-      "a live background subagent holds the chain open",
+      rt.getChainForParent("ses-live")?.state === "running",
+      "a descendant created before its first execution holds the chain",
     );
     assert(
       h.prompts.length === 1 && h.agents.length === 0,
-      "the next hop is not prompted while background work runs",
+      "the next hop is not prompted while the descendant lives",
     );
-    recordBackgroundSnapshot(h.childSessionID, [], 1_000);
-    rt.noteLifecycleEvent(terminalEvent(h.childSessionID, "succeeded"));
-    await until(
-      () => rt.getChainForParent("ses-background")?.state === "completed",
-      "the resumed turn to close the chain",
-    );
-    assert(h.prompts.length === 2, "the chain advances after the background work is drained");
-    assert(sink.notices.length === 1, "the deferred chain sends one final notice");
-    assert(sink.notices[0]?.text.includes("completed") === true, "the deferred notice reports completion");
+    assert(sink.notices.length === 0, "no report is sent while the descendant lives");
+    rt.noteLifecycleEvent(terminalEvent("ses-bg-child", "succeeded"));
+    await until(() => rt.getChainForParent("ses-live")?.state === "completed", "the drained chain to complete");
+    assert(h.prompts.length === 2, "the chain advances after the descendant settles");
+    assert(sink.notices.length === 1, "the drained chain sends one final notice");
   }
 
   resetTagTeamState();
   resetSessionOwnership();
-  resetBackgroundState();
   markTagTeamBootReady();
   {
-    const h = harness("ses-child-background-fail");
+    const h = harness("ses-child-wake");
     const sink = newSink();
     const rt = runtimeFor(h);
     h.state.onPrompt = () => {
-      recordBackgroundSnapshot(h.childSessionID, [runningSubagent(h.childSessionID)], 1_000);
-      rt.noteLifecycleEvent(
-        terminalEvent(h.childSessionID, "failed", undefined, "the model refused"),
-      );
+      rt.noteLifecycleEvent(createdEvent("ses-bg-wake", h.childSessionID));
+      rt.noteLifecycleEvent(terminalEvent(h.childSessionID, "succeeded"));
     };
-    await rt.start(startInput("ses-background-fail", [proofHop("dev-a")], hooksFor(sink)));
-    await until(() => h.prompts.length === 1, "the failed background hop to prompt");
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    await rt.start(startInput("ses-wake", [proofHop("dev-a")], hooksFor(sink)));
+    await until(() => h.prompts.length === 1, "the wake hop to prompt");
+    rt.noteLifecycleEvent(terminalEvent("ses-bg-wake", "succeeded"));
+    await delay(5);
+    rt.noteLifecycleEvent(startedEvent(h.childSessionID));
+    await delay(30);
+    assert(sink.notices.length === 0, "the owner wake holds the report");
     assert(
-      rt.getChainForParent("ses-background-fail")?.state === "running",
-      "live background work holds a failed last hop open",
+      rt.getChainForParent("ses-wake")?.state === "running",
+      "the chain stays open through the owner wake",
     );
-    assert(sink.notices.length === 0, "no report is sent while a failed hop's background work runs");
-    recordBackgroundSnapshot(h.childSessionID, [], 1_000);
+    rt.noteLifecycleEvent(terminalEvent(h.childSessionID, "succeeded"));
+    await until(() => rt.getChainForParent("ses-wake")?.state === "completed", "the woken chain to complete");
+    assert(sink.notices.length === 1, "the report follows the owner wake");
+  }
+
+  resetTagTeamState();
+  resetSessionOwnership();
+  markTagTeamBootReady();
+  {
+    const h = harness("ses-child-failed-hold");
+    const sink = newSink();
+    const rt = runtimeFor(h);
+    h.state.onPrompt = () => {
+      rt.noteLifecycleEvent(createdEvent("ses-bg-failed", h.childSessionID));
+      rt.noteLifecycleEvent(terminalEvent(h.childSessionID, "failed", undefined, "the model refused"));
+    };
+    await rt.start(startInput("ses-failed-hold", [proofHop("dev-a")], hooksFor(sink)));
+    await until(() => h.prompts.length === 1, "the failed hold hop to prompt");
+    await delay(40);
+    assert(
+      rt.getChainForParent("ses-failed-hold")?.state === "running",
+      "a live descendant holds a failed last hop open",
+    );
+    assert(sink.notices.length === 0, "no report is sent while a failed hop's descendant lives");
+    rt.noteLifecycleEvent(terminalEvent("ses-bg-failed", "succeeded"));
     await until(
-      () => rt.getChainForParent("ses-background-fail")?.state === "failed",
+      () => rt.getChainForParent("ses-failed-hold")?.state === "failed",
       "the drained failed chain to close",
     );
     assert(h.prompts.length === 1, "a failed last hop is not re-prompted");
     assert(
       sink.notices.length === 1 && sink.notices[0]?.text.includes("failed") === true,
-      "the failed chain reports only after the background work drains",
+      "the failed chain reports only after the descendant settles",
     );
   }
 
   resetTagTeamState();
   resetSessionOwnership();
-  resetBackgroundState();
   markTagTeamBootReady();
   {
-    const h = harness("ses-child-stale-background");
+    const h = harness("ses-child-retry");
+    const sink = newSink();
+    const rt = runtimeFor(h, { backgroundFailureGraceMs: 30 });
+    h.state.onPrompt = () => {
+      rt.noteLifecycleEvent(createdEvent("ses-bg-retry", h.childSessionID));
+      rt.noteLifecycleEvent(terminalEvent(h.childSessionID, "succeeded"));
+    };
+    await rt.start(startInput("ses-retry", [proofHop("dev-a")], hooksFor(sink)));
+    await until(() => h.prompts.length === 1, "the retry hop to prompt");
+    rt.noteLifecycleEvent(terminalEvent("ses-bg-retry", "failed", undefined, "quota exhausted"));
+    await delay(15);
+    assert(
+      rt.getChainForParent("ses-retry")?.state === "running",
+      "a failed descendant stays live through the retry grace",
+    );
+    rt.noteLifecycleEvent(retryScheduledEvent("ses-bg-retry"));
+    await delay(40);
+    assert(
+      rt.getChainForParent("ses-retry")?.state === "running",
+      "a scheduled retry keeps the descendant live past the failure grace",
+    );
+    assert(sink.notices.length === 0, "no report is sent while the descendant retries");
+    rt.noteLifecycleEvent(startedEvent("ses-bg-retry"));
+    rt.noteLifecycleEvent(terminalEvent("ses-bg-retry", "succeeded"));
+    await until(() => rt.getChainForParent("ses-retry")?.state === "completed", "the retried chain to complete");
+    assert(sink.notices.length === 1, "the retried chain sends one final notice");
+  }
+
+  resetTagTeamState();
+  resetSessionOwnership();
+  markTagTeamBootReady();
+  {
+    const h = harness("ses-child-grandchild");
     const sink = newSink();
     const rt = runtimeFor(h);
     h.state.onPrompt = () => {
-      recordBackgroundSnapshot(
-        h.childSessionID,
-        [runningSubagent(h.childSessionID)],
-        1_000 - BACKGROUND_SNAPSHOT_TTL_MS - 1,
-      );
+      rt.noteLifecycleEvent(createdEvent("ses-bg-parent", h.childSessionID));
       rt.noteLifecycleEvent(terminalEvent(h.childSessionID, "succeeded"));
     };
-    await rt.start(startInput("ses-stale-background", [proofHop("dev-a")], hooksFor(sink)));
-    await until(
-      () => rt.getChainForParent("ses-stale-background")?.state === "completed",
-      "the stale background chain to complete",
+    await rt.start(startInput("ses-grandchild", [proofHop("dev-a")], hooksFor(sink)));
+    await until(() => h.prompts.length === 1, "the grandchild hop to prompt");
+    rt.noteLifecycleEvent(startedEvent("ses-bg-parent"));
+    rt.noteLifecycleEvent(createdEvent("ses-bg-grandchild", "ses-bg-parent"));
+    rt.noteLifecycleEvent(terminalEvent("ses-bg-parent", "succeeded"));
+    await delay(40);
+    assert(
+      rt.getChainForParent("ses-grandchild")?.state === "running",
+      "a grandchild holds the chain after its parent settles",
     );
-    assert(h.prompts.length === 1, "a stale background snapshot does not hold the chain");
-    assert(sink.notices.length === 1, "the stale snapshot path sends one final notice");
+    assert(sink.notices.length === 0, "no report is sent while a grandchild lives");
+    rt.noteLifecycleEvent(terminalEvent("ses-bg-grandchild", "succeeded"));
+    await until(
+      () => rt.getChainForParent("ses-grandchild")?.state === "completed",
+      "the grandchild-owned chain to complete",
+    );
+    assert(sink.notices.length === 1, "the grandchild-owned chain sends one final notice");
   }
 
   resetTagTeamState();
   resetSessionOwnership();
-  resetBackgroundState();
+  markTagTeamBootReady();
+  {
+    const h = harness("ses-child-pause");
+    const sink = newSink();
+    const rt = runtimeFor(h);
+    h.state.onPrompt = () => {
+      rt.noteLifecycleEvent(createdEvent("ses-bg-pause", h.childSessionID));
+      rt.noteLifecycleEvent(terminalEvent(h.childSessionID, "interrupted"));
+    };
+    await rt.start(startInput("ses-pause", [proofHop("dev-a")], hooksFor(sink)));
+    await until(() => h.prompts.length === 1, "the pause hop to prompt");
+    await delay(40);
+    assert(
+      rt.getChainForParent("ses-pause")?.state === "running",
+      "the chain does not pause while a descendant lives",
+    );
+    assert(sink.notices.length === 0, "no pause notice is sent while a descendant lives");
+    rt.noteLifecycleEvent(terminalEvent("ses-bg-pause", "succeeded"));
+    await until(
+      () => rt.getChainForParent("ses-pause")?.state === "awaiting-decision",
+      "the drained pause to report",
+    );
+    assert(
+      sink.notices.length === 1 && sink.notices[0]?.text.includes("interrupted") === true,
+      "the pause reports after the descendant settles",
+    );
+  }
+
+  resetTagTeamState();
+  resetSessionOwnership();
+  markTagTeamBootReady();
+  {
+    const h = harness("ses-child-replace-hold");
+    const sink = newSink();
+    const rt = runtimeFor(h);
+    h.state.onPrompt = (index) => {
+      if (index === 0) {
+        rt.noteLifecycleEvent(createdEvent("ses-bg-replace", h.childSessionID));
+        rt.noteLifecycleEvent(terminalEvent(h.childSessionID, "failed", undefined, "the model refused"));
+      } else {
+        rt.noteLifecycleEvent(terminalEvent(h.childSessionID, "succeeded"));
+      }
+    };
+    await rt.start(startInput("ses-replace-hold", [proofHop("dev-a", ["dev-b"])], hooksFor(sink)));
+    await until(() => h.prompts.length === 1, "the replacement hold hop to prompt");
+    await delay(40);
+    assert(
+      h.interrupts.length === 0 && h.agents.length === 0,
+      "the replacement does not interrupt or switch while a descendant lives",
+    );
+    assert(
+      h.prompts.length === 1 && sink.notices.length === 0,
+      "no replacement prompt or notice is sent while a descendant lives",
+    );
+    rt.noteLifecycleEvent(terminalEvent("ses-bg-replace", "succeeded"));
+    await until(
+      () => rt.getChainForParent("ses-replace-hold")?.state === "completed",
+      "the drained replacement to complete",
+    );
+    assert(h.interrupts.length === 1 && h.agents.join(",") === "dev-b", "the replacement runs after the descendant settles");
+    assert(h.prompts.length === 2 && sink.notices.length === 1, "the replacement prompts once and sends one final notice");
+  }
+
+  resetTagTeamState();
+  resetSessionOwnership();
+  markTagTeamBootReady();
+  {
+    const h = harness("ses-child-cancel");
+    const sink = newSink();
+    const rt = runtimeFor(h);
+    h.state.onPrompt = () => {
+      rt.noteLifecycleEvent(createdEvent("ses-bg-cancel", h.childSessionID));
+      rt.noteLifecycleEvent(terminalEvent(h.childSessionID, "succeeded"));
+    };
+    await rt.start(startInput("ses-cancel", [proofHop("dev-a")], hooksFor(sink)));
+    await until(() => h.prompts.length === 1, "the cancellable hop to prompt");
+    const stopped = await rt.stop("ses-cancel");
+    assert(stopped.ok, "stop is accepted while a descendant lives");
+    assert(rt.getChainForParent("ses-cancel")?.state === "stopped", "stop releases the gate immediately");
+    assert(
+      sink.notices.length === 1 && sink.notices[0]?.text.includes("stopped") === true,
+      "the stop report is sent without waiting for the descendant",
+    );
+    assert(h.interrupts.includes(h.childSessionID), "stop interrupts the chain child");
+  }
+
+  resetTagTeamState();
+  resetSessionOwnership();
+  markTagTeamBootReady();
+  {
+    const h = harness("ses-child-timeout");
+    const sink = newSink();
+    const rt = runtimeFor(h, { backgroundTimeoutMs: 40, backgroundGraceMs: 10, backgroundPollMs: 5 });
+    h.state.onPrompt = () => {
+      rt.noteLifecycleEvent(createdEvent("ses-bg-timeout", h.childSessionID));
+      rt.noteLifecycleEvent(terminalEvent(h.childSessionID, "succeeded"));
+    };
+    await rt.start(startInput("ses-timeout", [proofHop("dev-a")], hooksFor(sink)));
+    await until(
+      () => rt.getChainForParent("ses-timeout")?.state === "completed",
+      "the timed-out gate to release",
+      2_000,
+    );
+    assert(
+      rt.getChainForParent("ses-timeout")?.backgroundTimedOut === true,
+      "the gate records a hard timeout",
+    );
+    assert(sink.notices.length === 1, "the timed-out gate releases one final notice");
+    assert(h.prompts.length === 1, "the timed-out hop is not re-prompted");
+  }
+
+  resetTagTeamState();
+  resetSessionOwnership();
   markTagTeamBootReady();
   {
     const h = harness("ses-child-archived");
@@ -1322,7 +1520,6 @@ async function main(): Promise<void> {
 
   resetTagTeamState();
   resetSessionOwnership();
-  resetBackgroundState();
   markTagTeamBootReady();
   {
     const h = harness("ses-child-indeterminate-steer");
@@ -1352,7 +1549,6 @@ async function main(): Promise<void> {
 
   resetTagTeamState();
   resetSessionOwnership();
-  resetBackgroundState();
   markTagTeamBootReady();
   {
     const h = harness("ses-child-runner-error");
@@ -1371,7 +1567,7 @@ async function main(): Promise<void> {
       settleTimeoutMs: 20,
     });
     h.state.onPrompt = () => {
-      recordBackgroundSnapshot(h.childSessionID, [runningSubagent(h.childSessionID)], 1_000);
+      rt.noteLifecycleEvent(createdEvent("ses-bg-runner-error", h.childSessionID));
       explode = true;
       rt.noteLifecycleEvent(terminalEvent(h.childSessionID, "succeeded"));
     };

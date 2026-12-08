@@ -1,5 +1,4 @@
 import { logger } from "../../utils/logger.ts";
-import { readBackgroundSnapshot } from "../background-tasks.ts";
 import { byteLength, resolveModelWindow } from "../context-pack/accounting.ts";
 import { isSessionOwned, releaseSessionOwnership, takeSessionOwnership } from "../session-ownership.ts";
 import {
@@ -17,7 +16,9 @@ import {
   removeChain,
   runningChainCount,
   syncTagTeamActivity,
+  tagTeamBackgroundState,
   tagTeamBootReady,
+  tagTeamHasDescendants,
   waitForCompaction,
 } from "./state.ts";
 import {
@@ -39,7 +40,10 @@ import type {
   TagTeamTerminalEvent,
 } from "./types.ts";
 import {
+  TAG_TEAM_BACKGROUND_FAILURE_GRACE_MS,
+  TAG_TEAM_BACKGROUND_GRACE_MS,
   TAG_TEAM_BACKGROUND_POLL_MS,
+  TAG_TEAM_BACKGROUND_TIMEOUT_MS,
   TAG_TEAM_MAX_CHAINS,
   TAG_TEAM_MAX_HOPS,
   TAG_TEAM_MAX_RUNNING,
@@ -86,9 +90,14 @@ export type TagTeamBridge = {
 export type TagTeamRuntimeDeps = {
   bridge: TagTeamBridge;
   now?: () => number;
+  wallClock?: () => number;
   setTimer?: (callback: () => void, ms: number) => unknown;
   clearTimer?: (handle: unknown) => void;
   settleTimeoutMs?: number;
+  backgroundPollMs?: number;
+  backgroundGraceMs?: number;
+  backgroundTimeoutMs?: number;
+  backgroundFailureGraceMs?: number;
   notice?: (parentSessionID: string, text: string) => Promise<void>;
 };
 
@@ -151,6 +160,12 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
     });
   const clearTimer = deps.clearTimer ?? ((handle: unknown) => clearTimeout(handle as ReturnType<typeof setTimeout>));
   const settleTimeoutMs = deps.settleTimeoutMs ?? TAG_TEAM_SETTLE_TIMEOUT_MS;
+  const wall = deps.wallClock ?? (() => Date.now());
+  const backgroundPollMs = deps.backgroundPollMs ?? TAG_TEAM_BACKGROUND_POLL_MS;
+  const backgroundGraceMs = deps.backgroundGraceMs ?? TAG_TEAM_BACKGROUND_GRACE_MS;
+  const backgroundTimeoutMs = deps.backgroundTimeoutMs ?? TAG_TEAM_BACKGROUND_TIMEOUT_MS;
+  const backgroundFailureGraceMs =
+    deps.backgroundFailureGraceMs ?? TAG_TEAM_BACKGROUND_FAILURE_GRACE_MS;
   const active = new Set<string>();
 
   function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
@@ -226,6 +241,9 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
     reason: string,
   ): Promise<void> {
     if (chain.state === "stopped" || chain.state === "completed" || chain.state === "failed") return;
+    await drainBackground(chain);
+    if (chain.state !== "running" && chain.state !== "awaiting-decision") return;
+    if (chain.stopRequested) return;
     chain.state = "awaiting-decision";
     chain.running = false;
     chain.updatedAt = now();
@@ -356,6 +374,8 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
     hop: TagTeamChain["hops"][number],
     reason: string,
   ): Promise<boolean> {
+    await drainBackground(chain);
+    if (chain.stopRequested || terminalChainState(chain.state) || chain.state === "completed") return false;
     const substitute = hop.replacedFrom
       ? undefined
       : hop.alternatives.find((candidate) => candidate.agent !== hop.agent);
@@ -414,37 +434,56 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
     });
   }
 
-  function liveBackgroundItems(chain: TagTeamChain): number {
-    const snapshot = readBackgroundSnapshot(chain.childSessionID, now());
-    if (!snapshot.found || snapshot.stale) return 0;
-    return snapshot.items.length;
+  function backgroundState(chain: TagTeamChain) {
+    return tagTeamBackgroundState(chain, {
+      now: wall(),
+      failureGraceMs: backgroundFailureGraceMs,
+    });
   }
 
-  async function drainBackground(chain: TagTeamChain): Promise<void> {
+  async function drainBackground(chain: TagTeamChain): Promise<TagTeamTerminalEvent | null> {
+    if (chain.backgroundTimedOut) return null;
+    const startedAt = wall();
+    const initialRuns = backgroundState(chain).ownerRuns;
     for (;;) {
-      if (chain.stopRequested) return;
-      if (chain.state !== "running" && chain.state !== "awaiting-decision") return;
-      if (liveBackgroundItems(chain) === 0) return;
-      await sleep(TAG_TEAM_BACKGROUND_POLL_MS);
-    }
-  }
-
-  async function awaitBackground(chain: TagTeamChain): Promise<TagTeamTerminalEvent | null> {
-    for (;;) {
-      if (chain.state !== "running" || chain.stopRequested || chain.steerTo) {
-        clearSettler(chain);
+      if (chain.stopRequested) return null;
+      if (chain.state !== "running" && chain.state !== "awaiting-decision") return null;
+      const current = wall();
+      const view = backgroundState(chain);
+      if (view.ownerRuns > initialRuns && view.ownerOutcome && !view.ownerRunning && view.liveDescendants === 0) {
+        if (view.ownerOutcome.kind === "interrupted") {
+          chain.backgroundQuietVersion = view.version;
+          return { kind: "interrupted" };
+        }
+        if (view.ownerOutcome.kind === "failed" && current - view.ownerUpdatedAt >= backgroundFailureGraceMs) {
+          chain.backgroundQuietVersion = view.version;
+          return { kind: "failed", error: view.ownerError };
+        }
+      }
+      const failedOwnerFresh =
+        view.ownerOutcome?.kind === "failed" &&
+        !view.ownerRunning &&
+        current - view.ownerUpdatedAt < backgroundFailureGraceMs;
+      if (!view.ownerRunning && !failedOwnerFresh && view.liveDescendants === 0) {
+        if (!tagTeamHasDescendants(chain)) {
+          chain.backgroundQuietVersion = view.version;
+          return null;
+        }
+        if (chain.backgroundQuietVersion === view.version) return null;
+        if (current - view.lastEventAt >= backgroundGraceMs) {
+          chain.backgroundQuietVersion = view.version;
+          return null;
+        }
+      }
+      if (current - startedAt >= backgroundTimeoutMs) {
+        chain.backgroundTimedOut = true;
+        logger.warn(
+          `[tawassul] tag-team ${chain.id} released the background gate after ${backgroundTimeoutMs} ms with ${view.liveDescendants} descendant session(s) live.`,
+        );
         return null;
       }
-      if (liveBackgroundItems(chain) === 0) {
-        clearSettler(chain);
-        return null;
-      }
-      const settlement = installSettler(chain, chain.generation);
-      const first = await Promise.race([
-        settlement.then((event) => ({ kind: "event" as const, event })),
-        sleep(TAG_TEAM_BACKGROUND_POLL_MS).then(() => ({ kind: "poll" as const })),
-      ]);
-      if (first.kind === "event" && first.event.kind !== "succeeded") return first.event;
+      const remaining = backgroundTimeoutMs - (current - startedAt);
+      await sleep(Math.max(1, Math.min(backgroundPollMs, remaining)));
     }
   }
 
@@ -555,6 +594,12 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
         await stopConfirmed(chain);
         return;
       }
+      await drainBackground(chain);
+      if (chain.stopRequested) {
+        await stopConfirmed(chain);
+        return;
+      }
+      if (chain.state !== "running") return;
       const hop = chain.hops[chain.hopIndex];
       if (!hop) {
         await complete(chain);
@@ -622,7 +667,7 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
       }
       let outcome = await settle(chain, settlement);
       if (outcome.kind === "succeeded") {
-        const resumed = await awaitBackground(chain);
+        const resumed = await drainBackground(chain);
         if (resumed) outcome = resumed;
       }
       chain.noticeSent = false;
@@ -736,6 +781,12 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
     void runChain(chain)
       .catch(async (e) => {
         logger.error(`[tawassul] tag-team runner failed for ${chain.id}:`, e);
+        if (chain.state !== "running" && chain.state !== "awaiting-decision") return;
+        try {
+          await drainBackground(chain);
+        } catch (drainError) {
+          logger.debug("[tawassul] tag-team background drain skipped after a runner error:", drainError);
+        }
         if (chain.state !== "running" && chain.state !== "awaiting-decision") return;
         chain.state = "failed";
         chain.running = false;
@@ -970,7 +1021,7 @@ export function createTagTeamRuntime(deps: TagTeamRuntimeDeps): TagTeamRuntime {
     status,
     steer,
     stop,
-    noteLifecycleEvent: (event) => noteTagTeamLifecycleEvent(event, now()),
+    noteLifecycleEvent: (event) => noteTagTeamLifecycleEvent(event, now(), wall()),
     compactionSummary: (event) => chainCompactionSummary(event),
     scanOrphans,
     stopAll,
