@@ -197,10 +197,10 @@ try {
   }
 
   {
-    const future = versionBinary(lBin, "opencode-future", "2.4.5");
+    const future = versionBinary(lBin, "opencode-future", "2.4.7");
     const newer = runLauncher(lHome, { TAWASSUL_OPENCODE_BIN: future, TAWASSUL_WATCHER: "off" });
     assert(newer.status === 0, "a newer 2.x host is accepted");
-    assert(newer.stderr.includes("newer than the audited v2.4.4"), "a newer 2.x host warns about the audited ceiling");
+    assert(newer.stderr.includes("newer than the audited v2.4.6"), "a newer 2.x host warns about the audited ceiling");
 
     const major = versionBinary(lBin, "opencode-major", "3.0.0");
     const acceptedMajor = runLauncher(lHome, { TAWASSUL_OPENCODE_BIN: major, TAWASSUL_WATCHER: "off" });
@@ -217,7 +217,7 @@ try {
 
     const pinned = runLauncher(lHome, {
       TAWASSUL_OPENCODE_BIN: future,
-      TAWASSUL_OPENCODE_VERSION: "2.4.5",
+      TAWASSUL_OPENCODE_VERSION: "2.4.7",
       TAWASSUL_WATCHER: "off",
     });
     assert(pinned.status === 0, "an explicit pin accepts its exact version");

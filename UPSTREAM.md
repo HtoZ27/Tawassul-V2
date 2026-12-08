@@ -1,6 +1,6 @@
 # Upstream Watch — OpenCode Compatibility
 
-Status: 2026-12-03 · audited through v2.4.4 · built host contract 2.4.4
+Status: 2026-12-08 · audited through v2.4.6 · built host contract 2.4.6
 
 Purpose: one standing section that answers, for every OpenCode release, four
 questions — what changed, does it touch Tawassul, what did we do about it, and
@@ -59,7 +59,7 @@ the legacy rate-limit path (`E-44`). The launcher, the global installer,
 an exact pin:
 
 - accepted: any host at or above `2.3.0`; the code has no upper gate;
-- a host newer than the audited `2.4.4` runs with a warning and the audited
+- a host newer than the audited `2.4.6` runs with a warning and the audited
   ceiling stays visible;
 - a host of a newer major runs in untested mode with a warning, because a
   major release can change the plugin API and the database contract; the
@@ -71,7 +71,7 @@ an exact pin:
 
 `auditedThrough` is the newest *assessed* release, not the installed one, so a
 patch release on a user machine never turns into a hard failure. The build
-dependency uses a caret range (`^2.4.4`), never an exact pin; the lockfile
+dependency uses a caret range (`^2.4.6`), never an exact pin; the lockfile
 supplies reproducibility and `check-sdk-pins` keeps the range, the lock, the
 installed package, and the audited ceiling in agreement.
 
@@ -97,6 +97,8 @@ still running), or `blocked` (a host defect prevents the work).
 
 | Release | Date | Audited | Host contract | Status | Summary |
 | --- | --- | --- | --- | --- | --- |
+| v2.4.6 | 2026-12-08 | 2026-12-08 | 2.4.6 | aligned | 10 recorded changes: four aligned, six ignored |
+| v2.4.5 | 2026-12-04 | 2026-12-08 | 2.4.6 | aligned | 8 recorded changes: three aligned, five ignored |
 | v2.4.4 | 2026-12-03 | 2026-12-03 | 2.4.4 | aligned | 13 recorded changes: one guarded (`E-67` archived-session send), seven aligned, five ignored |
 | v2.4.3 | 2026-11-29 | 2026-11-30 | 2.4.3 | aligned | 13 recorded changes: two candidates, five aligned, six ignored |
 | v2.4.2 | 2026-11-26 | 2026-11-30 | 2.4.3 | aligned | 9 recorded changes: one candidate, six aligned, two ignored |
@@ -222,6 +224,44 @@ handoff plan cannot use them.
 | #59072 | Experimental client method grouping | No generated client calls |
 | #59987 | Compaction through the Promise AI client | Requires `@opencode/ai`, which is not imported |
 | #59948 | Code Mode extension globals | The plugin declares none |
+
+## v2.4.5 – v2.4.6 — what changed for us
+
+Audited 2026-12-08 against the GitHub release feed. 2.4.5 is an MCP, Desktop,
+provider, and session reliability release; 2.4.6 adds media reading, automatic
+payload recovery, the host classify tool, and a resume-cleanup fix. The build
+dependency moves from 2.4.4 to 2.4.6. The Promise type surface is unchanged from
+2.4.4, `SessionDomain` adds `form`, and hook messages keep `providerMetadata`
+compatibility. The breaking artifact-provider API is not used by this plugin.
+Typecheck passes on 2.4.6.
+
+### v2.4.6
+
+| PR | Change | Verdict | Issue | Action |
+| --- | --- | --- | --- | --- |
+| #68384 | The read tool accepts audio and video on Gemini native routes | ignored | | The plugin registers no read tool; its file readers stay text-only |
+| #68911 | Sessions trim attachments and oversized bodies after a provider rejection | aligned | | Host transport only; the plugin's prompts are unchanged |
+| #68644 | The host adds the classify tool, the decision model list, and `session.interrupt` | ignored | | Code Mode surface only; the plugin keeps its 45 tools and reads availability from the provider list |
+| #68568 | A resume during cleanup starts a fresh drain | aligned | | Covers the Tag-Team steer race without a plugin change |
+| #68836 | Compaction-hook windows use the session model | aligned | | The plugin's compacting hook writes the swarm prompt and reads no agent model |
+| #68766 | The `model_speeds` flag and speed commands are removed | ignored | | The plugin never sets the flag and resolves roles from the provider list |
+| #68503 | Prompt automations can target a model and report running status | ignored | | The plugin dispatches its own subagents and creates no host automations |
+| #68531 | Hook messages keep `providerMetadata` alongside `native` | aligned | | The plugin's hook readers depend on neither field |
+| #68827 | Rejected plugin OAuth errors keep their Promise error | ignored | | The plugin registers no OAuth handler |
+| #68919 | Managed policy can deny `experimental.server.pair` | ignored | | The plugin never pairs, serves a tunnel, or writes that key |
+
+### v2.4.5
+
+| PR | Change | Verdict | Issue | Action |
+| --- | --- | --- | --- | --- |
+| #67863 | Server plugins can manage session forms through `session.form` | ignored | | The ask flow renders its own channel and registers no form handler |
+| #68182 | Anthropic-compatible streams keep unsigned thinking across turns | aligned | | The host owns model transport; the plugin never parses thinking blocks |
+| #68086 | The Code Mode catalog lists namespaces and pinned tools | ignored | | The plugin exports ordinary tools; discovery still works through search |
+| #68174 | An OpenAI-compatible provider without `baseURL` fails instead of leaking the key | aligned | | The plugin reads availability from the provider list and writes no transport settings |
+| #68145 | The automation scheduler survives storage failures | ignored | | The plugin's background coordinator keeps its own state and retry path |
+| #68342 | A nested `.opencode` folder inside the global config loads | ignored | | The plugin installs under `plugins/` and needs no nested discovery |
+| #67897 | MCP reconnect and token-refresh failures are fixed | ignored | | The plugin registers no MCP client or server |
+| #68079 | A declined permission ends the turn cleanly and a failed tool call stops its siblings | aligned | | The plugin writes its own permission rules and handles each tool failure |
 
 ## v2.4.4 — what changed for us
 

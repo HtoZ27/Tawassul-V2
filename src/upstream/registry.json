@@ -1,8 +1,136 @@
 {
   "source": "https://opencode.ai/changelog",
   "releasesUrl": "https://github.com/anomalyco/opencode/releases",
-  "auditedThrough": "2.4.4",
+  "auditedThrough": "2.4.6",
   "releases": [
+    {
+      "version": "2.4.6",
+      "date": "2026-12-08",
+      "auditedAt": "2026-12-08",
+      "hostContract": "2.4.6",
+      "notesUrl": "https://github.com/anomalyco/opencode/releases/tag/v2.4.6",
+      "status": "aligned",
+      "items": [
+        {
+          "pr": 68384,
+          "topic": "audio-video-read",
+          "verdict": "ignored",
+          "note": "The host read tool gains audio and video formats on Gemini native routes; the plugin registers no read tool and its own file readers stay text-only."
+        },
+        {
+          "pr": 68911,
+          "topic": "media-payload-recovery",
+          "verdict": "aligned",
+          "note": "The host trims attachments and oversized request bodies on provider rejection and retries; the plugin's prompts are unchanged and model transport stays host-owned."
+        },
+        {
+          "pr": 68644,
+          "topic": "classify-tool",
+          "verdict": "ignored",
+          "note": "The classify tool, the decision model list, and session.interrupt belong to the host Code Mode surface; the plugin keeps its 45 tools and reads availability from the provider list."
+        },
+        {
+          "pr": 68568,
+          "topic": "resume-cleanup-drain",
+          "verdict": "aligned",
+          "note": "A resume that arrives while the previous execution finishes cleanup now starts a fresh drain; this covers the Tag-Team steer race without a plugin change."
+        },
+        {
+          "pr": 68836,
+          "topic": "compaction-window-model",
+          "verdict": "aligned",
+          "note": "The host stamps compaction-hook windows with the session model; the plugin's compacting hook only writes the swarm prompt and never reads the compaction agent model."
+        },
+        {
+          "pr": 68766,
+          "topic": "model-speeds-removal",
+          "verdict": "ignored",
+          "note": "The plugin never sets the experimental model_speeds flag and resolves every role from the provider list; the removed speed commands are host-side."
+        },
+        {
+          "pr": 68503,
+          "topic": "automation-model-target",
+          "verdict": "ignored",
+          "note": "The plugin dispatches its own subagents and does not use host prompt automations; the new target model field and running status are not read."
+        },
+        {
+          "pr": 68531,
+          "topic": "provider-metadata-hooks",
+          "verdict": "aligned",
+          "note": "Plugin session hook messages keep providerMetadata compatibility alongside native; the plugin's hook readers depend on neither field."
+        },
+        {
+          "pr": 68827,
+          "topic": "plugin-oauth-errors",
+          "verdict": "ignored",
+          "note": "The plugin registers no OAuth authorize or refresh handler, so the changed Promise error path is unused."
+        },
+        {
+          "pr": 68919,
+          "topic": "server-pair-policy",
+          "verdict": "ignored",
+          "note": "The plugin never pairs, serves a tunnel, or writes experimental.server.pair; the managed policy is host-side."
+        }
+      ]
+    },
+    {
+      "version": "2.4.5",
+      "date": "2026-12-04",
+      "auditedAt": "2026-12-08",
+      "hostContract": "2.4.6",
+      "notesUrl": "https://github.com/anomalyco/opencode/releases/tag/v2.4.5",
+      "status": "aligned",
+      "items": [
+        {
+          "pr": 67863,
+          "topic": "session-form-domain",
+          "verdict": "ignored",
+          "note": "Server plugins can manage session forms through session.form; the plugin's ask flow renders its own channel and registers no form handler."
+        },
+        {
+          "pr": 68182,
+          "topic": "thinking-signature-retention",
+          "verdict": "aligned",
+          "note": "The host keeps unsigned reasoning for Anthropic-compatible DeepSeek and GLM endpoints; the plugin never parses provider thinking blocks."
+        },
+        {
+          "pr": 68086,
+          "topic": "codemode-catalog-namespaces",
+          "verdict": "ignored",
+          "note": "The Code Mode catalog lists namespaces and pinned tools; the plugin exports ordinary tools and the model still finds them through search."
+        },
+        {
+          "pr": 68174,
+          "topic": "provider-baseurl-guard",
+          "verdict": "aligned",
+          "note": "The host refuses an OpenAI-compatible provider that has no baseURL instead of sending the key elsewhere; the plugin reads availability from the provider list and writes no transport settings."
+        },
+        {
+          "pr": 68145,
+          "topic": "automation-storage-retry",
+          "verdict": "ignored",
+          "note": "The host automation scheduler has its own store; the plugin's background coordinator keeps its own state and retry path."
+        },
+        {
+          "pr": 68342,
+          "topic": "nested-opencode-config",
+          "verdict": "ignored",
+          "note": "A nested .opencode folder inside the global config now loads; the plugin installs under plugins/ and does not rely on nested config discovery."
+        },
+        {
+          "pr": 67897,
+          "topic": "mcp-reconnect-auth",
+          "verdict": "ignored",
+          "note": "The plugin registers no MCP client or server, so the reconnect and token-refresh fixes are outside its surface."
+        },
+        {
+          "pr": 68079,
+          "topic": "permission-stream-cleanup",
+          "verdict": "aligned",
+          "note": "A declined permission ends the turn cleanly and a failed tool call stops its parallel siblings; the plugin writes its own permission rules and handles each tool failure."
+        }
+      ]
+    },
     {
       "version": "2.4.4",
       "date": "2026-12-03",
