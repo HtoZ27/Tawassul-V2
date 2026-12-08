@@ -115,7 +115,13 @@ export class DiscussionManager {
     }
     this.voteDeadlines.clear();
     this.discussions.clear();
-    for (const d of discussions) {
+    const restored =
+      discussions.length > DiscussionManager.MAX_DISCUSSIONS
+        ? [...discussions]
+            .sort((a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")))
+            .slice(0, DiscussionManager.MAX_DISCUSSIONS)
+        : discussions;
+    for (const d of restored) {
       this.discussions.set(d.id, d);
     }
     this.sequence = sequence;

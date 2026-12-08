@@ -327,6 +327,44 @@ async function main(): Promise<void> {
     eq(older.merged.records.length, 2, "a newer disk edit keeps both rows");
     assert(older.merged.records.some((r) => r.title === "disk title"), "the newer disk content survives");
 
+    const discBase = mergeState([]);
+    const discussion = (id: string, updatedAt: string): unknown => ({
+      id,
+      phase: "completed",
+      errors: [],
+      participants: [],
+      proposals: [],
+      votes: [],
+      createdAt: updatedAt,
+      updatedAt,
+    });
+    const discLive: StateData = {
+      ...discBase,
+      discussions: [discussion("D-001", "2026-10-29T00:00:00.000Z")],
+      discussionSeq: 10,
+    };
+    const discOnce = mergeFullScope(discLive, discLive, "ses_merge");
+    eq(discOnce.merged.discussions?.length, 1, "an identical discussion rebase keeps one row");
+    const discTwice = mergeFullScope(discOnce.merged, discLive, "ses_merge");
+    eq(discTwice.merged.discussions?.length, 1, "a second identical discussion rebase keeps one row");
+    eq(discTwice.renamed.size, 0, "an identical discussion rebase rekeys nothing");
+    const manyDiscussions: unknown[] = [];
+    for (let i = 1; i <= 60; i += 1) {
+      manyDiscussions.push(
+        discussion(`D-${String(i + 100)}`, new Date(Date.UTC(2026, 9, 29, 0, 0, i)).toISOString()),
+      );
+    }
+    const discCapped = mergeFullScope(
+      { ...discBase, discussions: manyDiscussions, discussionSeq: 200 } as StateData,
+      discBase,
+      "ses_merge",
+    );
+    eq(discCapped.merged.discussions?.length, 50, "the merge persists at most 50 discussions");
+    assert(
+      (discCapped.merged.discussions ?? []).some((d) => (d as { id?: string }).id === "D-160"),
+      "the merge keeps the newest discussions",
+    );
+
     const replayBlock: RecordEntry[] = [];
     for (let i = 0; i < 34; i += 1) {
       replayBlock.push(

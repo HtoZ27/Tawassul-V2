@@ -25,6 +25,8 @@ function normalizeMapKeys<T>(obj: Record<string, T>): Record<string, T> {
 import type { Discussion } from "../discussion/discussion.ts";
 import type { EvidencedDiscussion } from "../discussion/evidence-types.ts";
 
+const MAX_PERSISTED_DISCUSSIONS = 50;
+
 function featureIndexPath(stateDir: string): string {
   return resolve(stateDir, ".opencode", "feature-index.json");
 }
@@ -353,7 +355,9 @@ function rekeyDiscussions(
   const diskById = new Map(diskD.map((h) => [h.id, h]));
   for (const lv of liveD) {
     const dk = diskById.get(lv.id);
-    if (dk && pick(lv) <= pick(dk)) arr.push(rekey(lv) as never);
+    if (dk && (pick(lv) < pick(dk) || (pick(lv) === pick(dk) && JSON.stringify(lv) !== JSON.stringify(dk)))) {
+      arr.push(rekey(lv) as never);
+    }
   }
   const liveById = new Map(liveD.map((h) => [h.id, h]));
   for (const dk of diskD) {
@@ -377,6 +381,10 @@ export function mergeFullScope(
   const discussions = [
     ...unionById((live.discussions ?? []) as Mergeable[], (disk.discussions ?? []) as Mergeable[], upd),
   ];
+  if (discussions.length > MAX_PERSISTED_DISCUSSIONS) {
+    discussions.sort((a, b) => upd(b).localeCompare(upd(a)));
+    discussions.length = MAX_PERSISTED_DISCUSSIONS;
+  }
 
   const merged: StateData = {
     records,
