@@ -420,12 +420,15 @@ try {
 
     const missingRoot = mkdtempSync(join(ROOT, "f6-missing-"));
     process.env.TAWASSUL_PROJECT_DIR = missingRoot;
-    await regenerateProjectConfigPassively();
-    assert(
-      !existsSync(join(missingRoot, "opencode.json")),
-      "F6 passive regen does not create a missing project config",
-    );
-    rmSync(missingRoot, { recursive: true, force: true });
+    try {
+      await regenerateProjectConfigPassively();
+      assert(
+        !existsSync(join(missingRoot, "opencode.json")),
+        "F6 passive regen does not create a missing project config",
+      );
+    } finally {
+      rmSync(missingRoot, { recursive: true, force: true });
+    }
 
     const globalRoot = mkdtempSync(join(ROOT, "f6-global-"));
     const globalConfigDir = join(globalRoot, "opencode");
