@@ -21,7 +21,7 @@
   <meta name="twitter:title" content="Tawassul — a team runtime for OpenCode">
   <meta name="twitter:description" content="Recorded sessions from an isolated demo workspace: routing, parallel specialists, and a goal ledger.">
   <meta name="twitter:image" content="https://htoz27.github.io/Tawassul-V2/assets/og.png">
-  <meta name="theme-color" content="#070b17">
+  <meta name="theme-color" content="#050510">
   <meta name="color-scheme" content="dark">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://api.github.com; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png">
@@ -43,11 +43,12 @@
       <nav class="nav" id="site-nav" aria-label="Primary" data-nav>
         <a href="./scenarios.html">Scenarios</a>
         <a href="#why">Why</a>
+        <a href="#tag-team">Tag-Team</a>
         <a href="#install">Install</a>
         <a href="./docs.html">Docs</a>
         <a href="#releases">Releases</a>
         <div class="nav-actions">
-          <span class="pill pill--version" data-version>v0.1.7-experimental</span>
+          <span class="pill pill--version" data-version>v0.2.0-beta</span>
           <a class="btn btn--ghost btn--small" href="https://github.com/HtoZ27/Tawassul-V2">GitHub</a>
           <a href="./ar/" hreflang="ar" lang="ar" dir="rtl">العربية</a>
         </div>
@@ -65,7 +66,7 @@
           <div class="hero-pills">
             <span class="pill">Apache-2.0</span>
             <span class="pill">OpenCode &gt;= 2.3.0</span>
-            <span class="pill pill--version">v0.1.7-experimental</span>
+            <span class="pill pill--version">v0.2.0-beta</span>
             <span class="pill">Linux · macOS · Windows x64</span>
           </div>
           <div class="hero-cta">
@@ -96,8 +97,8 @@
       <div class="wrap">
         <div class="section-head">
           <p class="eyebrow">See it work</p>
-          <h2>Three recorded runs, not a feature list.</h2>
-          <p>Each card opens a scenario with the replay image, the receipt table, and the sanitised transcript that produced it. Every run is labelled <strong>Example demo</strong>.</p>
+          <h2>Recorded runs, not a feature list.</h2>
+          <p>Each card opens a scenario with the replay image, the receipt table, and the sanitised transcript that produced it. These three are labelled <strong>Example demo</strong>; the Tag-Team chain has its own project run, and its analyst variants cannot edit files.</p>
         </div>
         <div class="gallery-grid">
           <a class="shot-card" href="./scenarios.html#route">
@@ -190,6 +191,32 @@
             <p>Role-gated tools, consent for destructive changes, and a dispatch check that keeps a deleted or paused agent out of the team.</p>
             <p class="arrow">Read permissions and the security model →</p>
           </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="tag-team">
+      <div class="wrap two-col">
+        <div class="prose">
+          <p class="eyebrow">Tag-Team</p>
+          <h2>One chain, several specialists, one child session.</h2>
+          <p>Tag-Team runs derived variants in sequence instead of sending the same question to everyone at once. Each hop receives the previous checkpoint and a bounded memory slice, so implementation can hand off to testing and then to audit without resending the transcript.</p>
+          <p>Start a chain with <span class="mono">/tawassul-tag-team</span>, steer a running hop, or stop it. The feature is beta and on by default; <span class="mono">innovations.tagTeam.enabled: false</span> disables it. A chain is capped at 12 hops and starts only on an explicit user request or a <span class="mono">tawa</span> decision.</p>
+          <p><a class="arrow" href="https://github.com/HtoZ27/Tawassul-V2/blob/main/docs/commands.md#tawassul-tag-team">Read the Tag-Team command reference →</a> · <a class="arrow" href="./scenarios.html#tag-team">See the recorded five-hop chain →</a></p>
+        </div>
+        <div class="card chain-card">
+          <h3>Chain shape</h3>
+          <ol class="chain" aria-label="Recorded five-hop Tag-Team chain">
+            <li><span class="chain-n" aria-hidden="true">1</span><span class="chain-agent">analyst-deepseek</span><span class="chain-model">opencode/deepseek-v4.1-flash-free</span></li>
+            <li><span class="chain-n" aria-hidden="true">2</span><span class="chain-agent">analyst-hy4-flash-free</span><span class="chain-model">opencode/hy4-flash-free</span></li>
+            <li><span class="chain-n" aria-hidden="true">3</span><span class="chain-agent">analyst-minimax</span><span class="chain-model">nvidia/minimaxai/minimax-m3.1-flash</span></li>
+            <li><span class="chain-n" aria-hidden="true">4</span><span class="chain-agent">analyst-gemini</span><span class="chain-model">google/gemini-flash-lite-latest</span></li>
+            <li><span class="chain-n" aria-hidden="true">5</span><span class="chain-agent">analyst-pickle</span><span class="chain-model">opencode/big-pickle</span></li>
+          </ol>
+          <p class="chain-note">Five hops in one child session · <span class="mono">edit: deny</span> on every analyst variant</p>
+          <p class="chain-label">Recorded task</p>
+          <pre class="chain-task"><code>Read-only review of src/core/host-floor.ts. Do not edit any file. Stage 1: analyst-deepseek identifies the highest-risk defect with the exact line and why it matters. Stage 2: analyst-hy4-flash-free proposes the smallest test that would catch it. Stage 3: analyst-minimax checks whether the test matches the code. Stage 4: analyst-gemini audits the reasoning and names any missed risk. Stage 5: analyst-pickle gives the final verdict and the residual risk. Reply in at most three sentences per stage.</code></pre>
+          <p class="chain-note"><a class="arrow" href="./scenarios.html#tag-team">Open the replay and transcript →</a></p>
         </div>
       </div>
     </section>
@@ -333,11 +360,11 @@ npm run build</code></pre>
           <a href="https://github.com/HtoZ27/Tawassul-V2/blob/main/README.md">README</a>
           <a href="https://github.com/HtoZ27/Tawassul-V2/blob/main/GUIDE.md">Guide</a>
           <a href="https://github.com/HtoZ27/Tawassul-V2/blob/main/WORKFLOW.md">Workflow</a>
-          <a href="https://github.com/HtoZ27/Tawassul-V2/blob/main/docs/release-notes-0.1.7.md">Release notes</a>
+          <a href="https://github.com/HtoZ27/Tawassul-V2/blob/main/docs/release-notes-0.2.0.md">Release notes</a>
         </div>
       </div>
       <div class="footer-bottom">
-        <span>© <span data-year>2026</span> Tawassul · Apache-2.0 · v0.1.7-experimental</span>
+        <span>© <span data-year>2026</span> Tawassul · Apache-2.0 · v0.2.0-beta</span>
         <span>Not affiliated with OpenCode. Maintained by HtoZ27.</span>
       </div>
     </div>

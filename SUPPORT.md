@@ -1,6 +1,6 @@
 # Support
 
-Tawassul is an experimental project maintained on a best-effort basis. There is
+Tawassul is a beta project maintained on a best-effort basis. There is
 no service-level agreement, no paid support, and no guaranteed response time.
 
 ## Where to ask
@@ -78,7 +78,7 @@ failure so the section can be found.
 
 - An acknowledgement when a maintainer reads the report is not guaranteed; a
   clear reproduction usually gets one.
-- A fix lands on `main` first. A backport to an older experimental build is not
+- A fix lands on `main` first. A backport to an older beta build is not
   promised.
 - A security report is handled through the advisory, with the timeline stated in
   [SECURITY.md](SECURITY.md).
@@ -89,4 +89,4 @@ failure so the section can be found.
 
 If you already have a fix, read [CONTRIBUTING.md](CONTRIBUTING.md). A pull
 request without a proof or a receipt is a proposal, not a fix; the gate is how
-the project keeps an experimental release honest.
+the project keeps a beta release honest.

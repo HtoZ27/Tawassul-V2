@@ -33,7 +33,7 @@ Composes a Tag-Team request for a chain of derived agent variants.
 | With text | `--agents <name,name> -- <task>`, or `@agent` mentions; the message names `tag_team` and keeps the request |
 | Without text | A usage refusal that names the argument shape |
 | Delivery | Queued into the current session |
-| Gate | Registered even while disabled; Tag-Team is on by default and refuses cleanly when `innovations.tagTeam.enabled` is `false` |
+| Gate | Registered even while disabled; Tag-Team is beta, on by default, and refuses cleanly when `innovations.tagTeam.enabled` is `false` |
 | Caller | A `build` or `plan` session with a matching single-use user request; `tawa` starts one itself when it judges the task merits a chain |
 
 The tool is the authority: the command only composes the message, and
@@ -45,6 +45,10 @@ older directive is refused and the request must be repeated.
 once as a substitute variant of the same role in the same child session, then
 the chain moves to the next hop; when the chain pauses for input it waits for
 `next`, `skip` or `stop`.
+Each hop runs as its derived variant and keeps that role's permissions: analyst,
+reviewer, architect, and designer variants deny edits and use a curated bash
+allow-list, dev and tester variants allow edits, and doc variants are limited to
+Markdown. Tag-Team changes the model, not the permission profile.
 
 ## There is no wider command surface
 

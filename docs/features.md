@@ -6,6 +6,9 @@ documented, and how far the claim goes.
 Status meanings:
 
 - **Ready** - shipped and covered by the gate or a proof on the reference lane.
+- **Beta** - shipped and enabled by default, with a known ceiling; the release
+  gate covers the mechanism, but the path is not yet recommended for every
+  workflow.
 - **Experimental** - shipped, usable, but not covered by the release gate on
   every platform.
 - **Pending** - a documented gap; no receipt exists yet.
@@ -23,7 +26,7 @@ Status meanings:
 | Nested dispatch bounds | Ready | `maxCallDepth`, `maxTotalTasks` |
 | Structured discussions with proposals and votes | Ready | [workflow](../WORKFLOW.md) |
 | Evidence, claims, and challenges | Ready | [glossary](glossary.md) |
-| Tag-Team chain of derived variants in one child session | Experimental | `tag_team`; beta flag, user authorisation, 12-hop ceiling |
+| Tag-Team chain of derived variants in one child session | Beta | `tag_team`; on by default, `innovations.tagTeam.enabled`; 12-hop ceiling |
 | Per-hop token accounting, cache-aware compaction, capacity floor | Experimental | Measured input and compaction events in the final report |
 
 ## Durable work

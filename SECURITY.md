@@ -2,13 +2,13 @@
 
 ## Supported versions
 
-Tawassul is experimental. Security fixes land on the latest published `0.1.x`
+Tawassul is beta software. Security fixes land on the latest published `0.2.x`
 release and on `main`; older builds are not patched.
 
 | Version | Supported |
 | --- | --- |
-| `0.1.x` (latest) | Yes |
-| older `0.1.x` builds | No |
+| `0.2.x` (latest) | Yes |
+| older builds | No |
 
 ## Reporting a vulnerability
 

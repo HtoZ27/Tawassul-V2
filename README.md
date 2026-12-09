@@ -7,10 +7,10 @@
 <p><b>Eight base agents · the model variants you choose · 45 tools · a ledger that remembers what was decided</b></p>
 
 <p>
-  <a href="https://github.com/HtoZ27/Tawassul-V2/actions/workflows/ci.yml"><img src="https://github.com/HtoZ27/Tawassul-V2/actions/workflows/ci.yml/badge.svg" alt="ci"></a>
-  <a href="https://github.com/HtoZ27/Tawassul-V2/releases"><img src="https://img.shields.io/github/v/release/HtoZ27/Tawassul-V2?include_prereleases" alt="release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="license"></a>
-  <a href="docs/compatibility.md"><img src="https://img.shields.io/badge/OpenCode-%E2%89%A52.3.0-555" alt="OpenCode"></a>
+  <a href="https://github.com/HtoZ27/Tawassul-V2/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/HtoZ27/Tawassul-V2/ci.yml?branch=main&style=flat-square&labelColor=050510&color=2bff88" alt="ci"></a>
+  <a href="https://github.com/HtoZ27/Tawassul-V2/releases"><img src="https://img.shields.io/github/v/release/HtoZ27/Tawassul-V2?include_prereleases&style=flat-square&labelColor=050510&color=00f0ff" alt="release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-7c4dff?style=flat-square&labelColor=050510" alt="license"></a>
+  <a href="docs/compatibility.md"><img src="https://img.shields.io/badge/OpenCode-%E2%89%A52.3.0-ff2bd6?style=flat-square&labelColor=050510" alt="OpenCode"></a>
 </p>
 
 <p>
@@ -19,7 +19,7 @@
   <a href="GUIDE.md">Guide</a> ·
   <a href="WORKFLOW.md">Workflow</a> ·
   <a href="docs/README.md">Documentation</a> ·
-  <a href="docs/release-notes-0.1.8.md">Release notes</a>
+  <a href="docs/release-notes-0.2.0.md">Release notes</a>
 </p>
 
 </div>
@@ -29,7 +29,7 @@ mission boards, checkpoints, memory records, and a disciplined tool surface to a
 single workspace or to every workspace of a user. It is local-first: state lives
 on your disk, in your configuration directory, and nowhere else.
 
-**Status:** `0.1.8-experimental`. The Linux lane carries the full feature set.
+**Status:** `0.2.0-beta`. The Linux lane carries the full feature set.
 Native Windows x64 is supported for the bundle and wasm lane (native receipt
 2026-11-02, re-run on 2026-11-03); database maintenance and scheduled triggers
 need the Linux lane. Emulator evidence is published and clearly labelled.
@@ -59,6 +59,7 @@ Tawassul makes the structure explicit:
 | Specialist agents | `tawa` routes; `dev`, `analyst`, `tester`, `reviewer`, `architect`, `designer`, and `doc` do the work |
 | Model variants | `@addagent` adds a variant of a role on another model and removes it without touching the base |
 | Parallel agents | `moa`, `parallelCopies`, and several `@` mentions run one task across several models |
+| Tag-Team chains | Derived variants run in sequence in one child session, with per-hop checkpoints, steering, and a 12-hop ceiling |
 | Handoffs | Work moves between agents with context, checkpoints, and a completion record |
 | Goal ledger | Objectives, items, and definition-of-done criteria persist across sessions and compactions |
 | Mission boards | Task state, agent health, and system status in one place |
@@ -163,7 +164,7 @@ To run one pass without installing anything, unpack the archive and run the
 script from the directory it creates, naming the database explicitly:
 
 ```sh
-tar -xzf tawassul-db-maintenance-0.1.7-experimental.tar.gz
+tar -xzf tawassul-db-maintenance-0.2.0-beta.tar.gz
 bash tawassul-db-maintenance/opencode-db-maintenance.sh \
   --db "$HOME/.local/share/opencode/tawassul-v2/opencode.db" --check
 ```
@@ -265,6 +266,30 @@ For work that splits into independent parts rather than parallel opinions, use
 `task_orchestrate` with `mode: "parallel"`: it cuts the task, dispatches the
 parts at once, and keeps each part's files and bundle separate.
 
+## Tag-Team chains
+
+Parallel agents answer the same question at once. A Tag-Team chain answers a
+sequence of questions in one child session: each hop hands the next one its
+checkpoint and a bounded memory slice, not the whole transcript. That is the
+route for implementation, then test, then audit, without restarting the context
+at every step.
+
+Start a chain with the command, or ask for it directly; the tool is the
+authority and the command only composes the request:
+
+```text
+/tawassul-tag-team --agents reviewer-deep,architect-gemini,tester-mimo -- Review the retry change: name the blocking defects, propose the smallest fix, and give the test that proves it.
+```
+
+Each named agent must resolve to a derived variant with a model. `tag_team`
+also accepts `status`, `steer`, and `stop`; a failed hop retries once as a
+substitute variant of the same role, then the chain moves on or pauses for
+`next`, `skip`, or `stop`. The ceiling is 12 hops. Tag-Team is beta and on by
+default; set `innovations.tagTeam.enabled` to `false` in the configuration to
+disable it. A `build` or `plan` session starts a chain only after a matching
+user request, and `tawa` may start one on its own judgement when the task merits
+it. The full contract is in [docs/commands.md](docs/commands.md#tawassul-tag-team).
+
 ## Skills
 
 A skill is a procedure the model loads when the task matches it. Sixteen ship
@@ -324,7 +349,7 @@ the evidence level of every row, is in
 
 | Document | Content |
 | --- | --- |
-| [docs/release-notes-0.1.8.md](docs/release-notes-0.1.8.md) | What this release contains and what it does not claim |
+| [docs/release-notes-0.2.0.md](docs/release-notes-0.2.0.md) | What this release contains and what it does not claim |
 | [docs/features.md](docs/features.md) | Capability catalogue and the status of each claim |
 | [docs/installation.md](docs/installation.md) | Project and global install, upgrade, uninstall |
 | [docs/agents.md](docs/agents.md) | Who does what, and how routing works |

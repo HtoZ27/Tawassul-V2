@@ -21,7 +21,7 @@
   <meta name="twitter:title" content="إضافة تواصل — بيئة تشغيل فريق لـ OpenCode">
   <meta name="twitter:description" content="جلسات مسجّلة من مساحة عمل تجريبية معزولة: توجيه، ومتخصصون متوازون، وسجلّ أهداف.">
   <meta name="twitter:image" content="https://htoz27.github.io/Tawassul-V2/assets/og.png">
-  <meta name="theme-color" content="#070b17">
+  <meta name="theme-color" content="#050510">
   <meta name="color-scheme" content="dark">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://api.github.com; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
@@ -44,11 +44,12 @@
       <nav class="nav" id="site-nav" aria-label="التنقل الرئيسي" data-nav>
         <a href="./scenarios.html">السيناريوهات</a>
         <a href="#why">لماذا</a>
+        <a href="#tag-team">Tag-Team</a>
         <a href="#install">التثبيت</a>
         <a href="./docs.html">المستندات</a>
         <a href="#releases">الإصدارات</a>
         <div class="nav-actions">
-          <span class="pill pill--version" data-version>v0.1.7-experimental</span>
+          <span class="pill pill--version" data-version>v0.2.0-beta</span>
           <a class="btn btn--ghost btn--small" href="https://github.com/HtoZ27/Tawassul-V2">GitHub</a>
           <a href="../" hreflang="en" lang="en">English</a>
         </div>
@@ -66,7 +67,7 @@
           <div class="hero-pills">
             <span class="pill">Apache-2.0</span>
             <span class="pill">OpenCode &gt;= 2.3.0</span>
-            <span class="pill pill--version">v0.1.7-experimental</span>
+            <span class="pill pill--version">v0.2.0-beta</span>
             <span class="pill">Linux · macOS · Windows x64</span>
           </div>
           <div class="hero-cta">
@@ -97,8 +98,8 @@
       <div class="wrap">
         <div class="section-head">
           <p class="eyebrow">شاهده يعمل</p>
-          <h2>ثلاثة تشغيلات مسجّلة، لا قائمة مزايا.</h2>
-          <p>كل بطاقة تفتح سيناريو مع صورة إعادة التشغيل وجدول الإيصال والنص المنقّى الذي أنتجه. كل تشغيل موسوم <strong>Example demo</strong>.</p>
+          <h2>تشغيلات مسجّلة، لا قائمة مزايا.</h2>
+          <p>كل بطاقة تفتح سيناريو مع صورة إعادة التشغيل وجدول الإيصال والنص المنقّى الذي أنتجه. هذه الثلاثة موسومة <strong>Example demo</strong>؛ ولسلسلة Tag-Team تشغيلها الخاص على المشروع، ومتغيرات المحللين فيها لا تستطيع تعديل الملفات.</p>
         </div>
         <div class="gallery-grid">
           <a class="shot-card" href="./scenarios.html#route">
@@ -191,6 +192,32 @@
             <p>أدوات مقيّدة بالأدوار، وموافقة على التغييرات المدمّرة، وفحص إسناد يُبقي الوكيل المحذوف أو الموقوف خارج الفريق.</p>
             <p class="arrow">اقرأ الصلاحيات ونموذج الأمان ←</p>
           </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="tag-team">
+      <div class="wrap two-col">
+        <div class="prose">
+          <p class="eyebrow">Tag-Team</p>
+          <h2>سلسلة واحدة، عدة متخصصين، وجلسة فرعية واحدة.</h2>
+          <p>تشغّل Tag-Team المتغيرات المشتقة بالتتابع بدل إرسال السؤال نفسه إلى الجميع دفعة واحدة. تستقبل كل خطوة نقطة التحقق السابقة وشريحة ذاكرة محدودة، فينتقل التنفيذ إلى الاختبار ثم إلى التدقيق دون إعادة إرسال النص الكامل.</p>
+          <p>ابدأ السلسلة بـ<span class="mono">/tawassul-tag-team</span>، أو وجّه خطوة جارية، أو أوقفها. الميزة بيتا ومفعّلة افتراضيًا؛ ويُعطّلها <span class="mono">innovations.tagTeam.enabled: false</span>. تُحدّ السلسلة بـ12 خطوة، ولا تبدأ إلا بطلب صريح من المستخدم أو بقرار من <span class="mono">tawa</span>.</p>
+          <p><a class="arrow" href="https://github.com/HtoZ27/Tawassul-V2/blob/main/docs/commands.md#tawassul-tag-team">اقرأ مرجع أمر Tag-Team ←</a> · <a class="arrow" href="./scenarios.html#tag-team">شاهد سلسلة الخطوات الخمس المسجّلة ←</a></p>
+        </div>
+        <div class="card chain-card">
+          <h3>شكل السلسلة</h3>
+          <ol class="chain" aria-label="سلسلة Tag-Team المسجّلة من خمس خطوات">
+            <li><span class="chain-n" aria-hidden="true">1</span><span class="chain-agent">analyst-deepseek</span><span class="chain-model">opencode/deepseek-v4.1-flash-free</span></li>
+            <li><span class="chain-n" aria-hidden="true">2</span><span class="chain-agent">analyst-hy4-flash-free</span><span class="chain-model">opencode/hy4-flash-free</span></li>
+            <li><span class="chain-n" aria-hidden="true">3</span><span class="chain-agent">analyst-minimax</span><span class="chain-model">nvidia/minimaxai/minimax-m3.1-flash</span></li>
+            <li><span class="chain-n" aria-hidden="true">4</span><span class="chain-agent">analyst-gemini</span><span class="chain-model">google/gemini-flash-lite-latest</span></li>
+            <li><span class="chain-n" aria-hidden="true">5</span><span class="chain-agent">analyst-pickle</span><span class="chain-model">opencode/big-pickle</span></li>
+          </ol>
+          <p class="chain-note">خمس خطوات في جلسة فرعية واحدة · <span class="mono">edit: deny</span> في كل متغير محلل</p>
+          <p class="chain-label">المهمة المسجّلة</p>
+          <pre class="chain-task"><code>Read-only review of src/core/host-floor.ts. Do not edit any file. Stage 1: analyst-deepseek identifies the highest-risk defect with the exact line and why it matters. Stage 2: analyst-hy4-flash-free proposes the smallest test that would catch it. Stage 3: analyst-minimax checks whether the test matches the code. Stage 4: analyst-gemini audits the reasoning and names any missed risk. Stage 5: analyst-pickle gives the final verdict and the residual risk. Reply in at most three sentences per stage.</code></pre>
+          <p class="chain-note"><a class="arrow" href="./scenarios.html#tag-team">افتح الإعادة والنص المسجّل ←</a></p>
         </div>
       </div>
     </section>
@@ -334,11 +361,11 @@ npm run build</code></pre>
           <a href="https://github.com/HtoZ27/Tawassul-V2/blob/main/README.md">README</a>
           <a href="https://github.com/HtoZ27/Tawassul-V2/blob/main/GUIDE.md">الدليل</a>
           <a href="https://github.com/HtoZ27/Tawassul-V2/blob/main/WORKFLOW.md">سير العمل</a>
-          <a href="https://github.com/HtoZ27/Tawassul-V2/blob/main/docs/release-notes-0.1.7.md">ملاحظات الإصدار</a>
+          <a href="https://github.com/HtoZ27/Tawassul-V2/blob/main/docs/release-notes-0.2.0.md">ملاحظات الإصدار</a>
         </div>
       </div>
       <div class="footer-bottom">
-        <span>© <span data-year>2026</span> إضافة تواصل · Apache-2.0 · v0.1.7-experimental</span>
+        <span>© <span data-year>2026</span> إضافة تواصل · Apache-2.0 · v0.2.0-beta</span>
         <span>غير تابع لـ OpenCode. يصونه HtoZ27.</span>
       </div>
     </div>

@@ -34,6 +34,13 @@ A tool call is authorised before it runs. A denied call returns an error and
 performs no partial write. The permission surface is declared in one place, so a
 tool cannot quietly widen its own access.
 
+A rescue through `task_control` follows the same rule for host permissions.
+`switchAgent` accepts a target only when the target's host permission map is not
+wider than the child's current map and, for a variant caller, its base map;
+`restore` applies the caller-base check before returning the child to its
+recorded origin. The target's Tawassul tool set follows its role matrix and is
+enforced on every call; the rescue guard does not re-implement role policy.
+
 ### Signed state
 
 Persisted state carries an HMAC. A file signed by a key this device does not
@@ -55,6 +62,12 @@ word itself, or a listed approval phrase, so a sentence that only starts with
 one is not an approval. A reject word anywhere in the reply vetoes it. Matching
 ignores case, surrounding punctuation, Arabic diacritics, and common letter
 variants, so a natural answer is accepted without teaching the user a syntax.
+
+`TAWASSUL_CONSENT_GATE=auto` (the default) skips the consent question only in a
+disposable runtime: a detected VM, a container, a CI runner, or
+`TAWASSUL_ISOLATED=1`. Every automatic skip is audited as
+`CONSENT_AUTOAPPROVED` with the detection reason. Set the variable to `on` to
+require the question in every runtime.
 
 ### SSRF and path guards
 

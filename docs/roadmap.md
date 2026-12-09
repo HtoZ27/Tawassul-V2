@@ -6,13 +6,15 @@ closes it.
 
 ## Shipped
 
-`0.1.8-experimental` is the current public release, built on the first public
+`0.2.0-beta` is the current public release, built on the first public
 release `0.1.0-experimental`. It carries:
 
 - Eight specialist agents and `tawa` routing, with a roster that is seeded on
   first boot.
 - The full tool surface: reading, AST queries, dependency maps, search, git
   diffs, web fetches, and the orchestration tools.
+- Tag-Team chains of derived variants in one child session, with per-hop
+  checkpoints, steering, and a 12-hop ceiling.
 - The goal ledger, mission boards, checkpoints, memory records, discussions and
   context packs.
 - Project-local state with an HMAC signature, a quarantine for refused files,

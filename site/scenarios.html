@@ -5,17 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Recorded scenarios — Tawassul</title>
-  <meta name="description" content="Three recorded Tawassul runs from an isolated demo workspace: routing to a derived specialist, five specialists in parallel, and a goal ledger that refuses an early close.">
+  <meta name="description" content="Four recorded Tawassul runs: routing to a derived specialist, five specialists in parallel, a goal ledger that refuses an early close, and a five-hop Tag-Team chain.">
   <link rel="canonical" href="https://htoz27.github.io/Tawassul-V2/scenarios.html">
   <link rel="alternate" hreflang="en" href="https://htoz27.github.io/Tawassul-V2/scenarios.html">
   <link rel="alternate" hreflang="ar" href="https://htoz27.github.io/Tawassul-V2/ar/scenarios.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Tawassul">
   <meta property="og:title" content="Recorded scenarios — Tawassul">
-  <meta property="og:description" content="Replay images, receipts, and sanitised transcripts from three recorded runs.">
+  <meta property="og:description" content="Replay images, receipts, and sanitised transcripts from four recorded runs.">
   <meta property="og:url" content="https://htoz27.github.io/Tawassul-V2/scenarios.html">
   <meta property="og:image" content="https://htoz27.github.io/Tawassul-V2/assets/og.png">
-  <meta name="theme-color" content="#070b17">
+  <meta name="theme-color" content="#050510">
   <meta name="color-scheme" content="dark">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://api.github.com; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png">
@@ -41,7 +41,7 @@
         <a href="./index.html#install">Install</a>
         <a href="./index.html#releases">Releases</a>
         <div class="nav-actions">
-          <span class="pill pill--version" data-version>v0.1.7-experimental</span>
+          <span class="pill pill--version" data-version>v0.2.0-beta</span>
           <a class="btn btn--ghost btn--small" href="https://github.com/HtoZ27/Tawassul-V2">GitHub</a>
           <a href="./ar/scenarios.html" hreflang="ar" lang="ar" dir="rtl">العربية</a>
         </div>
@@ -53,12 +53,12 @@
     <section class="page-hero">
       <div class="wrap">
         <p class="eyebrow">Recorded scenarios</p>
-        <h1>Three runs you can audit.</h1>
-        <p class="lede">Each image is a replay rendered from the committed JSON, not a mockup. The prompt, the models, the token counts, and the refusal text on this page come from those files. Every run is labelled <strong>Example demo</strong> and was executed in an isolated workspace.</p>
+        <h1>Four runs you can audit.</h1>
+        <p class="lede">Each image is a replay rendered from the committed JSON, not a mockup. The prompt, the models, the token counts, and the refusal text on this page come from those files. The first three runs are labelled <strong>Example demo</strong> and were executed in an isolated workspace; the Tag-Team chain is a project run by analyst variants, whose role denies edits.</p>
         <div class="hero-pills">
-          <span class="pill">Example demo</span>
-          <span class="pill">Captured 2026-11-21</span>
-          <span class="pill">Recorded cost $0.00</span>
+          <span class="pill">Example demo · project run</span>
+          <span class="pill">Captured 2026-11-21 · 2026-12-09</span>
+          <span class="pill">Recorded cost $0.00 · $0.02</span>
           <span class="pill">English UI</span>
         </div>
       </div>
@@ -258,12 +258,86 @@
       </div>
     </section>
 
+    <section class="scenario" id="tag-team">
+      <div class="wrap">
+        <div class="scenario-head">
+          <div>
+            <p class="scenario-kicker">Scenario 04 · Tag-Team chain</p>
+            <h2>Five analysts, one chain.</h2>
+            <p class="scenario-lede">One <span class="mono">tag_team</span> request runs five derived analyst variants in sequence inside one child session. The hops work in order, not in parallel, and each receives only the previous checkpoint. Tag-Team changes the model, not the role: every hop keeps the analyst permissions, so no hop can write. The chain completed 5 of 5 hops without touching a file.</p>
+          </div>
+          <span class="pill pill--version">tag-team.json</span>
+        </div>
+
+        <div class="scenario-grid">
+          <div>
+            <figure class="figure">
+              <a href="./assets/shots/tag-team-1.webp" data-lightbox>
+                <img src="./assets/shots/tag-team-1.webp" alt="Replay of the Tag-Team chain: five analyst variants run in sequence, each with its own model and a one-line checkpoint summary." width="1200" height="750" loading="lazy">
+              </a>
+              <figcaption>Five hops rendered from the recorded JSON · 2026-12-09 · one child session</figcaption>
+            </figure>
+            <figure class="figure mt-md">
+              <a href="./assets/shots/tag-team-2.webp" data-lightbox>
+                <img src="./assets/shots/tag-team-2.webp" alt="Replay of the Tag-Team final report: TT-001 completed five of five hops, and the final analyst confirms the fail-open and names the residual risk." width="1200" height="750" loading="lazy">
+              </a>
+              <figcaption>The final report rendered from the recorded JSON · 2026-12-09 · verdict and residual risk</figcaption>
+            </figure>
+
+            <div class="reproduce">
+              <h3>Reproduce</h3>
+              <pre><code id="cmd-tag-team">/tawassul-tag-team --agents analyst-deepseek,analyst-hy4-flash-free,analyst-minimax,analyst-gemini,analyst-pickle -- Read-only review of src/core/host-floor.ts. Do not edit any file. Stage 1: analyst-deepseek identifies the highest-risk defect with the exact line and why it matters. Stage 2: analyst-hy4-flash-free proposes the smallest test that would catch it. Stage 3: analyst-minimax checks whether the test matches the code. Stage 4: analyst-gemini audits the reasoning and names any missed risk. Stage 5: analyst-pickle gives the final verdict and the residual risk. Reply in at most three sentences per stage.</code></pre>
+              <p class="small mt-sm">Run in a build session; the command composes the same request and <span class="mono">tag_team</span> starts the chain. The recorded run invoked <span class="mono">tag_team</span> directly.</p>
+              <p class="small mt-sm"><a class="transcript-link" href="./assets/shots/transcripts/tag-team.json">View the recorded transcript (JSON) →</a></p>
+            </div>
+          </div>
+
+          <div class="scenario-side">
+            <div class="card">
+              <h3>What to notice</h3>
+              <ul class="notice-list">
+                <li>One request, five derived analysts, five models, one child session. The hops run in sequence.</li>
+                <li>Hop 1 finds the fail-open in <span class="mono">src/core/host-floor.ts:27</span>; hop 2 turns it into one assertion in <span class="mono">scripts/prove-host-floor.ts</span>.</li>
+                <li>Hop 3 checks that assertion against the code; hop 4 adds two missed risks: installer split-brain and prerelease handling.</li>
+                <li>Hop 5 confirms the defect as critical and names the residual risk. No hop can edit a file: the analyst role sets <span class="mono">edit: deny</span> and a curated bash allow-list. Each hop receives only the previous checkpoint.</li>
+              </ul>
+            </div>
+            <div class="card">
+              <table class="receipts-table">
+                <caption>Receipt from tag-team.json</caption>
+                <tbody>
+                  <tr><th>Input tokens</th><td>247,264</td></tr>
+                  <tr><th>Output tokens</th><td>8,604</td></tr>
+                  <tr><th>Reasoning tokens</th><td>7,747</td></tr>
+                  <tr><th>Wall clock</th><td>12m 18s</td></tr>
+                  <tr><th>Hops</th><td>5 of 5</td></tr>
+                  <tr><th>Tool calls</th><td>23</td></tr>
+                  <tr><th>Recorded cost</th><td>$0.02</td></tr>
+                  <tr><th>Models</th><td>5</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="card">
+              <h3>The five hops</h3>
+              <ul class="notice-list mono small">
+                <li>analyst-deepseek · opencode/deepseek-v4.1-flash-free</li>
+                <li>analyst-hy4-flash-free · opencode/hy4-flash-free</li>
+                <li>analyst-minimax · nvidia/minimaxai/minimax-m3.1-flash</li>
+                <li>analyst-gemini · google/gemini-flash-lite-latest</li>
+                <li>analyst-pickle · opencode/big-pickle</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="section">
       <div class="wrap">
         <div class="notice">
           <h3>How these captures are sanitised</h3>
           <ul>
-            <li>Paths are relative to the demo workspace (<span class="mono">src/pricing.js</span>); no home directory, state path, or secret is committed.</li>
+            <li>Paths are relative to the workspace that produced them: the demo workspace for the first three runs, and this project for the Tag-Team chain. No home directory, state path, or secret is committed.</li>
             <li>Model IDs and token counts are dated capture facts. They are not a catalog and not a promise about availability.</li>
             <li>The replay images are rendered from the same JSON linked on this page, so a reader can compare the image with the receipt.</li>
             <li>If a run does not contain the event a scenario claims, the scenario is dropped rather than illustrated.</li>
@@ -304,11 +378,11 @@
           <a href="https://github.com/HtoZ27/Tawassul-V2/blob/main/README.md">README</a>
           <a href="https://github.com/HtoZ27/Tawassul-V2/blob/main/GUIDE.md">Guide</a>
           <a href="https://github.com/HtoZ27/Tawassul-V2/blob/main/WORKFLOW.md">Workflow</a>
-          <a href="https://github.com/HtoZ27/Tawassul-V2/blob/main/docs/release-notes-0.1.7.md">Release notes</a>
+          <a href="https://github.com/HtoZ27/Tawassul-V2/blob/main/docs/release-notes-0.2.0.md">Release notes</a>
         </div>
       </div>
       <div class="footer-bottom">
-        <span>© <span data-year>2026</span> Tawassul · Apache-2.0 · v0.1.7-experimental</span>
+        <span>© <span data-year>2026</span> Tawassul · Apache-2.0 · v0.2.0-beta</span>
         <span>Not affiliated with OpenCode. Maintained by HtoZ27.</span>
       </div>
     </div>

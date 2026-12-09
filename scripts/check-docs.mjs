@@ -215,6 +215,9 @@ const statusCounts = {
   skills: String(skillsManifest.skills.length),
   host: pluginPin ?? "missing",
 };
+const publicTreeOnly = PUBLIC_MANIFEST.internal.every(
+  (file) => !existsSync(resolve(repo, file)),
+);
 const currentStatusChecks = [
   ["docs/features.md", /\|\s*(\d+)\s+isolated proofs\s*\|/, [statusCounts.proofSteps], "isolated proofs"],
   ["docs/architecture.md", /(\d+)-tool surface/, [statusCounts.tools], "tool surface"],
@@ -226,6 +229,7 @@ const currentStatusChecks = [
   ["REMAINING-WORK.md", /`@opencode\/plugin` (\d+\.\d+\.\d+)/, [statusCounts.host], "host pin"],
 ];
 for (const [file, pattern, expected, label] of currentStatusChecks) {
+  if (publicTreeOnly && INTERNAL_DOCS.includes(file)) continue;
   const text = readFileSync(resolve(repo, file), "utf8");
   const match = text.match(pattern);
   if (!match) {

@@ -1,0 +1,145 @@
+{
+  "capturedAt": "2026-12-09",
+  "workspace": "project workspace (analyst variants, edit: deny)",
+  "label": "Project run",
+  "scenario": "tag-team",
+  "chain": "TT-001",
+  "childSession": "ses_da5cf7bd4ffekxcMCk9GjL8a6T",
+  "command": "tag_team start (build session, desktop sidecar)",
+  "prompt": "Read-only review of src/core/host-floor.ts. Do not edit any file. Stage 1: analyst-deepseek identifies the highest-risk defect with the exact line and why it matters. Stage 2: analyst-hy4-flash-free proposes the smallest test that would catch it. Stage 3: analyst-minimax checks whether the test matches the code. Stage 4: analyst-gemini audits the reasoning and names any missed risk. Stage 5: analyst-pickle gives the final verdict and the residual risk. Reply in at most three sentences per stage.",
+  "agents": [
+    {
+      "name": "analyst-deepseek",
+      "model": "opencode/deepseek-v4.1-flash-free",
+      "permission": "edit: deny; bash: whitelist"
+    },
+    {
+      "name": "analyst-hy4-flash-free",
+      "model": "opencode/hy4-flash-free",
+      "permission": "edit: deny; bash: whitelist"
+    },
+    {
+      "name": "analyst-minimax",
+      "model": "nvidia/minimaxai/minimax-m3.1-flash",
+      "permission": "edit: deny; bash: whitelist"
+    },
+    {
+      "name": "analyst-gemini",
+      "model": "google/gemini-flash-lite-latest",
+      "permission": "edit: deny; bash: whitelist"
+    },
+    {
+      "name": "analyst-pickle",
+      "model": "opencode/big-pickle",
+      "permission": "edit: deny; bash: whitelist"
+    }
+  ],
+  "events": [
+    {
+      "type": "hop",
+      "index": 1,
+      "agent": "analyst-deepseek",
+      "model": "opencode/deepseek-v4.1-flash-free",
+      "status": "completed",
+      "tools": [
+        "read",
+        "grep",
+        "read",
+        "read",
+        "evaluationreport",
+        "read",
+        "evaluationreport"
+      ],
+      "tokens": {
+        "input": 27946,
+        "output": 2705,
+        "reasoning": 2412
+      },
+      "text": "**Highest-risk defect:** `src/core/host-floor.ts:27` — `isBelowHostFloor` returns `false` whenever `parseHostVersion` fails, so a present-but-unparseable version is treated as meeting the 2.3.0 floor; `hostFloorProblem` at line 32 repeats the same guard, making the refusal path unreachable for malformed input. The concrete trigger is `\"2.2\"`, which the sibling parser at `src/services/free-limit.ts:171` reads as 2.2.0 (below floor) while this module reads it as unparseable and therefore acceptable. It matters because this function is the sole gate in `src/bootstrap/plugin-init.ts:490` and `src/v2/setup.ts:534`, and `setup.ts:539-541` logs only the absent-version case — so a genuinely below-floor host bypasses the check silently by reporting any malformed string.\n\nFindings recorded as `eval-ca5f9866` (1 critical, 1 major, 3 minor, 1 info)."
+    },
+    {
+      "type": "hop",
+      "index": 2,
+      "agent": "analyst-hy4-flash-free",
+      "model": "opencode/hy4-flash-free",
+      "status": "completed",
+      "tools": [
+        "evaluationreport",
+        "read",
+        "read",
+        "grep",
+        "grep",
+        "evaluationreport"
+      ],
+      "tokens": {
+        "input": 37027,
+        "output": 1442,
+        "reasoning": 1740
+      },
+      "text": "**Smallest catching test:** one assertion added to the existing `scripts/prove-host-floor.ts` near lines 56-62: `assert(hostFloorProblem(\"2.2\") !== undefined, \"a present two-part host version is refused instead of silently passing the floor\");`. It fails against the current code because `parseHostVersion(\"2.2\")` is undefined (the regex at `host-floor.ts:9` requires three numeric parts) and `hostFloorProblem` therefore returns `undefined` at line 32, while it passes under either likely fix — lenient parsing yields 2.2.0 < 2.3.0, or present-but-unparseable becomes an explicit problem — so the test does not lock in one repair. Keep line 62's `hostFloorProblem(undefined) === undefined` as the control for the legitimate absent-version skip, and note that if lenient parsing is chosen, line 47 must be updated in the same change; the failure here is established by tracing the code on disk, not by executing the proof in this read-only hop.\n\nFindings recorded as `eval-863aad30` (round 2)."
+    },
+    {
+      "type": "hop",
+      "index": 3,
+      "agent": "analyst-minimax",
+      "model": "nvidia/minimaxai/minimax-m3.1-flash",
+      "status": "completed",
+      "tools": [
+        "grep",
+        "read",
+        "grep",
+        "evaluationreport"
+      ],
+      "tokens": {
+        "input": 94358,
+        "output": 2051,
+        "reasoning": 2911
+      },
+      "text": "**The test matches the code:** `assert` exists at `scripts/prove-host-floor.ts:24`, `hostFloorProblem` is already imported at line 9, `fail()` sets `process.exitCode = 1` and throws so the `finally` block at lines 97-106 still cleans the temp dir, and adding one assertion to an existing `prove-*.ts` file cannot move the 196-step manifest because steps are files, not assertions. The assertion fails today for exactly the right reason — `parseHostVersion(\"2.2\")` misses the three-part regex at `host-floor.ts:9` and the guard at line 32 returns `undefined` — and it passes under both repair paths, with the `!== undefined` form correctly avoiding an over-specified check that the message contains \"2.3.0\". Two mismatches remain: it binds the repair to the helper, so a fix made only at `plugin-init.ts:490`/`setup.ts:534` would still fail it (the call-site variant at lines 64-77 is fix-location-agnostic but runs a full plugin init before failing on today's code, so it is better added after the fix), and it leaves the malformed-label policy open, since a repair that refuses *every* unparseable version would pass the test while rejecting `nightly` or blank labels — a regression risk that needs an explicit decision, not an accidental one.\n\nFindings recorded as `eval-cdaf1d53` (round 3)."
+    },
+    {
+      "type": "hop",
+      "index": 4,
+      "agent": "analyst-gemini",
+      "model": "google/gemini-flash-lite-latest",
+      "status": "completed",
+      "tools": [
+        "evaluationreport",
+        "read",
+        "evaluationreport"
+      ],
+      "tokens": {
+        "input": 47136,
+        "output": 1213,
+        "reasoning": 0
+      },
+      "text": "**Reasoning audit and missed risks:** The prior review correctly identified the fail-open on unparseable versions and a sound, fix-agnostic regression test. However, it missed two critical architectural risks: first, `scripts/install-global.ts` implements its own version validation checks around line 154, meaning a fix restricted entirely to `src/core/host-floor.ts` can create a split-brain where a global install behaves differently than project-local initialization; second, neither parser handles SemVer prerelease tags or metadata robustly (e.g., `-alpha` or `+build`), risking divergence if pre-release sidecars are deployed.\n\nFindings recorded as `eval-8162982a` (round 4)."
+    },
+    {
+      "type": "hop",
+      "index": 5,
+      "agent": "analyst-pickle",
+      "model": "opencode/big-pickle",
+      "status": "completed",
+      "tools": [
+        "evaluationreport",
+        "read",
+        "evaluationreport"
+      ],
+      "tokens": {
+        "input": 40797,
+        "output": 1193,
+        "reasoning": 684
+      },
+      "text": "Verdict: confirmed critical — `src/core/host-floor.ts:27,32` fails open because a present-but-unparseable version (concretely `\"2.2\"`, which `src/services/free-limit.ts:171` reads as 2.2.0) is treated as meeting the 2.3.0 floor, so both gates (`src/bootstrap/plugin-init.ts:490`, `src/v2/setup.ts:534`) can initialize a below-floor host silently. The stage-2 minimal regression (`assert(hostFloorProblem(\"2.2\") !== undefined)` in `scripts/prove-host-floor.ts`, keeping line 62’s `undefined` control) is valid, but the fix must also move lines 47/56/62, unify parsing with `free-limit.ts`, and align `scripts/install-global.ts` to prevent local/global split-brain. Residual risk: real sidecar version strings (nightly/blank/prerelease metadata) were not sampled, so the malformed-label policy (warn vs refuse) is still an explicit decision; no proofs were executed and install-global’s negotiation path was not line-reviewed end-to-end."
+    }
+  ],
+  "metrics": {
+    "inputTokens": 247264,
+    "outputTokens": 8604,
+    "reasoningTokens": 7747,
+    "cost": 0.01966927,
+    "durationMs": 738040,
+    "toolCalls": 23
+  }
+}

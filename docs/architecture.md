@@ -42,7 +42,7 @@ The v2 adapter owns everything that is specific to the host API:
   when the host reports a change;
 - it maps host events into the internal event shape;
 - it bridges a tool result back into the host's metadata and text;
-- it registers the 16 manifest skills and the single slash command;
+- it registers the 16 manifest skills and the two slash commands;
 - it installs the session bridge used by context packing;
 - it returns one dispose function that unregisters every registration.
 

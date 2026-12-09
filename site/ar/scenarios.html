@@ -5,17 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>السيناريوهات المسجّلة — إضافة تواصل</title>
-  <meta name="description" content="ثلاثة تشغيلات مسجّلة لإضافة تواصل من مساحة عمل تجريبية معزولة: توجيه إلى متخصص مشتق، وخمسة متخصصين بالتوازي، وسجلّ أهداف يرفض الإغلاق المبكر.">
+  <meta name="description" content="أربعة تشغيلات مسجّلة لإضافة تواصل: توجيه إلى متخصص مشتق، وخمسة متخصصين بالتوازي، وسجلّ أهداف يرفض الإغلاق المبكر، وسلسلة Tag-Team من خمس خطوات.">
   <link rel="canonical" href="https://htoz27.github.io/Tawassul-V2/ar/scenarios.html">
   <link rel="alternate" hreflang="ar" href="https://htoz27.github.io/Tawassul-V2/ar/scenarios.html">
   <link rel="alternate" hreflang="en" href="https://htoz27.github.io/Tawassul-V2/scenarios.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="إضافة تواصل">
   <meta property="og:title" content="السيناريوهات المسجّلة — إضافة تواصل">
-  <meta property="og:description" content="صور إعادة تشغيل وإيصالات ونصوص منقّاة من ثلاثة تشغيلات مسجّلة.">
+  <meta property="og:description" content="صور إعادة تشغيل وإيصالات ونصوص منقّاة من أربعة تشغيلات مسجّلة.">
   <meta property="og:url" content="https://htoz27.github.io/Tawassul-V2/ar/scenarios.html">
   <meta property="og:image" content="https://htoz27.github.io/Tawassul-V2/assets/og.png">
-  <meta name="theme-color" content="#070b17">
+  <meta name="theme-color" content="#050510">
   <meta name="color-scheme" content="dark">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://api.github.com; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
@@ -42,7 +42,7 @@
         <a href="./#install">التثبيت</a>
         <a href="./#releases">الإصدارات</a>
         <div class="nav-actions">
-          <span class="pill pill--version" data-version>v0.1.7-experimental</span>
+          <span class="pill pill--version" data-version>v0.2.0-beta</span>
           <a class="btn btn--ghost btn--small" href="https://github.com/HtoZ27/Tawassul-V2">GitHub</a>
           <a href="../scenarios.html" hreflang="en" lang="en">English</a>
         </div>
@@ -54,12 +54,12 @@
     <section class="page-hero">
       <div class="wrap">
         <p class="eyebrow">سيناريوهات مسجّلة</p>
-        <h1>ثلاثة تشغيلات يمكنك تدقيقها.</h1>
-        <p class="lede">كل صورة إعادة تشغيل مرسومة من JSON الملتزم، وليست تصميمًا وهميًا. الطلب والنماذج وأعداد الرموز ونص الرفض في هذه الصفحة مأخوذة من تلك الملفات. كل تشغيل موسوم <strong>Example demo</strong> ونُفّذ في مساحة عمل معزولة.</p>
+        <h1>أربعة تشغيلات يمكنك تدقيقها.</h1>
+        <p class="lede">كل صورة إعادة تشغيل مرسومة من JSON الملتزم، وليست تصميمًا وهميًا. الطلب والنماذج وأعداد الرموز ونص الرفض في هذه الصفحة مأخوذة من تلك الملفات. التشغيلات الثلاثة الأولى موسومة <strong>Example demo</strong> ونُفّذت في مساحة عمل معزولة؛ وسلسلة Tag-Team تشغيل على هذا المشروع بمتغيرات محللين يمنع دورها التعديل.</p>
         <div class="hero-pills">
-          <span class="pill">Example demo</span>
-          <span class="pill">التقاط 2026-11-21</span>
-          <span class="pill">التكلفة المسجّلة $0.00</span>
+          <span class="pill">Example demo · تشغيل مشروع</span>
+          <span class="pill">التقاط 2026-11-21 · 2026-12-09</span>
+          <span class="pill">التكلفة المسجّلة $0.00 · $0.02</span>
           <span class="pill">واجهة عربية</span>
         </div>
       </div>
@@ -259,12 +259,86 @@
       </div>
     </section>
 
+    <section class="scenario" id="tag-team">
+      <div class="wrap">
+        <div class="scenario-head">
+          <div>
+            <p class="scenario-kicker">السيناريو 04 · سلسلة Tag-Team</p>
+            <h2>خمسة محللين، سلسلة واحدة.</h2>
+            <p class="scenario-lede">طلب <span class="mono">tag_team</span> واحد يشغّل خمسة متغيرات محللين مشتقة بالتتابع داخل جلسة فرعية واحدة. تعمل الخطوات بالترتيب لا بالتوازي، وتستقبل كل خطوة نقطة التحقق السابقة فقط. Tag-Team يغيّر النموذج لا الدور: كل خطوة تحتفظ بصلاحيات المحلل، فلا تستطيع أي خطوة الكتابة. أكملت السلسلة 5 من 5 خطوات دون لمس أي ملف.</p>
+          </div>
+          <span class="pill pill--version">tag-team.json</span>
+        </div>
+
+        <div class="scenario-grid">
+          <div>
+            <figure class="figure">
+              <a href="../assets/shots/tag-team-1.webp" data-lightbox>
+                <img src="../assets/shots/tag-team-1.webp" alt="إعادة تشغيل سلسلة Tag-Team: خمسة متغيرات محللين تعمل بالتتابع، لكل منها نموذجه وملخص نقطة تحقق من سطر واحد." width="1200" height="750" loading="lazy">
+              </a>
+              <figcaption>خمس خطوات مرسومة من JSON المسجّل · 2026-12-09 · جلسة فرعية واحدة</figcaption>
+            </figure>
+            <figure class="figure mt-md">
+              <a href="../assets/shots/tag-team-2.webp" data-lightbox>
+                <img src="../assets/shots/tag-team-2.webp" alt="إعادة تشغيل التقرير النهائي لسلسلة Tag-Team: أكملت TT-001 خمسًا من خمس خطوات، ويؤكد المحلل الأخير فتح الفشل ويسمّي الخطر المتبقي." width="1200" height="750" loading="lazy">
+              </a>
+              <figcaption>التقرير النهائي مرسوم من JSON المسجّل · 2026-12-09 · الحكم والخطر المتبقي</figcaption>
+            </figure>
+
+            <div class="reproduce">
+              <h3>أعد الإنتاج</h3>
+              <pre><code id="cmd-tag-team">/tawassul-tag-team --agents analyst-deepseek,analyst-hy4-flash-free,analyst-minimax,analyst-gemini,analyst-pickle -- Read-only review of src/core/host-floor.ts. Do not edit any file. Stage 1: analyst-deepseek identifies the highest-risk defect with the exact line and why it matters. Stage 2: analyst-hy4-flash-free proposes the smallest test that would catch it. Stage 3: analyst-minimax checks whether the test matches the code. Stage 4: analyst-gemini audits the reasoning and names any missed risk. Stage 5: analyst-pickle gives the final verdict and the residual risk. Reply in at most three sentences per stage.</code></pre>
+              <p class="small mt-sm">شغّله داخل جلسة build؛ الأمر يؤلف الطلب نفسه و<span class="mono">tag_team</span> يبدأ السلسلة. التشغيل المسجّل استدعى <span class="mono">tag_team</span> مباشرة.</p>
+              <p class="small mt-sm"><a class="transcript-link" href="../assets/shots/transcripts/tag-team.json">اعرض النص المسجّل (JSON) ←</a></p>
+            </div>
+          </div>
+
+          <div class="scenario-side">
+            <div class="card">
+              <h3>ما ينبغي ملاحظته</h3>
+              <ul class="notice-list">
+                <li>طلب واحد، وخمسة محللين مشتقين، وخمسة نماذج، وجلسة فرعية واحدة. الخطوات متتابعة.</li>
+                <li>الخطوة 1 تجد فتح الفشل في <span class="mono">src/core/host-floor.ts:27</span>؛ والخطوة 2 تحوّله إلى تأكيد واحد في <span class="mono">scripts/prove-host-floor.ts</span>.</li>
+                <li>الخطوة 3 تتحقق من التأكيد مقابل الشيفرة؛ والخطوة 4 تضيف خطرين فائتين: انفصال مثبّت العموم عن المحلي، ومعالجة وسوم ما قبل الإصدار.</li>
+                <li>الخطوة 5 تؤكد الخلل حرجًا وتسمّي الخطر المتبقي. لا تستطيع أي خطوة تعديل ملف: دور المحلل يضبط <span class="mono">edit: deny</span> وقائمة باش مسموحة. وكل خطوة تستقبل نقطة التحقق السابقة فقط.</li>
+              </ul>
+            </div>
+            <div class="card">
+              <table class="receipts-table">
+                <caption>الإيصال من tag-team.json</caption>
+                <tbody>
+                  <tr><th>رموز الإدخال</th><td>247,264</td></tr>
+                  <tr><th>رموز الإخراج</th><td>8,604</td></tr>
+                  <tr><th>رموز الاستدلال</th><td>7,747</td></tr>
+                  <tr><th>الزمن الفعلي</th><td>12m 18s</td></tr>
+                  <tr><th>الخطوات</th><td>5 من 5</td></tr>
+                  <tr><th>نداءات الأدوات</th><td>23</td></tr>
+                  <tr><th>التكلفة المسجّلة</th><td>$0.02</td></tr>
+                  <tr><th>النماذج</th><td>5</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="card">
+              <h3>الخطوات الخمس</h3>
+              <ul class="notice-list mono small">
+                <li>analyst-deepseek · opencode/deepseek-v4.1-flash-free</li>
+                <li>analyst-hy4-flash-free · opencode/hy4-flash-free</li>
+                <li>analyst-minimax · nvidia/minimaxai/minimax-m3.1-flash</li>
+                <li>analyst-gemini · google/gemini-flash-lite-latest</li>
+                <li>analyst-pickle · opencode/big-pickle</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="section">
       <div class="wrap">
         <div class="notice">
           <h3>كيف تُنقّى هذه اللقطات</h3>
           <ul>
-            <li>المسارات نسبية إلى مساحة العمل التجريبية (<span class="mono">src/pricing.js</span>)؛ لا يُلتزم دليل منزلي أو مسار حالة أو سر.</li>
+            <li>المسارات نسبية إلى مساحة العمل التي أنتجتها: المساحة التجريبية للتشغيلات الثلاثة الأولى، وهذا المشروع لسلسلة Tag-Team. لا يُلتزم دليل منزلي أو مسار حالة أو سر.</li>
             <li>معرّفات النماذج وأعداد الرموز حقائق التقاط مؤرخة. ليست كتالوجًا ولا وعدًا بالتوافر.</li>
             <li>صور إعادة التشغيل مرسومة من JSON نفسه المرتبط في هذه الصفحة، ليتمكن القارئ من مقارنة الصورة بالإيصال.</li>
             <li>إذا لم يحتوي التشغيل على الحدث الذي يدّعيه السيناريو، يُحذف السيناريو بدل توضيحه.</li>
@@ -305,11 +379,11 @@
           <a href="https://github.com/HtoZ27/Tawassul-V2/blob/main/README.md">README</a>
           <a href="https://github.com/HtoZ27/Tawassul-V2/blob/main/GUIDE.md">الدليل</a>
           <a href="https://github.com/HtoZ27/Tawassul-V2/blob/main/WORKFLOW.md">سير العمل</a>
-          <a href="https://github.com/HtoZ27/Tawassul-V2/blob/main/docs/release-notes-0.1.7.md">ملاحظات الإصدار</a>
+          <a href="https://github.com/HtoZ27/Tawassul-V2/blob/main/docs/release-notes-0.2.0.md">ملاحظات الإصدار</a>
         </div>
       </div>
       <div class="footer-bottom">
-        <span>© <span data-year>2026</span> إضافة تواصل · Apache-2.0 · v0.1.7-experimental</span>
+        <span>© <span data-year>2026</span> إضافة تواصل · Apache-2.0 · v0.2.0-beta</span>
         <span>غير تابع لـ OpenCode. يصونه HtoZ27.</span>
       </div>
     </div>

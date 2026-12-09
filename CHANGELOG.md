@@ -2,8 +2,40 @@
 
 All notable changes to Tawassul are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-semantic versioning with an explicit experimental suffix while the project is
+semantic versioning with an explicit pre-release suffix while the project is
 pre-stable.
+
+## [0.2.0-beta]
+
+### Added
+
+- A Tag-Team capability row and usage section in the README, a dedicated
+  Tag-Team section on the English and Arabic demo sites, and a Beta status in
+  `docs/features.md`.
+
+### Changed
+
+- The project moves from the experimental series to beta. The package version,
+  installer banner, changelog, README, documentation index, and site now name
+  `0.2.0-beta`; the runtime behaviour and host floor are unchanged.
+- `docs/architecture.md` and `docs/README.md` now describe two slash commands,
+  not one.
+- `docs/commands.md` names Tag-Team as beta and on by default.
+- `docs/security-model.md` documents the `task_control` rescue scope and the
+  `TAWASSUL_CONSENT_GATE=auto` exception.
+
+### Fixed
+
+- `scripts/check-docs.mjs` skips internal status documents only in a prepared
+  public tree, so the release worktree check no longer fails on a missing
+  internal status document.
+- The demo site uses the neon palette across the English and Arabic pages, and
+  its version pill stays on the package version instead of the latest GitHub
+  release tag.
+- `SECURITY.md` and `SUPPORT.md` name the `0.2.x` beta line as the supported
+  series, so the published policy matches the release.
+
+[0.2.0-beta]: docs/release-notes-0.2.0.md
 
 ## [0.1.8-experimental]
 

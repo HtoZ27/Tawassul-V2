@@ -54,7 +54,7 @@ version-level differences remain. See [compatibility](compatibility.md).
 ## Does it work with other plugins?
 
 The plugin claims one workspace at a time and yields to a project-scope copy when
-a global copy loads. It registers its own tools, skills, and command, and leaves
+a global copy loads. It registers its own tools, skills, and commands, and leaves
 another plugin's surface alone.
 
 ## Does it replace the host's agents?

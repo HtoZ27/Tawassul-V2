@@ -11,8 +11,8 @@ and how it protects your work.
 | [Features](features.md) | You want the capability catalogue, with the status of every claim |
 | [Installation](installation.md) | You want the plugin running in a workspace or for a whole user |
 | [Plugins](plugins.md) | You want the package layout, discovery, or a manual host entry |
-| [Release notes](release-notes-0.1.7.md) | You want to know what this release contains and what it does not claim |
-| [Earlier release notes](release-notes-0.1.6.md) | You installed the previous release and want its notes |
+| [Release notes](release-notes-0.2.0.md) | You want to know what this release contains and what it does not claim |
+| [Earlier release notes](release-notes-0.1.8.md) | You installed the previous release and want its notes |
 | [Upgrade](upgrade.md) | You are moving an existing install to a new build |
 | [Compatibility](compatibility.md) | You need to know which host and platform are supported |
 | [Workflow](../WORKFLOW.md) | You want the working rhythm: goals, handoffs, reviews, long sessions |
@@ -21,7 +21,7 @@ and how it protects your work.
 | [Environment](environment.md) | You need an environment variable's precedence or its contract |
 | [Agents](agents.md) | You want to know who does what, and how routing works |
 | [Tools](tools.md) | You need the 45-tool surface, grouped by purpose |
-| [Commands](commands.md) | You want the slash command and the routes behind common requests |
+| [Commands](commands.md) | You want the slash commands and the routes behind common requests |
 | [Skills](skills.md) | You want the shipped procedures, or to write your own |
 | [Permissions](permissions.md) | You need the guard, consent words, or path rules |
 | [State](state.md) | You need the state topology, retention, backup, or deletion |

@@ -73,7 +73,6 @@
   const year = $("[data-year]");
   if (year) year.textContent = String(new Date().getFullYear());
 
-  const versionPill = $("[data-version]");
   const releaseList = $("[data-releases]");
   if (releaseList) {
     const cacheKey = "tawassul-releases-v1";
@@ -152,10 +151,6 @@
       releaseList.hidden = false;
       const note = $("[data-releases-note]");
       if (note) note.hidden = true;
-      if (versionPill) {
-        const first = items.find((item) => item && item.tag_name);
-        if (first) versionPill.textContent = first.tag_name;
-      }
     };
     const cached = readCache();
     if (cached) {
