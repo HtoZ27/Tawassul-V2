@@ -103,14 +103,24 @@ else
   fi
 fi
 
+BLOCKED=0
 if [ "${TAWASSUL_SMOKE_SKIP_BUILD:-0}" != "1" ]; then
-  (cd "$REPO" && npm run build >/dev/null 2>&1) || { echo "release-smoke: build failed." >&2; exit 3; }
+  BUILD_OUT="$(cd "$REPO" && npm run build 2>&1)" || { echo "release-smoke: build failed." >&2; exit 3; }
+  case "$BUILD_OUT" in
+    *"Plugin entry not synced:"*) BLOCKED=1 ;;
+  esac
 fi
 ENTRY="$REPO/.opencode/plugins/tawassul.js"
-[ -f "$ENTRY" ] || { echo "release-smoke: built entry missing at $ENTRY." >&2; exit 3; }
-if ! cmp -s "$ENTRY" "$REPO/dist/index.js"; then
-  echo "release-smoke: the live entry differs from dist/index.js (or one is unreadable, or cmp is missing)." >&2
-  exit 3
+[ -f "$REPO/dist/index.js" ] || { echo "release-smoke: built bundle missing at $REPO/dist/index.js." >&2; exit 3; }
+if [ "$BLOCKED" = "1" ]; then
+  echo "release-smoke: a Tag-Team chain blocked the live entry sync; booting dist/index.js" >&2
+  ENTRY="$REPO/dist/index.js"
+else
+  [ -f "$ENTRY" ] || { echo "release-smoke: built entry missing at $ENTRY." >&2; exit 3; }
+  if ! cmp -s "$ENTRY" "$REPO/dist/index.js"; then
+    echo "release-smoke: the live entry differs from dist/index.js (or one is unreadable, or cmp is missing)." >&2
+    exit 3
+  fi
 fi
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/tawassul-release-smoke-XXXXXX")"

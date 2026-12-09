@@ -1,5 +1,5 @@
 import * as nodeFs from "node:fs";
-import { dirname, basename } from "node:path";
+import { dirname, basename, join } from "node:path";
 
 export type LiveEntryFs = {
   readFileSync: typeof nodeFs.readFileSync;
@@ -63,6 +63,36 @@ export function readTagTeamActivity(markerPath: string): string[] {
   if (pid !== null && !pidAlive(pid)) return [];
   if (!Array.isArray(body.chains)) return [];
   return body.chains.filter((chain): chain is string => typeof chain === "string" && chain.length > 0);
+}
+
+export type TagTeamMarkerSources = {
+  dataRoot?: string | null;
+  activityOverride?: string | null;
+  logOverride?: string | null;
+};
+
+export function resolveTagTeamActivityMarkers(sources: TagTeamMarkerSources): string[] {
+  const markers: string[] = [];
+  const candidates = [
+    sources.dataRoot ? join(sources.dataRoot, "tawassul", "tag-team-active.json") : "",
+    sources.activityOverride ?? "",
+    sources.logOverride ? join(dirname(sources.logOverride), "tag-team-active.json") : "",
+  ];
+  for (const candidate of candidates) {
+    const marker = candidate.trim();
+    if (marker && !markers.includes(marker)) markers.push(marker);
+  }
+  return markers;
+}
+
+export function readTagTeamActivityFrom(markers: readonly string[]): string[] {
+  const chains: string[] = [];
+  for (const marker of markers) {
+    for (const chain of readTagTeamActivity(marker)) {
+      if (!chains.includes(chain)) chains.push(chain);
+    }
+  }
+  return chains;
 }
 
 export function syncLiveEntry(

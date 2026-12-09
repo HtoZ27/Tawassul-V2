@@ -4,6 +4,7 @@ import {
   fstatSync,
   fsyncSync as realFsync,
   lstatSync,
+  mkdirSync,
   mkdtempSync,
   openSync,
   readFileSync,
@@ -18,7 +19,12 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { readTagTeamActivity, syncLiveEntry } from "./live-entry-sync.ts";
+import {
+  readTagTeamActivity,
+  readTagTeamActivityFrom,
+  resolveTagTeamActivityMarkers,
+  syncLiveEntry,
+} from "./live-entry-sync.ts";
 
 function fail(message: string): never {
   console.error(`PROOF FAIL: ${message}`);
@@ -219,17 +225,64 @@ try {
   writeFileSync(marker, "{not json");
   equal(readTagTeamActivity(marker).length, 0, "a malformed activity marker is ignored");
 
+  const unionRoot = mkdtempSync(join(work, "union-"));
+  const canonicalMarker = join(unionRoot, "tawassul", "tag-team-active.json");
+  mkdirSync(dirname(canonicalMarker), { recursive: true });
+  writeFileSync(canonicalMarker, JSON.stringify({ pid: process.pid, chains: ["TT-UNION"] }));
+  const overrideMarker = join(unionRoot, "proof-override.json");
+  const logMarker = join(unionRoot, "logs", "tag-team-active.json");
+  const markers = resolveTagTeamActivityMarkers({
+    dataRoot: unionRoot,
+    activityOverride: overrideMarker,
+    logOverride: join(unionRoot, "logs", "step.log"),
+  });
+  equal(markers[0], canonicalMarker, "the data-root marker is always resolved first");
+  assert(markers.includes(overrideMarker), "a temporary override stays in the marker set");
+  assert(markers.includes(logMarker), "the log-derived marker joins the marker set");
+  equal(
+    readTagTeamActivityFrom(markers).join(","),
+    "TT-UNION",
+    "a live canonical marker blocks despite a dead temporary override",
+  );
+  equal(
+    resolveTagTeamActivityMarkers({ dataRoot: unionRoot, activityOverride: canonicalMarker }).length,
+    1,
+    "duplicate marker sources collapse to one marker",
+  );
+  writeFileSync(canonicalMarker, JSON.stringify({ pid: 999_999_999, chains: ["TT-DEAD"] }));
+  equal(
+    readTagTeamActivityFrom(resolveTagTeamActivityMarkers({ dataRoot: unionRoot })).length,
+    0,
+    "a dead canonical pid does not block",
+  );
+  writeFileSync(canonicalMarker, "{broken");
+  equal(
+    readTagTeamActivityFrom(resolveTagTeamActivityMarkers({ dataRoot: unionRoot })).length,
+    0,
+    "a malformed canonical marker does not block",
+  );
+  equal(
+    resolveTagTeamActivityMarkers({ dataRoot: "", activityOverride: "", logOverride: "" }).length,
+    0,
+    "no marker source resolves no marker",
+  );
+
   equal(tempsIn(work).length, 0, "the sync leaves no temp residue in the work root");
   equal(tempsIn(linkRoot).length, 0, "the sync leaves no temp residue beside a link target");
   equal(tempsIn(failingRoot).length, 0, "the sync leaves no temp residue after a failure");
 
   const build = readFileSync(join(repo, "build-v2.mjs"), "utf8");
   assert(build.includes("syncLiveEntry("), "the build calls syncLiveEntry for the live entry");
-  assert(build.includes("readTagTeamActivity("), "the build reads the chain activity marker");
+  assert(build.includes("resolveTagTeamActivityMarkers("), "the build unions the canonical and temporary markers");
+  assert(build.includes("readTagTeamActivityFrom("), "the build reads every resolved marker");
+  assert(build.includes("v2DataRoot()"), "the build anchors the canonical marker at the data root");
   assert(build.includes("blockedBy:"), "the build blocks the live entry while a chain is active");
   const smoke = readFileSync(join(repo, "scripts", "release-smoke.sh"), "utf8");
   const comparator = 'if ! cmp -s "$ENTRY" "$REPO/dist/index.js"; then';
+  assert(smoke.includes('"Plugin entry not synced:"'), "release smoke detects a chain-blocked build");
+  assert(smoke.includes('ENTRY="$REPO/dist/index.js"'), "release smoke boots the fresh bundle when the entry is blocked");
   assert(smoke.includes(comparator), "release smoke pins the comparator line");
+  assert(smoke.indexOf("BLOCKED=1") < smoke.indexOf(comparator), "release smoke arms the blocked branch before comparing");
   const beforeCopy = smoke.indexOf(comparator) < smoke.indexOf('cp "$ENTRY"');
   assert(beforeCopy, "release smoke compares the live entry before it copies it");
 

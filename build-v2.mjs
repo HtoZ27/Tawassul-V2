@@ -4,7 +4,7 @@ import { rmSync, existsSync, readdirSync, readFileSync, writeFileSync, mkdirSync
 import { dirname, delimiter, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { sourceDigest } from "./scripts/source-digest.ts";
-import { readTagTeamActivity, syncLiveEntry } from "./scripts/live-entry-sync.ts";
+import { readTagTeamActivityFrom, resolveTagTeamActivityMarkers, syncLiveEntry } from "./scripts/live-entry-sync.ts";
 import { v2DataRoot } from "./src/utils/state-paths.ts";
 
 const outdir = "./dist";
@@ -132,17 +132,13 @@ console.log(`Embedded content SHA: ${contentSha.slice(0, 12)}`);
 const pluginDir = join(".opencode", "plugins");
 mkdirSync(pluginDir, { recursive: true });
 const liveEntry = join(pluginDir, "tawassul.js");
-const activityOverride = process.env.TAWASSUL_TAG_TEAM_ACTIVE_FILE?.trim();
-const logOverride = process.env.TAWASSUL_LOG_FILE?.trim();
 const dataRoot = v2DataRoot();
-const activityMarker =
-  activityOverride ||
-  (logOverride
-    ? join(dirname(logOverride), "tag-team-active.json")
-    : dataRoot
-      ? join(dataRoot, "tawassul", "tag-team-active.json")
-      : "");
-const activeChains = readTagTeamActivity(activityMarker);
+const activityMarkers = resolveTagTeamActivityMarkers({
+  dataRoot,
+  activityOverride: process.env.TAWASSUL_TAG_TEAM_ACTIVE_FILE,
+  logOverride: process.env.TAWASSUL_LOG_FILE,
+});
+const activeChains = readTagTeamActivityFrom(activityMarkers);
 const liveSync = syncLiveEntry(join(outdir, "index.js"), liveEntry, {
   blockedBy:
     activeChains.length > 0

@@ -1,6 +1,6 @@
 import "./proof-log-isolate.ts";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { sourceDigest } from "./source-digest.ts";
@@ -26,11 +26,16 @@ function readContentSha(text: string): string | undefined {
 }
 
 async function main(): Promise<void> {
+  const target = join(REPO, ".opencode", "plugins", "tawassul.js");
+  const before = existsSync(target)
+    ? { mtimeMs: statSync(target).mtimeMs, digest: readContentSha(readFileSync(target, "utf8")) }
+    : null;
   const build = spawnSync("npm", ["run", "build"], { cwd: REPO, encoding: "utf-8", timeout: 300_000 });
   if (build.status !== 0) {
     fail(`npm run build failed: ${build.stderr?.slice(-500) ?? ""}`);
   }
   assert(build.status === 0, "the bundle builds successfully");
+  const blocked = `${build.stdout ?? ""}${build.stderr ?? ""}`.includes("Plugin entry not synced:");
 
   const digest = sourceDigest();
   assert(/^[0-9a-f]{64}$/.test(digest), "the source digest is a 64-character content hash");
@@ -45,10 +50,24 @@ async function main(): Promise<void> {
   const indexDigest = readContentSha(readFileSync(indexPath, "utf8"));
   assert(indexDigest === digest, "dist/index.js carries the current content digest");
 
-  const target = join(REPO, ".opencode", "plugins", "tawassul.js");
-  assert(existsSync(target), "the project bundle is written");
-  const projectDigest = readContentSha(readFileSync(target, "utf8"));
-  assert(projectDigest === digest, "the project bundle carries the current content digest");
+  if (blocked) {
+    assert(
+      existsSync(target) === (before !== null),
+      "a chain-blocked build leaves the live entry presence unchanged",
+    );
+    if (before) {
+      assert(statSync(target).mtimeMs === before.mtimeMs, "a chain-blocked build leaves the live entry untouched");
+      assert(
+        readContentSha(readFileSync(target, "utf8")) === before.digest,
+        "a chain-blocked build keeps the live entry digest",
+      );
+    }
+    console.log("skip: a Tag-Team chain blocked the live entry sync");
+  } else {
+    assert(existsSync(target), "the project bundle is written");
+    const projectDigest = readContentSha(readFileSync(target, "utf8"));
+    assert(projectDigest === digest, "the project bundle carries the current content digest");
+  }
 
   const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: REPO, encoding: "utf-8", timeout: 10_000 });
   const headSha = head.status === 0 ? (head.stdout ?? "").trim() : "";

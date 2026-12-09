@@ -45,6 +45,10 @@ npm run build
 | `.opencode/tawassul-runtime/wasm/` | Four wasm files (one runtime, three grammars) for the AST tools |
 | `.opencode/tawassul-runtime/db/` | Database scripts (POSIX only) |
 
+While a Tag-Team chain is live, the build prints `Plugin entry not synced` and
+leaves `.opencode/plugins/tawassul.js` untouched, because rewriting it would
+restart the running chain.
+
 The host discovers `.opencode/plugins/tawassul.js` on its own. Do not edit
 `opencode.json` to register it.
 

@@ -168,6 +168,17 @@ those files.
 The build is deterministic for a fixed commit: the same tree produces the same
 bytes, which is what makes the hash in the marker meaningful.
 
+The build re-syncs `.opencode/plugins/tawassul.js` from `dist/index.js` unless a
+Tag-Team chain is live. Liveness is read from the canonical marker at
+`<data-root>/tawassul/tag-team-active.json` (`$XDG_DATA_HOME/tawassul-v2` or
+`~/.local/share/tawassul-v2`) and from any marker named by
+`TAWASSUL_TAG_TEAM_ACTIVE_FILE` or placed beside `TAWASSUL_LOG_FILE`. Every
+candidate is unioned, a marker whose recorded pid is gone is ignored, and the
+build prints `Plugin entry not synced: ...` then leaves the live entry
+byte-identical. The freshness proof and the release smoke treat that line as a
+blocked run and boot the fresh `dist/index.js` instead of failing on a stale
+entry.
+
 ## Verification surface
 
 The proof scripts are the test surface of this tree; there is no `tests/`
