@@ -14,7 +14,7 @@ This document defines the governance model for **Tawassul-V2**, a multi-agent te
 
 ### Contributors
 * **Definition:** Anyone who contributes to Tawassul-V2 through code, documentation, bug reports, proof suites, or community support.
-* **Responsibilities:** Contributors must follow the repository standards outlined in `CONTRIBUTING.md` and `CODE_OF_CONDUCT.md`, together with the mandatory development rules this repository enforces.
+* **Responsibilities:** Contributors must follow the repository standards outlined in `CONTRIBUTING.md` and `CODE_OF_CONDUCT.md`.
 
 ---
 
