@@ -49,7 +49,7 @@ const CLOSURES: Closure[] = [
     proof: "scripts/check-sdk-pins.ts",
     markers: [
       ["scripts/doctor-v2.sh", "global config pins the v1 plugin SDK"],
-      ["scripts/check-sdk-pins.ts", "the root lockfile pins the declared SDK"],
+      ["scripts/check-sdk-pins.ts", "the root lockfile satisfies the declared SDK range"],
     ],
   },
   {
@@ -80,8 +80,8 @@ const CLOSURES: Closure[] = [
     id: "E-09",
     proof: "scripts/check-sdk-pins.ts",
     markers: [
-      ["scripts/check-sdk-pins.ts", "the .opencode lockfile pins the declared SDK"],
-      ["docs/installation.md", "\"@opencode/plugin\":\"^2.4.6\""],
+      ["scripts/check-sdk-pins.ts", "the .opencode lockfile satisfies the declared SDK range"],
+      ["docs/installation.md", "\"@opencode/plugin\":\"^2.5.0\""],
     ],
   },
 ];

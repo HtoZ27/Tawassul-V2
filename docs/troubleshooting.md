@@ -88,8 +88,9 @@ state directory together.
 
 **Cause:** the host is newer than the audited pin.
 
-**Fix:** none. It is a warning, not a failure. Re-audit with
-`npm run check:upstream` when you want the pin to move.
+**Fix:** none. It is a warning, not a failure, and it never blocks the host.
+The build dependency follows its declared range; re-audit with
+`npm run check:upstream` when you want the registry baseline to move.
 
 ## The key directory is under `/mnt/`
 

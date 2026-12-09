@@ -16,7 +16,7 @@ Global scope is an explicit, reversible operation with its own verification pass
 
 | Requirement | Version | Notes |
 | --- | --- | --- |
-| OpenCode host | `>=2.3.0` | Floor `2.3.0`; audited and built against `2.4.6`; newer hosts are probed at init |
+| OpenCode host | `>=2.3.0` | Floor `2.3.0`; audited at `2.4.6`; built against `2.5.0`; newer hosts are probed at init |
 | Node.js | `26.13.0` | Pinned in `.nvmrc`; used for development and for the build |
 | Bun | `1.3.x` | Runs the build and the installer scripts |
 | Disk | under 10 MB | Bundle, wasm files, and the runtime directory |
@@ -57,7 +57,7 @@ the workspace:
 
 ```bash
 mkdir -p .opencode
-printf '{"type":"module","dependencies":{"@opencode/plugin":"^2.4.6"}}\n' > .opencode/package.json
+printf '{"type":"module","dependencies":{"@opencode/plugin":"^2.5.0"}}\n' > .opencode/package.json
 bun install --cwd .opencode
 ```
 
@@ -377,7 +377,7 @@ a hand-made install must create it too, or the host refuses to start with
 | --- | --- | --- |
 | `not installed: …` on `--verify` | Nothing installed for that user | Run the installer |
 | `bundle hash mismatch` | The file was edited after install | Reinstall |
-| `host v… is newer than the audited …` | The host is newer than the audited pin | Expected warning; reinstall after auditing |
+| `host v… is newer than the audited …` | The host is newer than the audited pin | Expected warning; the host still runs |
 | `cannot create the runtime layout` | A plain file occupies the runtime path | Remove it or set `TAWASSUL_GLOBAL_DIR` |
 | Host reports `Location plugins did not finish activating` | The plugins directory is missing | Create it and restart the host |
 | `EPERM: operation not permitted, fsync` on Windows | A pre-release build fsynced a read-only handle | Upgrade; fixed in the current bundle |

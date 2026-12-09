@@ -36,9 +36,10 @@ encryption if the state must be confidential at rest.
 
 ## Which host versions are supported?
 
-The floor is `2.3.0`; the audited host is `2.4.6`. The installer refuses an
-older host, and the plugin refuses one that reports an older version at init. A
-newer host runs behind a capability probe at init; a newer major runs in
+The floor is `2.3.0`; the audited baseline is `2.4.6` and the build dependency
+is `2.5.0`. The installer refuses an older host, and the plugin refuses one
+that reports an older version at init. A newer host runs behind a capability
+probe at init and only warns above the audited baseline; a newer major runs in
 untested mode. See [compatibility](compatibility.md).
 
 ## Does it work on Windows?

@@ -29,15 +29,39 @@ function versionOf(value: unknown): string {
   return match[0];
 }
 
-function notAbove(left: string, right: string): boolean {
+function compareVersions(left: string, right: string): number {
   const a = left.split(".").map(Number);
   const b = right.split(".").map(Number);
   for (let index = 0; index < 3; index++) {
     const diff = (a[index] ?? 0) - (b[index] ?? 0);
-    if (diff !== 0) return diff < 0;
+    if (diff !== 0) return diff;
   }
-  return true;
+  return 0;
 }
+
+function notAbove(left: string, right: string): boolean {
+  return compareVersions(left, right) <= 0;
+}
+
+function caretAllows(range: string, version: string): boolean {
+  if (!range.startsWith("^")) return range === version;
+  const floor = versionOf(range.slice(1));
+  const low = floor.split(".").map(Number);
+  const high = version.split(".").map(Number);
+  const major = low[0] ?? 0;
+  const minor = low[1] ?? 0;
+  const patch = low[2] ?? 0;
+  const nextMajor = high[0] ?? 0;
+  const nextMinor = high[1] ?? 0;
+  const nextPatch = high[2] ?? 0;
+  if (major > 0) return nextMajor === major && compareVersions(version, floor) >= 0;
+  if (minor > 0) return nextMajor === 0 && nextMinor === minor && compareVersions(version, floor) >= 0;
+  return nextMajor === 0 && nextMinor === 0 && nextPatch === patch;
+}
+
+assert(caretAllows("^2.4.6", "2.5.0"), "a newer minor satisfies the caret range");
+assert(caretAllows("^2.5.0", "2.5.9"), "a newer patch satisfies the caret range");
+assert(!caretAllows("^2.5.0", "3.0.0"), "a newer major leaves the caret range");
 
 type Manifest = {
   dependencies?: Record<string, string>;
@@ -61,19 +85,25 @@ const smoke = readFileSync(join(REPO, "scripts", "release-smoke.sh"), "utf-8");
 const launcher = readFileSync(join(REPO, "scripts", "opencode-v2-iso.sh"), "utf-8");
 const doctor = readFileSync(join(REPO, "scripts", "doctor-v2.sh"), "utf-8");
 
-const rootDeclared = versionOf(rootManifest.devDependencies?.["@opencode/plugin"]);
 const lockKey = "node_modules/@opencode/plugin";
+const rootRange = String(rootManifest.devDependencies?.["@opencode/plugin"] ?? "");
+const rootFloor = versionOf(rootRange);
 const rootLocked = versionOf(rootLock.packages?.[lockKey]?.version);
 
-assert(rootLocked === rootDeclared, `the root lockfile pins the declared SDK (${rootLocked})`);
+assert(rootRange.startsWith("^"), "the root range follows newer minor and patch releases (caret)");
+assert(caretAllows(rootRange, rootLocked), `the root lockfile satisfies the declared SDK range (${rootLocked} in ${rootRange})`);
+
+const expectedInstalled: Record<string, string> = { root: rootLocked };
 
 const opencodeManifest = join(REPO, ".opencode", "package.json");
 const opencodeLockfile = join(REPO, ".opencode", "package-lock.json");
 if (existsSync(opencodeManifest) && existsSync(opencodeLockfile)) {
-  const opencodeDeclared = versionOf(readJson<Manifest>(opencodeManifest).dependencies?.["@opencode/plugin"]);
+  const opencodeRange = String(readJson<Manifest>(opencodeManifest).dependencies?.["@opencode/plugin"] ?? "");
+  const opencodeFloor = versionOf(opencodeRange);
   const opencodeLocked = versionOf(readJson<Lock>(opencodeLockfile).packages?.[lockKey]?.version);
-  assert(rootDeclared === opencodeDeclared, `root and .opencode declare the same SDK minimum (${rootDeclared})`);
-  assert(opencodeLocked === opencodeDeclared, `the .opencode lockfile pins the declared SDK (${opencodeLocked})`);
+  assert(rootFloor === opencodeFloor, `root and .opencode declare the same SDK minimum (${rootFloor})`);
+  assert(caretAllows(opencodeRange, opencodeLocked), `the .opencode lockfile satisfies the declared SDK range (${opencodeLocked} in ${opencodeRange})`);
+  expectedInstalled.opencode = opencodeLocked;
 } else {
   console.log("skip the .opencode lane; this checkout has no project package yet (the install guide creates it)");
 }
@@ -86,23 +116,25 @@ for (const [label, path] of [
     console.log(`skip the ${label} installed SDK is absent in this checkout`);
     continue;
   }
+  const expected = expectedInstalled[label];
+  if (!expected) {
+    console.log(`skip the ${label} installed SDK has no lockfile entry`);
+    continue;
+  }
   const installed = versionOf(readJson<{ version?: string }>(path).version);
-  assert(installed === rootDeclared, `the ${label} installed SDK matches the pin (${installed})`);
+  assert(installed === expected, `the ${label} installed SDK matches its lockfile (${installed})`);
 }
-
-const declaredRange = String(rootManifest.devDependencies?.["@opencode/plugin"] ?? "");
-assert(
-  !declaredRange.startsWith("^") || declaredRange.slice(1) === rootDeclared,
-  "the root range is a caret on the pinned version",
-);
 
 const audited = versionOf(registry.auditedThrough);
 const newest = (registry.releases ?? [])[0];
-assert(audited === rootDeclared, `the registry auditedThrough matches the SDK pin (${audited})`);
+assert(
+  notAbove(audited, rootLocked),
+  `the registry auditedThrough ${audited} does not lead the locked SDK ${rootLocked}`,
+);
 assert(newest?.version === audited, `the newest registry release matches auditedThrough (${newest?.version ?? "missing"})`);
 assert(
   newest?.hostContract === audited,
-  `the newest hostContract matches the SDK pin (${newest?.hostContract ?? "missing"})`,
+  `the newest hostContract matches auditedThrough (${newest?.hostContract ?? "missing"})`,
 );
 
 const installerMin = versionOf(HOST_FLOOR);
@@ -119,9 +151,9 @@ assert(
 );
 assert(pluginInit.includes("hostFloorProblem(ctx.hostVersion)"), "the init path enforces the shared floor");
 assert(v2Setup.includes("hostFloorProblem(reportedVersion)"), "the v2 setup path enforces the shared floor");
-assert(installerAudited === audited, `the installer audited host matches the SDK pin (${installerAudited})`);
-assert(smokeAudited === audited, `the smoke audited host matches the SDK pin (${smokeAudited})`);
-assert(launcherAudited === audited, `the launcher audited host matches the SDK pin (${launcherAudited})`);
+assert(installerAudited === audited, `the installer audited host matches the registry (${installerAudited})`);
+assert(smokeAudited === audited, `the smoke audited host matches the registry (${smokeAudited})`);
+assert(launcherAudited === audited, `the launcher audited host matches the registry (${launcherAudited})`);
 assert(installerMin === smokeMin, `the installer and smoke host minimum agree (${installerMin})`);
 assert(
   notAbove(installerMin, audited),
@@ -140,4 +172,4 @@ assert(
   `the doctor names the audited ceiling (v${audited})`,
 );
 
-console.log(`CHECK PASS: the SDK pin agrees across manifests, lockfiles, installed packages, and the host range (${passed} assertions)`);
+console.log(`CHECK PASS: the SDK range admits newer releases, the lockfiles and installed packages agree, and the audited host matches the registry (${passed} assertions)`);

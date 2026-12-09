@@ -38,7 +38,7 @@ The sixteen steps, in order:
 | `config` | A generated host configuration that drifted |
 | `schema` | A generated JSON schema that drifted from the config type |
 | `facts` | A fact table or version pin that no longer matches |
-| `sdk-pins` | A dependency pin outside the audited range |
+| `sdk-pins` | A lockfile or installed SDK outside the declared caret range, or an audited host ahead of the locked SDK |
 | `upstream-registry` | A host registry change the plugin has not accounted for |
 | `shared-parity` | Two copies of a shared contract that disagree |
 | `release` | A version, changelog, notes, installer, proof count, or action pin that disagrees with the release |

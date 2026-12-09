@@ -2,7 +2,7 @@
 
 Status: 2026-11-30 · endpoint `e97dd20` · `npm run verify` green (fast 16/16, 199 proof files,
 196 proofs-stage steps, 6 smoke steps). Dependency rows refreshed 2026-12-08
-(`@opencode/plugin` 2.4.6); open work is tracked in the audit remediation register.
+(`@opencode/plugin` 2.5.0); open work is tracked in the audit remediation register.
 
 Purpose: one list of every open or partially closed item in `SCRIPT-PARITY.md`,
 `VERIFICATION-20261026.md`, `ISSUES.md`, `SHARED.md`, `PLAN-DB-INSTALL.md`,

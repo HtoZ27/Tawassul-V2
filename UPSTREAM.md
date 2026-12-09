@@ -1,6 +1,6 @@
 # Upstream Watch — OpenCode Compatibility
 
-Status: 2026-12-08 · audited through v2.4.6 · built host contract 2.4.6
+Status: 2026-12-09 · audited through v2.4.6 · build dependency 2.5.0
 
 Purpose: one standing section that answers, for every OpenCode release, four
 questions — what changed, does it touch Tawassul, what did we do about it, and
@@ -71,9 +71,11 @@ an exact pin:
 
 `auditedThrough` is the newest *assessed* release, not the installed one, so a
 patch release on a user machine never turns into a hard failure. The build
-dependency uses a caret range (`^2.4.6`), never an exact pin; the lockfile
-supplies reproducibility and `check-sdk-pins` keeps the range, the lock, the
-installed package, and the audited ceiling in agreement.
+dependency uses a caret range (`^2.5.0`), never an exact pin; the lockfile
+supplies reproducibility and `check-sdk-pins` requires the lock and the
+installed package to satisfy the range, while the audited baseline may lag the
+locked SDK. A newer 2.x release therefore builds and tests without a pin or
+registry change.
 
 Never: auto-bump dependencies, auto-edit a permission entry, or adopt an
 experimental API without a proof. The owner's bash-permission rule applies to

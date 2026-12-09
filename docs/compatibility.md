@@ -12,15 +12,17 @@ gate; a row marked pending has no receipt yet and is not a support claim.
 | `2.2.1 – 2.2.7` | Retired | Assessed before revision 19 of the dispatch plan; accepted only while the floor was 2.2.1, refused now |
 | `2.3.0` | Supported, floor | The minimum accepted host; background-subagent terminals are fixed (`E-57`) |
 | `2.3.x` above `2.3.0` | Supported, unaudited patch level | The 2.3.x line is floor-supported; only 2.4.0–2.4.6 is audited. The generated `browser` key was not exercised on 2.3.x |
-| `2.4.0 – 2.4.6` | Supported, audited | The audited ceiling and the built dependency; the browser permission, `part_rows` opt-out, codemode/video idle kinds, and the 2.4.2–2.4.6 host fixes are handled |
-| `2.4.x` above the audited build | Supported, unaudited patch level | Capability probe at init; installer advises `check:upstream` |
+| `2.4.0 – 2.4.6` | Supported, audited | The audited baseline; the browser permission, `part_rows` opt-out, codemode/video idle kinds, and the 2.4.2–2.4.6 host fixes are handled |
+| `2.5.0` | Supported, built dependency | The 2.5.0 plugin package is byte-identical to 2.4.6 outside its manifest; the range follows newer 2.x releases |
+| `2.5.x` and newer `2.x` | Supported, unaudited | The caret range admits them; CI typechecks the installed release and the capability probe runs at init |
 | Newer major (`3.x` and above) | Untested | Accepted in untested mode with a warning; the plugin probes host capabilities at init and reports any missing domain |
 
-The plugin API dependency is `@opencode/plugin ^2.4.6`. The installer refuses a
-host below `2.3.0` and warns when the host is newer than the audited `2.4.6`.
-The plugin refuses a host that reports a version below `2.3.0` at init; when the
-host reports no version, that check is skipped and the capability probe still
-runs.
+The plugin API dependency is `@opencode/plugin ^2.5.0`; the caret range admits
+newer 2.x releases without a pin change. The installer refuses a host below
+`2.3.0` and warns when the host is newer than the audited `2.4.6`; the warning
+never blocks the host. The plugin refuses only a host that reports a version
+below `2.3.0` at init; when the host reports no version, that check is skipped
+and the capability probe still runs.
 
 ## Platforms
 

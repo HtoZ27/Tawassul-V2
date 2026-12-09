@@ -339,9 +339,10 @@ More in [docs/skills.md](docs/skills.md).
 | Windows x64 | Supported (native receipt); bundle and wasm only, no database lane |
 | WSL2 | Experimental |
 
-The host floor is `2.3.0`; the audited host is `2.4.6`. The installer
-refuses an older host, and the plugin refuses one that reports an older version
-at init. Newer hosts run behind a capability probe. Full detail, including
+The host floor is `2.3.0`; the audited baseline is `2.4.6` and the build
+dependency is `2.5.0`. The installer refuses an older host, and the plugin
+refuses one that reports an older version at init. Newer hosts run behind a
+capability probe and only warn above the audited baseline. Full detail, including
 the evidence level of every row, is in
 [docs/compatibility.md](docs/compatibility.md).
 

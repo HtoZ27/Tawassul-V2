@@ -124,8 +124,8 @@ assert(
 );
 assert(registry.auditedThrough === registry.releases[0]?.version, "auditedThrough is the newest release");
 assert(
-  registry.releases[0]?.hostContract === installed.version,
-  `the audited release records the built host contract (${installed.version ?? "unknown"})`,
+  compareVersions(registry.releases[0]?.hostContract ?? "0.0.0", installed.version ?? "0.0.0") <= 0,
+  `the audited host contract does not lead the installed SDK (${installed.version ?? "unknown"})`,
 );
 assert(
   registry.releases[0]?.hostContract === registry.auditedThrough,
