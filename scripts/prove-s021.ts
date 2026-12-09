@@ -50,6 +50,28 @@ refund("__s21x", "sess-b");
 assert(remaining("__s21x", "sess-b") === 2, "budget refund scoped");
 resetBudgets();
 
+setBudget("__s21y", 1);
+assert(consume("__s21y", "sess-c") === true, "report exemption base consume");
+assert(consume("__s21y", "sess-c") === false, "report exemption base exhausted");
+assert(consume("__s21y", "sess-c", "evaluationreport") === true, "evaluationreport bypasses an exhausted budget");
+assert(consume("__s21y", "sess-c", "EvaluationReport") === true, "the exemption normalizes the tool name");
+assert(consume("__s21y", "sess-c", "report") === true, "report bypasses an exhausted budget");
+assert(consume("__s21y", "sess-c", "bash") === false, "other tools stay bounded");
+assert(remaining("__s21y", "sess-c") === 0, "exempt tools do not consume the budget");
+refund("__s21y", "sess-c", "evaluationreport");
+assert(remaining("__s21y", "sess-c") === 0, "refunding an exempt tool is a no-op");
+resetBudgets();
+
+const toolExecuteSource = readFileSync(new URL("../src/hooks/tool-execute.ts", import.meta.url), "utf8");
+assert(
+  toolExecuteSource.includes("consume(agentKey, input.sessionID, input.tool)"),
+  "the before hook passes the tool to the budget",
+);
+assert(
+  toolExecuteSource.includes("refund(normalizedAgent, input.sessionID, input.tool)"),
+  "the after hook passes the tool to the refund",
+);
+
 assert(UNATTRIBUTED_MODEL_ID === "unattributed", "unattributed id");
 const unatt = DEFAULT_PRICING_MODELS.find((m) => m.id === UNATTRIBUTED_MODEL_ID);
 assert(unatt !== undefined && unatt.inputCostPer1MTokens === 0 && unatt.outputCostPer1MTokens === 0, "unattributed priced zero");

@@ -285,7 +285,7 @@ export function createToolExecuteBeforeHook(ctx: ToolExecuteBeforeContext) {
       if (normalizedAgent) {
         const agentKey = normalizeName(normalizedAgent);
         try {
-          if (!consume(agentKey, input.sessionID)) {
+          if (!consume(agentKey, input.sessionID, input.tool)) {
             blockTool(t("budgetExhausted", { agent: normalizedAgent }));
           }
         } catch (consumeErr) {
@@ -298,7 +298,7 @@ export function createToolExecuteBeforeHook(ctx: ToolExecuteBeforeContext) {
         } catch (hbErr) {
           logger.warn("[tawassul] heartbeat start error, refunding budget:", hbErr);
           try {
-            refund(agentKey, input.sessionID);
+            refund(agentKey, input.sessionID, input.tool);
           } catch {
 
           }
@@ -661,7 +661,7 @@ export function createToolExecuteAfterHook(ctx: ToolExecuteAfterContext) {
             resetToolResultRun(input.sessionID, normalizedAgent, input.tool);
             recordNoProgress(normalizedAgent);
           }
-          refund(normalizedAgent, input.sessionID);
+          refund(normalizedAgent, input.sessionID, input.tool);
         }
         const hbResult = hbCheck(normalizedAgent, input.tool);
         if (hbResult.stale) {

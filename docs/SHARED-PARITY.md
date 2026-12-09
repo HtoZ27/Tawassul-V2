@@ -46,7 +46,7 @@ Hand edits are rejected by `bun scripts/check-shared-parity.ts --check`, which r
 | S-020 | The nine-day batch is ported: tool surface, cache generation, guards, and wiring. | `src/context/model-utils.ts:24` `getPortCacheGen` | `scripts/prove-s020.ts` | verified |
 | S-022 | The 37-commit backlog rows are triaged and the actionable ones ported. | `src/services/goal-store.ts:530` `private async mutate` | `scripts/prove-goal-resurrection.ts` | verified |
 | S-021 | The 37-commit sweep remainders are ported: invocation fallback, scoped budgets, honest cost, and the MAX doctrine. | `src/tools/agent-management.ts:64` `tawaFallbackPermission` | `scripts/prove-s021.ts` | verified |
-| S-023 | The reconciliation remainders are ported: iteration budgets, timers, torn reads, and abort. | `src/services/iteration-budget.ts:63` `applyIterationBudgets` | `scripts/prove-s021.ts` | verified |
+| S-023 | The reconciliation remainders are ported: iteration budgets, timers, torn reads, and abort. | `src/services/iteration-budget.ts:69` `applyIterationBudgets` | `scripts/prove-s021.ts` | verified |
 | S-024 | The atomic-audit findings are ported and the gate hole is closed. | `src/services/timeline-store.ts:161` `getFlushStats` | `scripts/prove-s024.ts` | verified |
 | S-025 | The round-2 findings are ported and no blocker remains. | `src/services/ask-channel-parse.ts:37` `YES_RE` | `scripts/prove-s024.ts` | verified |
 | S-026 | The rule gate rejects comments, Arabic literals, and glued directives. | `scripts/check-v2-rules.mjs:9` `ARABIC_RE` | `scripts/prove-rule-gate.ts` | verified |

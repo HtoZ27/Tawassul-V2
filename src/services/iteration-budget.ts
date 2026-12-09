@@ -1,9 +1,15 @@
 import { TAWA_AGENT } from "../security-policy.ts";
 import { logger } from "../utils/logger.ts";
-import { normalizeName } from "../utils/name-utils.ts";
+import { normalizeName, normalizeToolName } from "../utils/name-utils.ts";
 
 const DEFAULT_PARENT_LIMIT = 90;
 const DEFAULT_SUBAGENT_LIMIT = 60;
+
+const BUDGET_EXEMPT_TOOLS: ReadonlySet<string> = new Set(["evaluationreport", "report"]);
+
+function exemptTool(tool: string | undefined): boolean {
+  return tool !== undefined && BUDGET_EXEMPT_TOOLS.has(normalizeToolName(tool));
+}
 
 export type ProjectScale = "small" | "medium" | "large";
 
@@ -126,7 +132,8 @@ export function assignTier(agent: string, scope: string | undefined, tier: strin
   _initial.set(key, Math.max(computed, _initial.get(key) ?? 0));
 }
 
-export function consume(agent: string, scope?: string): boolean {
+export function consume(agent: string, scope?: string, tool?: string): boolean {
+  if (exemptTool(tool)) return true;
   const key = budgetKey(agent, scope);
   let limit = limitFor(agent, scope);
   const used = _used.get(key) ?? 0;
@@ -148,7 +155,8 @@ export function consume(agent: string, scope?: string): boolean {
   return true;
 }
 
-export function refund(agent: string, scope?: string): void {
+export function refund(agent: string, scope?: string, tool?: string): void {
+  if (exemptTool(tool)) return;
   const key = budgetKey(agent, scope);
   const used = _used.get(key) ?? 0;
   if (used > 0) _used.set(key, used - 1);
