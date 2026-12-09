@@ -102,6 +102,22 @@ npm ls --all
 `verify:global` covers the shipped artifact, not the dependency tree: it checks
 the bundle hash, the marker, the host pin, and the wasm inventory.
 
+## Known advisories in the development tree
+
+At the `0.2.1-beta` lockfile, `npm audit --omit=dev` reports zero
+vulnerabilities. `npm audit` over the full tree lists 17 affected packages, all
+transitive beneath the `@opencode/plugin` development dependency: the npm
+packaging tools, `tar`, `cross-spawn`, `glob`, `minimatch`, and `sigstore`.
+Nothing in that set is shipped in a release artifact: the bundle has no
+`node_modules` and imports Node built-ins plus the external host package.
+
+`npm audit fix` is not applied. It cannot clear `cross-spawn`, because no fixed
+release exists, and the rest of the set is the SDK's install-time toolchain
+rather than this project's code. A partial update would move the packaging tools
+that the release gate depends on without removing the advisory set. The
+advisories clear when the SDK updates its own tree; until then the position is
+development-only, not reachable from the shipped bundle, and recorded here.
+
 ## SBOM
 
 `npm run sbom` writes a CycloneDX 1.5 document to `dist/sbom.cdx.json`:

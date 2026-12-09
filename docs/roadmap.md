@@ -6,8 +6,8 @@ closes it.
 
 ## Shipped
 
-`0.2.0-beta` is the current public release, built on the first public
-release `0.1.0-experimental`. It carries:
+`0.2.1-beta` is the current public release, following the `0.2.0-beta`
+release. It carries:
 
 - Eight specialist agents and `tawa` routing, with a roster that is seeded on
   first boot.

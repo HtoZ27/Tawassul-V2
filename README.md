@@ -8,7 +8,7 @@
 
 <p>
   <a href="https://github.com/HtoZ27/Tawassul-V2/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/HtoZ27/Tawassul-V2/ci.yml?branch=main&style=flat-square&labelColor=050510&color=2bff88" alt="ci"></a>
-  <a href="https://github.com/HtoZ27/Tawassul-V2/releases"><img src="assets/version.svg" alt="release: v0.2.0-beta"></a>
+  <a href="https://github.com/HtoZ27/Tawassul-V2/releases"><img src="assets/version.svg" alt="release: v0.2.1-beta"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-7c4dff?style=flat-square&labelColor=050510" alt="license"></a>
   <a href="docs/compatibility.md"><img src="https://img.shields.io/badge/OpenCode-%E2%89%A52.3.0-ff2bd6?style=flat-square&labelColor=050510" alt="OpenCode"></a>
 </p>
@@ -19,7 +19,7 @@
   <a href="GUIDE.md">Guide</a> ·
   <a href="WORKFLOW.md">Workflow</a> ·
   <a href="docs/README.md">Documentation</a> ·
-  <a href="docs/release-notes-0.2.0.md">Release notes</a>
+  <a href="docs/release-notes-0.2.1.md">Release notes</a>
 </p>
 
 </div>
@@ -29,7 +29,7 @@ mission boards, checkpoints, memory records, and a disciplined tool surface to a
 single workspace or to every workspace of a user. It is local-first: state lives
 on your disk, in your configuration directory, and nowhere else.
 
-**Status:** `0.2.0-beta`. The Linux lane carries the full feature set.
+**Status:** `0.2.1-beta`. The Linux lane carries the full feature set.
 Native Windows x64 is supported for the bundle and wasm lane (native receipt
 2026-11-02, re-run on 2026-11-03); database maintenance and scheduled triggers
 need the Linux lane. Emulator evidence is published and clearly labelled.
@@ -164,7 +164,7 @@ To run one pass without installing anything, unpack the archive and run the
 script from the directory it creates, naming the database explicitly:
 
 ```sh
-tar -xzf tawassul-db-maintenance-0.2.0-beta.tar.gz
+tar -xzf tawassul-db-maintenance-0.2.1-beta.tar.gz
 bash tawassul-db-maintenance/opencode-db-maintenance.sh \
   --db "$HOME/.local/share/opencode/tawassul-v2/opencode.db" --check
 ```
@@ -350,7 +350,7 @@ the evidence level of every row, is in
 
 | Document | Content |
 | --- | --- |
-| [docs/release-notes-0.2.0.md](docs/release-notes-0.2.0.md) | What this release contains and what it does not claim |
+| [docs/release-notes-0.2.1.md](docs/release-notes-0.2.1.md) | What this release contains and what it does not claim |
 | [docs/features.md](docs/features.md) | Capability catalogue and the status of each claim |
 | [docs/installation.md](docs/installation.md) | Project and global install, upgrade, uninstall |
 | [docs/agents.md](docs/agents.md) | Who does what, and how routing works |

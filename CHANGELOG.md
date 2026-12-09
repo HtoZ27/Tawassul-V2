@@ -5,6 +5,26 @@ All notable changes to Tawassul are recorded here. The format follows
 semantic versioning with an explicit pre-release suffix while the project is
 pre-stable.
 
+## [0.2.1-beta]
+
+### Fixed
+
+- Tag-Team rejects an unterminated agent list without backtracking, closing
+  code scanning finding `#92`; the regression proof is in
+  `scripts/prove-tag-team.ts`.
+- Default agent markdown seeding reads each file once instead of testing access
+  and then reading, closing code scanning finding `#107`.
+
+### Changed
+
+- The build follows OpenCode `2.5.0`; the host floor stays `2.3.0` and the
+  audited host stays `2.4.6`. The SDK gate accepts a compatible `2.x` release
+  instead of an exact pin.
+- `docs/dependencies.md` records the development-only advisory posture: the
+  production tree audits clean and the advisories never enter the bundle.
+
+[0.2.1-beta]: docs/release-notes-0.2.1.md
+
 ## [0.2.0-beta]
 
 ### Added
