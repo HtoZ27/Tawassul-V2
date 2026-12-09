@@ -168,7 +168,7 @@ export function planHops(
 }
 
 const FEATURE_MENTION = /tag[\s-]?team/i;
-const AGENTS_FLAG = /--agents\s+([^\s]+(?:\s*,\s*[^\s]+)*)\s*--/i;
+const AGENTS_FLAG = /--agents\s+([^\s,]+(?:\s*,\s*[^\s,]+)*)\s*--/i;
 const AT_MENTION = /@([a-zA-Z0-9][a-zA-Z0-9._-]*)/g;
 
 export function parseTagTeamCommand(text: string): { agents: string[]; task: string } | null {

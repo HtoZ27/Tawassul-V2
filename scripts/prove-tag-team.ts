@@ -289,6 +289,13 @@ async function main(): Promise<void> {
     parseTagTeamCommand("Tag-Team --agents <name,name> -- <task>") === null,
     "the usage placeholder is not an authorisation",
   );
+  const adversarial = "Tag-Team --agents " + "a,".repeat(2000) + "a";
+  const adversarialStarted = Date.now();
+  assert(parseTagTeamCommand(adversarial) === null, "a long unterminated agent list is rejected");
+  assert(
+    Date.now() - adversarialStarted < 5000,
+    "a long unterminated agent list is rejected without catastrophic backtracking",
+  );
 
   const mentionPool = poolOf(["dev", "dev-a", "tester", "tester-a"]);
   const mentions = extractRequestedNames("Tag-Team @dev-a and @tester-a please", mentionPool);
