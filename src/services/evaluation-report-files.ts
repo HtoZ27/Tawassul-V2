@@ -22,6 +22,7 @@ export type EvalReportPaths = {
 export type EvalReportWriteResult = {
   failures: string[];
   roundFiles: Map<number, string>;
+  indexWritten: boolean;
 };
 
 export type EvalReportSource =
@@ -102,7 +103,16 @@ function inlineText(value: string): string {
 function boundedLine(value: string, max: number): string {
   const line = inlineText(value);
   if (line.length <= max) return line;
-  return `${line.slice(0, Math.max(0, max - 24))} [truncated ${line.length - max} chars]`;
+  let keep = Math.max(0, max - 24);
+  let suffix = "";
+  for (let pass = 0; pass < 4; pass += 1) {
+    suffix = ` [truncated ${line.length - keep} chars]`;
+    const next = Math.max(0, max - suffix.length);
+    if (next === keep) break;
+    keep = next;
+  }
+  if (suffix.length > max) return line.slice(0, max);
+  return `${line.slice(0, keep)}${suffix}`;
 }
 
 function severityCounts(issues: readonly EvaluationIssue[]): Record<string, number> {
@@ -146,10 +156,10 @@ export function renderEvaluationIndex(
     lines.push(
       `- Round ${report.round} — ${report.metadata?.agent ?? "?"} · ${report.metadata?.timestamp ?? ""} · ${report.issues?.length ?? 0} issue(s) (${severityLine(report.issues ?? [])})`,
       `  File: ${paths ? paths.roundFile(report.round) : "unavailable"}`,
-      report.summary ? `  Summary: ${boundedLine(report.summary, 200)}` : "",
     );
+    if (report.summary) lines.push(`  Summary: ${boundedLine(report.summary, 200)}`);
   }
-  return lines.filter((line) => line !== "").join("\n");
+  return lines.join("\n");
 }
 
 export function renderEvaluationFullHistory(reports: readonly TawassulEvaluationReport[]): string {
@@ -254,6 +264,10 @@ async function pruneStaleFeatureDirs(root: string, keepDir: string, now: number)
   }
 }
 
+export async function pruneEvaluationReportFiles(paths: EvalReportPaths, now: number = Date.now()): Promise<void> {
+  await pruneStaleFeatureDirs(paths.reportsRoot, paths.featureDir, now);
+}
+
 export async function writeEvaluationReportFiles(
   paths: EvalReportPaths,
   feature: EvalReportFeature,
@@ -262,19 +276,20 @@ export async function writeEvaluationReportFiles(
   return serializeReportWrite(paths.featureDir, async () => {
     const failures: string[] = [];
     const roundFiles = new Map<number, string>();
+    let indexWritten = false;
     let current: readonly TawassulEvaluationReport[];
     try {
       current = [...(typeof reports === "function" ? reports() : reports)];
     } catch (error) {
       failures.push(errorText(error));
-      return { failures, roundFiles };
+      return { failures, roundFiles, indexWritten };
     }
     try {
       await mkdir(paths.featureDir, { recursive: true, mode: 0o700 });
       await chmod(paths.featureDir, 0o700).catch(() => undefined);
     } catch (error) {
       failures.push(errorText(error));
-      return { failures, roundFiles };
+      return { failures, roundFiles, indexWritten };
     }
     const keepNames = new Set<string>();
     for (const report of current) {
@@ -300,6 +315,7 @@ export async function writeEvaluationReportFiles(
         paths.indexFile,
         sanitizeReportTextForConsumption(renderEvaluationIndex(feature, current, paths)),
       );
+      indexWritten = true;
     } catch (error) {
       failures.push(`${paths.indexFile}: ${errorText(error)}`);
     }
@@ -313,6 +329,6 @@ export async function writeEvaluationReportFiles(
       failures.push(`${paths.featureDir}: ${errorText(error)}`);
     }
     await pruneStaleFeatureDirs(paths.reportsRoot, paths.featureDir, Date.now());
-    return { failures, roundFiles };
+    return { failures, roundFiles, indexWritten };
   });
 }

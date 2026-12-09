@@ -9,6 +9,7 @@ import { buildRecordTool } from "../src/tools/record.ts";
 import { buildEvaluationReportTool } from "../src/tools/evaluation-report.ts";
 import {
   evalReportFeatureDirName,
+  renderEvaluationIndex,
   resolveEvalReportPaths,
   writeEvaluationReportFiles,
 } from "../src/services/evaluation-report-files.ts";
@@ -141,6 +142,31 @@ try {
     assert((statSync(reportDir).mode & 0o777) === 0o700, "the report directory is owner-only");
   }
 
+  const longSummary = `summary-start ${"y".repeat(500)} summary-end`;
+  const boundedIndex = renderEvaluationIndex({ id: "feat-summary-bound", name: "Summary bound" }, [
+    {
+      featureId: "feat-summary-bound",
+      reportId: "eval-summary-bound",
+      round: 1,
+      issues: [],
+      recommendations: [],
+      uncoveredAreas: [],
+      summary: longSummary,
+      coverageMap: {},
+      metadata: { agent: "tester", sessionId: "sess-summary", timestamp: "2026-01-01T00:00:00.000Z" },
+    } satisfies TawassulEvaluationReport,
+  ]);
+  const summaryLine = boundedIndex.split("\n").find((line) => line.startsWith("  Summary: ")) ?? "";
+  const boundedText = summaryLine.slice("  Summary: ".length);
+  const truncation = /^(.*) \[truncated (\d+) chars\]$/.exec(boundedText);
+  assert(boundedText.length <= 200, "a long index summary stays inside the 200-character bound");
+  assert(truncation !== null, "a long index summary carries an inline truncation marker");
+  assert(
+    Number(truncation?.[2] ?? "-1") === longSummary.length - (truncation?.[1] ?? "").length,
+    "the truncation marker reports every removed character",
+  );
+  assert(boundedIndex.includes("\n\n## Rounds"), "the index keeps its blank paragraph separators");
+
   const evalRead = (await evalTool.execute({ get: true, featureId: feature.id }, evalAgent)) as { output: string };
   assert(evalRead.output.includes(indexPath), "the compact read points at the index file");
   assert(evalRead.output.includes("round-1.md"), "the compact read points at every round file");
@@ -154,6 +180,30 @@ try {
     readFileSync(fullHistoryFile, "utf8").includes("read-back issue"),
     "the full history file keeps the legacy all-rounds body",
   );
+
+  const failedFeature = featureIndex.register({ name: "Index failure proof", description: "S-013 failed index" });
+  const failedPaths = resolveEvalReportPaths(evalWorkspace, failedFeature.id);
+  mkdirSync(failedPaths.featureDir, { recursive: true });
+  mkdirSync(failedPaths.indexFile);
+  const failedReceipt = (await evalTool.execute(
+    {
+      featureId: failedFeature.id,
+      issues: [
+        {
+          severity: "minor",
+          category: "correctness",
+          dedupKey: "s013-index-failure",
+          description: "index failure probe",
+          recommendation: "gate the receipt path",
+        },
+      ],
+    },
+    evalAgent,
+  )) as string;
+  assert(!failedReceipt.includes("**Index:**"), "a failed index write hides the index pointer");
+  assert(!failedReceipt.includes("Read one round file from"), "a failed index write hides the index read hint");
+  assert(failedReceipt.includes(failedPaths.roundFile(1)), "a failed index write keeps the round pointer");
+  assert(failedReceipt.includes("could not be written"), "a failed index write is disclosed");
 
   stale = true;
   await evalTool.execute(
@@ -304,6 +354,21 @@ try {
   assert(existsSync(freshFeatureDir), "a fresh feature folder survives the prune");
   assert(existsSync(firstRoundFile), "the written feature keeps its round files through the prune");
 
+  const zeroFeature = featureIndex.register({ name: "Zero read proof", description: "S-013 zero-report read" });
+  const zeroStaleDir = join(evalRoot, "zero-read-stale");
+  mkdirSync(zeroStaleDir, { recursive: true });
+  writeFileSync(join(zeroStaleDir, "index.md"), "# stale zero read\n");
+  const zeroTime = new Date(Date.now() - 25 * 60 * 60 * 1000);
+  utimesSync(join(zeroStaleDir, "index.md"), zeroTime, zeroTime);
+  utimesSync(zeroStaleDir, zeroTime, zeroTime);
+  const zeroRead = (await evalTool.execute(
+    { get: true, featureId: zeroFeature.id },
+    evalAgent,
+  )) as { output: string };
+  assert(zeroRead.output.includes("No evaluations recorded yet"), "a zero-report read reports the empty history");
+  assert(!existsSync(zeroStaleDir), "a zero-report read still prunes a stale feature folder");
+  assert(existsSync(freshFeatureDir), "a zero-report read keeps a fresh feature folder");
+
   const bulk = featureIndex.register({ name: "Bulk proof", description: "S-013 long history" });
   let lastBulkReceipt = "";
   for (let round = 1; round <= 12; round += 1) {
@@ -356,6 +421,10 @@ try {
   assert(
     firstWrite.failures.length === 0 && secondWrite.failures.length === 0,
     "queued report writes report no failures",
+  );
+  assert(
+    firstWrite.indexWritten && secondWrite.indexWritten,
+    "queued report writes report their index success",
   );
   assert(firstWrite.roundFiles.has(2), "a queued write evaluates its report source when it runs");
   const concurrentIndex = readFileSync(concurrentPaths.indexFile, "utf8");

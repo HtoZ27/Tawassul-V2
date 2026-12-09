@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import type { IssueSeverity, IssueCategory } from "../context/evaluation-report.ts";
 import { mergeEvaluationReports, deduplicateIssues, findCoverageGaps } from "../services/evaluation-utils.ts";
 import {
+  pruneEvaluationReportFiles,
   renderEvaluationIndex,
   resolveEvalReportPaths,
   sanitizeReportTextForConsumption,
@@ -101,6 +102,8 @@ export function buildEvaluationReportTool(ctx: TawassulContext) {
       if (args.get) {
         const reports = featureIndex.getEvaluationReports(feature.id);
         if (reports.length === 0) {
+          const emptyPaths = reportPathsFor(cctx, ctx, feature.id);
+          if (emptyPaths) await pruneEvaluationReportFiles(emptyPaths);
           return { output: t("evalEmpty", { feature: feature.name }) };
         }
         const paths = reportPathsFor(cctx, ctx, feature.id);
@@ -185,6 +188,7 @@ export function buildEvaluationReportTool(ctx: TawassulContext) {
       const totalIssues = mergedReport.issues?.length ?? dedupedIssues.length;
       const roundWritten = written?.roundFiles.has(round) ?? false;
       const roundPath = paths && roundWritten ? paths.roundFile(round) : "";
+      const indexWritten = written?.indexWritten ?? false;
       const fileNote = !paths
         ? `\n\n${t("evalFilesUnavailable")}`
         : written && written.failures.length > 0
@@ -203,9 +207,9 @@ export function buildEvaluationReportTool(ctx: TawassulContext) {
         `**Feature:** ${feature.name} (${feature.id})`,
         `**Round:** ${round}`,
         `**Issues:** ${totalIssues} (merged from ${finalReports.length} report(s); ${severityLine(mergedReport.issues ?? [])})`,
-        paths ? `**Index:** ${paths.indexFile}` : "",
+        paths && indexWritten ? `**Index:** ${paths.indexFile}` : "",
         roundPath ? `**This round:** ${roundPath}` : "",
-        paths
+        paths && indexWritten
           ? `Read one round file from \`${paths.indexFile}\`; the default read is the compact index.`
           : "",
         fileNote,
