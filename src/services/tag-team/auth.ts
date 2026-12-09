@@ -1,6 +1,7 @@
 import { extractRequestedNames, normalizeRequestedName, sameAgentList } from "./planner.ts";
 import type { EffectivePool } from "./planner.ts";
 import { messageRole, messageText } from "./summary.ts";
+import { TAG_TEAM_AUTH_MAX_AGE_MS } from "./types.ts";
 import { logger } from "../../utils/logger.ts";
 import { createRequire } from "node:module";
 
@@ -66,7 +67,7 @@ export function captureTagTeamRequest(input: {
   return record;
 }
 
-export type AuthorisationFailureReason = "empty" | "consumed" | "mismatch";
+export type AuthorisationFailureReason = "empty" | "consumed" | "mismatch" | "expired";
 
 export type AuthorisationResult =
   | { ok: true; record: TagTeamAuthorisation }
@@ -210,6 +211,14 @@ export async function recoverTagTeamAuthorisation(input: {
           reason: "consumed",
           error:
             "Tag-Team needs a new explicit user request: this directive already authorised one start. Ask the user to repeat the request before starting again.",
+        };
+      }
+      if (createdAt !== null && now - createdAt > TAG_TEAM_AUTH_MAX_AGE_MS) {
+        return {
+          ok: false,
+          reason: "expired",
+          error:
+            "Tag-Team needs a new explicit user request: the latest matching directive is older than 24 hours. Ask the user to repeat the request before starting again.",
         };
       }
       const id = message.id;

@@ -38,6 +38,9 @@ Composes a Tag-Team request for a chain of derived agent variants.
 
 The tool is the authority: the command only composes the message, and
 `tag_team` refuses a missing list, a changed list, or a caller outside the gate.
+After a reload, authorisation is recovered from the newest matching user
+directive only while that directive is unconsumed and no older than 24 hours; an
+older directive is refused and the request must be repeated.
 `steer` with `text` sends a message only while a hop runs. A failed hop retries
 once as a substitute variant of the same role in the same child session, then
 the chain moves to the next hop; when the chain pauses for input it waits for

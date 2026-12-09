@@ -66,7 +66,11 @@ import type {
   TagTeamRecordEvent,
   TagTeamTimelineEvent,
 } from "../src/services/tag-team/types.ts";
-import { TAG_TEAM_BACKGROUND_TIMEOUT_MS, TAG_TEAM_MEMORY_BYTES } from "../src/services/tag-team/types.ts";
+import {
+  TAG_TEAM_AUTH_MAX_AGE_MS,
+  TAG_TEAM_BACKGROUND_TIMEOUT_MS,
+  TAG_TEAM_MEMORY_BYTES,
+} from "../src/services/tag-team/types.ts";
 import { buildTagTeamTool } from "../src/tools/tag-team.ts";
 import { buildEvaluationReportTool } from "../src/tools/evaluation-report.ts";
 import { evalReportFeatureDirName } from "../src/services/evaluation-report-files.ts";
@@ -451,7 +455,7 @@ async function main(): Promise<void> {
     ],
     now: staleNow,
   });
-  assert(stale.ok && stale.record.messageID === "msg-stale", "recovery accepts an old directive; the ten-minute bound is per agent, not per session");
+  assert(stale.ok && stale.record.messageID === "msg-stale", "recovery accepts a directive spoken 20 minutes ago, inside the 24-hour age bound");
   resetTagTeamAuth();
   const fresh = await recoverTagTeamAuthorisation({
     sessionID: "ses-parent",
@@ -468,6 +472,41 @@ async function main(): Promise<void> {
     now: staleNow,
   });
   assert(fresh.ok, "recovery accepts a recent directive");
+  resetTagTeamAuth();
+  const expired = await recoverTagTeamAuthorisation({
+    sessionID: "ses-parent",
+    agents: ["dev-a", "tester-a"],
+    pool: authPool,
+    context: async () => [
+      {
+        type: "user",
+        id: "msg-expired",
+        text: "Tag-Team @dev-a @tester-a ship it",
+        time: { created: 0 },
+      },
+    ],
+    now: TAG_TEAM_AUTH_MAX_AGE_MS + 1,
+  });
+  assert(
+    !expired.ok && expired.reason === "expired" && expired.error.includes("older than 24 hours"),
+    "recovery refuses a directive older than the 24-hour age bound",
+  );
+  resetTagTeamAuth();
+  const boundary = await recoverTagTeamAuthorisation({
+    sessionID: "ses-parent",
+    agents: ["dev-a", "tester-a"],
+    pool: authPool,
+    context: async () => [
+      {
+        type: "user",
+        id: "msg-boundary",
+        text: "Tag-Team @dev-a @tester-a ship it",
+        time: { created: 0 },
+      },
+    ],
+    now: TAG_TEAM_AUTH_MAX_AGE_MS,
+  });
+  assert(boundary.ok, "the 24-hour age bound is inclusive");
   resetTagTeamAuth();
   const assistantOnly = await recoverTagTeamAuthorisation({
     sessionID: "ses-parent",
