@@ -687,7 +687,7 @@
       "sharedLine": 553,
       "requirements": [
         {
-          "text": "The documented install path materializes the plugin entry on every build.",
+          "text": "The documented install path materializes the plugin entry on every build unless a live Tag-Team chain blocks it.",
           "status": "verified",
           "anchor": {
             "file": "build-v2.mjs",
@@ -695,10 +695,11 @@
             "marker": "tawassul.js"
           },
           "proofs": [
-            "scripts/release-smoke.sh"
+            "scripts/release-smoke.sh",
+            "scripts/prove-live-entry-sync.ts"
           ],
           "issue": null,
-          "note": "Release smoke boots the materialized entry against the isolated DB.",
+          "note": "The release smoke boots the materialized entry, and live-entry-sync proves the chain-blocked branch leaves it byte-identical.",
           "hostNote": null
         }
       ],

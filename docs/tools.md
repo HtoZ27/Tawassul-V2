@@ -69,8 +69,15 @@ performs no partial work.
 Evaluation files are a projection owned by the one live host. A read or write
 refreshes a feature folder's 24-hour clock, and pruning is lazy: it runs on the
 next `evaluationreport` read or write, so a project that never calls the tool
-again keeps its files. Two hosts must not write the same workspace; the
-supported one-host model serialises reads and writes per feature folder.
+again keeps its files. In-memory reports expire after 7 days independently of
+the folder clock. A `featureId` that is not registered in the feature index
+falls back to the current session's `session:<id>` feature, so distinct
+unregistered ids share one history. Two hosts must not write the same workspace;
+the supported one-host model serialises reads and writes per feature folder.
+
+A build may intentionally leave `.opencode/plugins/tawassul.js` stale while a
+Tag-Team chain is live; [`architecture.md`](architecture.md#build) names the
+marker paths and the operator output.
 
 `qualityreport` resolves the project runner in this order:
 `TAWASSUL_PACKAGE_MANAGER`, the `packageManager` field, the lockfile manager

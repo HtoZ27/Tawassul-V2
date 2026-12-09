@@ -54,7 +54,7 @@ Hand edits are rejected by `bun scripts/check-shared-parity.ts --check`, which r
 | S-028 | The provider model cache is the source of truth for suffix governance. | `src/core/model-registry.ts:154` `getProviderModelTokens` | `scripts/prove-s028.ts` | verified |
 | S-029 | R7 variant pins, dispatch precedence, dotted suffixes, and the log default are ported. | `src/tools/agent-management.ts:223` `computePinEntries` | `scripts/prove-s029.ts` | verified |
 | S-030 | The live roster follows config-derived deletion plus additive generation. | `src/scripts/gen-opencode-config.ts:273` `export function derivedExpectedCount` | `scripts/prove-s029.ts`, `scripts/prove-gen-merge-guards.ts` | verified |
-| S-031 | The documented install path materializes the plugin entry on every build. | `build-v2.mjs:134` `tawassul.js` | `scripts/release-smoke.sh` | verified |
+| S-031 | The documented install path materializes the plugin entry on every build unless a live Tag-Team chain blocks it. | `build-v2.mjs:134` `tawassul.js` | `scripts/release-smoke.sh`, `scripts/prove-live-entry-sync.ts` | verified |
 | S-032 | A stale project-scope copy must not win registration in a shared process. | `src/core/install-scope.ts:56` `claimCoexistence` | `scripts/prove-s038.ts` | verified |
 | S-033.1 | The plugin-side cold-boot wave is ported: quiet resolution, write-behind, save debounce, jitter, logger stamp, quarantine, and save guard. | `src/utils/quiet.ts:6` `forceQuietMode` | `scripts/prove-s033.ts` | verified |
 | S-033.2 | Launcher and installer duties stay in the host install script, not in the plugin. | `scripts/install-global.ts:203` `hostCandidates` | `scripts/prove-s033.ts` | verified |
