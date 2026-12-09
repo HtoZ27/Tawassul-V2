@@ -784,9 +784,16 @@ export class AgentManager {
       for (const [tag, content] of Object.entries(AGENTS_MD_DEFAULT)) {
         const name = normalizeName(tag);
         const mdPath = resolve(dir, `${name}.md`);
+        let existing: string | null = null;
         try {
-          await access(mdPath, constants.F_OK);
-        } catch {
+          existing = await readFile(mdPath, "utf-8");
+        } catch (e) {
+          if ((e as NodeJS.ErrnoException)?.code !== "ENOENT") {
+            logger.warn(`Failed to read agent md ${name}:`, e);
+            continue;
+          }
+        }
+        if (existing === null) {
           try {
             await this.atomicWriteFile(mdPath, content);
             changed = true;
@@ -796,7 +803,6 @@ export class AgentManager {
           continue;
         }
         try {
-          const existing = await readFile(mdPath, "utf-8");
           if (!existing.includes("### Responsibilities")) {
             await this.atomicWriteFile(mdPath, content);
             changed = true;
