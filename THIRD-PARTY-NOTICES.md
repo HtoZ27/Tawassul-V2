@@ -8,7 +8,7 @@ inventory of the installed tree at the release lockfile: every package, its inst
 version, its licence, and whether it is a direct dependency. `NOTICE.md` lists the
 components that ship inside the bundle or as wasm grammars.
 
-Inventory: 229 packages, 10 licence expressions.
+Inventory: 231 packages, 10 licence expressions.
 
 ## Licence summary
 
@@ -17,7 +17,7 @@ Inventory: 229 packages, 10 licence expressions.
 | `MIT` | 98 |
 | `ISC` | 58 |
 | `Apache-2.0` | 54 |
-| `BlueOak-1.0.0` | 12 |
+| `BlueOak-1.0.0` | 14 |
 | `BSD-2-Clause` | 2 |
 | `(AFL-2.1 OR BSD-3-Clause)` | 1 |
 | `0BSD` | 1 |
@@ -60,6 +60,7 @@ No copyleft licence (GPL, LGPL, AGPL, MPL, SSPL, CPAL, or EUPL) is present.
 | `@effect/platform-node-shared` | 4.1.0 | `MIT` | development |
 | `@gar/promise-retry` | 1.0.3 | `MIT` | development |
 | `@isaacs/fs-minipass` | 4.0.1 | `ISC` | development |
+| `@isaacs/nonrecursive-glob-match` | 1.1.0 | `BlueOak-1.0.0` | development |
 | `@isaacs/string-locale-compare` | 1.1.0 | `ISC` | development |
 | `@npmcli/agent` | 4.0.2 | `ISC` | development |
 | `@npmcli/arborist` | 9.4.0 | `ISC` | development |
@@ -148,7 +149,7 @@ No copyleft licence (GPL, LGPL, AGPL, MPL, SSPL, CPAL, or EUPL) is present.
 | `fs-minipass` | 3.0.3 | `ISC` | development |
 | `gaxios` | 7.3.1 | `Apache-2.0` | development |
 | `gcp-metadata` | 8.1.2 | `Apache-2.0` | development |
-| `glob` | 13.0.5 | `BlueOak-1.0.0` | development |
+| `glob` | 15.0.3 | `BlueOak-1.0.0` | development |
 | `google-auth-library` | 10.9.1 | `Apache-2.0` | development |
 | `google-logging-utils` | 1.1.3 | `Apache-2.0` | development |
 | `graceful-fs` | 4.2.12 | `BlueOak-1.0.0` | development |
@@ -179,7 +180,7 @@ No copyleft licence (GPL, LGPL, AGPL, MPL, SSPL, CPAL, or EUPL) is present.
 | `make-fetch-happen` | 15.0.6 | `ISC` | development |
 | `mime-db` | 1.54.0 | `MIT` | development |
 | `mime-types` | 3.0.2 | `MIT` | development |
-| `minimatch` | 10.2.5 | `BlueOak-1.0.0` | development |
+| `minimatch` | 11.0.12 | `BlueOak-1.0.0` | development |
 | `minipass` | 3.3.6 | `ISC` | development |
 | `minipass` | 3.3.6 | `ISC` | development |
 | `minipass` | 7.1.3 | `BlueOak-1.0.0` | development |
@@ -209,7 +210,7 @@ No copyleft licence (GPL, LGPL, AGPL, MPL, SSPL, CPAL, or EUPL) is present.
 | `pacote` | 21.5.1 | `ISC` | development |
 | `parse-conflict-json` | 5.0.1 | `ISC` | development |
 | `path-key` | 3.1.1 | `MIT` | development |
-| `path-scurry` | 2.0.2 | `BlueOak-1.0.0` | development |
+| `path-scurry` | 4.1.1 | `BlueOak-1.0.0` | development |
 | `picomatch` | 4.0.7 | `MIT` | development |
 | `postcss-selector-parser` | 7.2.1 | `MIT` | development |
 | `powershell-utils` | 0.2.1 | `MIT` | development |
@@ -234,6 +235,7 @@ No copyleft licence (GPL, LGPL, AGPL, MPL, SSPL, CPAL, or EUPL) is present.
 | `spdx-expression-parse` | 4.0.0 | `MIT` | development |
 | `spdx-license-ids` | 3.0.24 | `CC0-1.0` | development |
 | `ssri` | 13.0.1 | `ISC` | development |
+| `tar` | 7.5.24 | `BlueOak-1.0.0` | development |
 | `tar` | 7.5.24 | `BlueOak-1.0.0` | development |
 | `tinyglobby` | 0.2.17 | `MIT` | development |
 | `tree-sitter-javascript` | 0.23.1 | `MIT` | direct |

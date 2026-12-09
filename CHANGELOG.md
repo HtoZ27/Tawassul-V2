@@ -5,6 +5,15 @@ All notable changes to Tawassul are recorded here. The format follows
 semantic versioning with an explicit pre-release suffix while the project is
 pre-stable.
 
+## [Unreleased]
+
+### Changed
+
+- The development tree pins `glob` to `15.0.3` and `minimatch` to `11.0.12`
+  through `overrides`; `cross-spawn` and `tar` stay on the SDK's versions
+  because the fixed majors break the SDK toolchain. `docs/dependencies.md`
+  records the evidence.
+
 ## [0.2.1-beta]
 
 ### Fixed

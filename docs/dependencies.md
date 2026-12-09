@@ -105,18 +105,25 @@ the bundle hash, the marker, the host pin, and the wasm inventory.
 ## Known advisories in the development tree
 
 At the `0.2.1-beta` lockfile, `npm audit --omit=dev` reports zero
-vulnerabilities. `npm audit` over the full tree lists 17 affected packages, all
-transitive beneath the `@opencode/plugin` development dependency: the npm
-packaging tools, `tar`, `cross-spawn`, `glob`, `minimatch`, and `sigstore`.
-Nothing in that set is shipped in a release artifact: the bundle has no
-`node_modules` and imports Node built-ins plus the external host package.
+vulnerabilities. `npm audit` over the full tree still flags four packages:
+`cross-spawn`, `tar`, and the two `@opencode` packages that carry them. All are
+transitive beneath the `@opencode/plugin` development dependency; nothing in
+that set is shipped in a release artifact.
 
-`npm audit fix` is not applied. It cannot clear `cross-spawn`, because no fixed
-release exists, and the rest of the set is the SDK's install-time toolchain
-rather than this project's code. A partial update would move the packaging tools
-that the release gate depends on without removing the advisory set. The
-advisories clear when the SDK updates its own tree; until then the position is
-development-only, not reachable from the shipped bundle, and recorded here.
+`glob` and `minimatch` are pinned through `overrides` to `15.0.3` and `11.0.12`.
+The SDK's glob scan, matcher, and npm installer paths were exercised against
+those majors (`Glob.scan`, `Glob.match`, `arborist.loadActual`, and
+`pacote.extract`), and the full gate passes. The remaining majors cannot be
+forced safely: `cross-spawn@8.0.0` is ESM with named exports only while the SDK
+imports a default (the default is `undefined` at runtime), and `tar@8.1.5`
+breaks `pacote.extract` with a minipass stream error. Forcing either would break
+the SDK toolchain, so both stay at their SDK-pinned versions.
+
+`npm audit fix` is not applied. It cannot clear the remaining set because the
+fixed releases are majors outside the SDK's ranges and the two breaks above are
+real. The advisories are development-only, not reachable from the shipped
+bundle, and clear when the SDK updates its own tree; until then the position is
+recorded here.
 
 ## SBOM
 
