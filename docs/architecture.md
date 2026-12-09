@@ -175,9 +175,10 @@ Tag-Team chain is live. Liveness is read from the canonical marker at
 `TAWASSUL_TAG_TEAM_ACTIVE_FILE` or placed beside `TAWASSUL_LOG_FILE`. Every
 candidate is unioned, a marker whose recorded pid is gone is ignored, and the
 build prints `Plugin entry not synced: ...` then leaves the live entry
-byte-identical. The freshness proof and the release smoke treat that line as a
-blocked run and boot the fresh `dist/index.js` instead of failing on a stale
-entry.
+byte-identical. The freshness proof asserts that a blocked build leaves the live
+entry byte-identical and then skips its freshness comparison; the release smoke
+treats the line as a blocked run and boots the fresh `dist/index.js` instead of
+failing on a stale entry.
 
 ## Verification surface
 

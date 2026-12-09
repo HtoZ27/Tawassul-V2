@@ -1,6 +1,7 @@
 import "./proof-log-isolate.ts";
 import {
   chmodSync,
+  existsSync,
   fstatSync,
   fsyncSync as realFsync,
   lstatSync,
@@ -285,6 +286,48 @@ try {
   assert(smoke.indexOf("BLOCKED=1") < smoke.indexOf(comparator), "release smoke arms the blocked branch before comparing");
   const beforeCopy = smoke.indexOf(comparator) < smoke.indexOf('cp "$ENTRY"');
   assert(beforeCopy, "release smoke compares the live entry before it copies it");
+
+  const gateManifest = JSON.parse(readFileSync(join(repo, "scripts", "gate-manifest.json"), "utf8")) as {
+    smoke?: Array<{ name?: string; env?: Record<string, string> }>;
+  };
+  const releaseSmokeStep = (gateManifest.smoke ?? []).find((step) => step.name === "release-smoke");
+  assert(releaseSmokeStep !== undefined, "the smoke stage still runs release-smoke");
+  assert(
+    releaseSmokeStep?.env?.TAWASSUL_SMOKE_SKIP_BUILD === undefined,
+    "the smoke gate lets release-smoke run and observe its own build",
+  );
+
+  const liveEntry = join(repo, ".opencode", "plugins", "tawassul.js");
+  const distEntry = join(repo, "dist", "index.js");
+  const liveBeforeBuild = existsSync(liveEntry) ? readFileSync(liveEntry) : null;
+  const liveMarker = join(work, "gate-blocked.json");
+  writeFileSync(liveMarker, JSON.stringify({ pid: process.pid, chains: ["TT-GATE"] }));
+  const blockedBuild = spawnSync("bun", ["build-v2.mjs"], {
+    cwd: repo,
+    encoding: "utf8",
+    timeout: 180_000,
+    env: { ...process.env, TAWASSUL_TAG_TEAM_ACTIVE_FILE: liveMarker },
+  });
+  const blockedBuildText = `${blockedBuild.stdout ?? ""}${blockedBuild.stderr ?? ""}`;
+  equal(blockedBuild.status, 0, "a chain-blocked build exits cleanly");
+  assert(blockedBuildText.includes("Plugin entry not synced:"), "a live marker makes the build report the blocked sync");
+  assert(existsSync(distEntry), "a chain-blocked build still writes dist/index.js");
+  if (liveBeforeBuild !== null) {
+    assert(readFileSync(liveEntry).equals(liveBeforeBuild), "a chain-blocked build leaves the live entry byte-identical");
+  }
+  rmSync(liveMarker, { force: true });
+  const restoredBuild = spawnSync("bun", ["build-v2.mjs"], {
+    cwd: repo,
+    encoding: "utf8",
+    timeout: 180_000,
+  });
+  const restoredBuildText = `${restoredBuild.stdout ?? ""}${restoredBuild.stderr ?? ""}`;
+  equal(restoredBuild.status, 0, "the unblocked build exits cleanly");
+  assert(!restoredBuildText.includes("Plugin entry not synced:"), "the unblocked build does not report a blocked sync");
+  assert(
+    readFileSync(liveEntry).equals(readFileSync(distEntry)),
+    "the unblocked build restores the live entry to dist/index.js",
+  );
 
   const pairRoot = mkdtempSync(join(work, "cmp-"));
   const entry = join(pairRoot, "entry.js");

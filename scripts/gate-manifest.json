@@ -1522,10 +1522,7 @@
       "cmd": [
         "bash",
         "scripts/release-smoke.sh"
-      ],
-      "env": {
-        "TAWASSUL_SMOKE_SKIP_BUILD": "1"
-      }
+      ]
     },
     {
       "name": "global-boot",
