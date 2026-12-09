@@ -58,6 +58,7 @@ and how it protects your work.
 | --- | --- |
 | [README](../README.md) | What the plugin is and how to start in three commands |
 | [CONTRIBUTING](../CONTRIBUTING.md) | Build, gates, style, and pull-request rules |
+| [GOVERNANCE](../GOVERNANCE.md) | Who decides, how proposals are handled, and how the project changes hands |
 | [SUPPORT](../SUPPORT.md) | Where to ask, what to include, and what is in scope |
 | [CHANGELOG](../CHANGELOG.md) | What changed in each release |
 | [SECURITY](../SECURITY.md) | Reporting a vulnerability and the supported versions |

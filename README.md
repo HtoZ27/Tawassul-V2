@@ -354,6 +354,7 @@ the evidence level of every row, is in
 | [docs/roadmap.md](docs/roadmap.md) | What ships next, and what is out of scope |
 | [examples/README.md](examples/README.md) | Five end-to-end recipes, with conventions |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Build, gates, style, pull requests |
+| [GOVERNANCE.md](GOVERNANCE.md) | Roles, decision-making, amendments, and succession |
 | [SUPPORT.md](SUPPORT.md) | Where to ask, what to include, scope |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each release |
 | [SECURITY.md](SECURITY.md) | Reporting a vulnerability |
