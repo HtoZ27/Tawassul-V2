@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import { TOOL_COUNT, TOOL_NAME_SET_HASH } from "../src/generated/tool-tripwire.ts";
 import { DYNAMIC_MODEL_SENTINEL } from "../src/services/proxy-fallback-chains.ts";
 import { regenerateProjectConfigPassively } from "../src/bootstrap/f6-regen.ts";
+import { repairProjectConfigBoot } from "../src/utils/opencode-config.ts";
 
 const REPO = dirname(dirname(fileURLToPath(import.meta.url)));
 const PROJECT_ENTRY = join(REPO, ".opencode", "plugins", "tawassul.js");
@@ -342,24 +343,52 @@ try {
   const projectSpan = lineTime(projectRegistered) - lineTime(projectLoad);
   console.log(`INFO  project bundle boot: load->registered ${Math.max(projectSpan, 0)} ms`);
   assert(projectSpan >= 0, "the project load-to-registered span is measurable");
-  const projectConfigRaw = readFileSync(projectConfigPath, "utf-8");
-  assert(projectConfigRaw !== projectConfigBytes, "a project-scope boot repairs the drifted workspace config");
-  assert(
-    firstSince(projectEnv.TAWASSUL_LOG_FILE as string, /Boot repair done:/, beforeProject).length > 0,
-    "a project-scope boot runs boot repair",
-  );
-  const projectConfig = JSON.parse(projectConfigRaw) as {
-    agent?: Record<string, { permission?: { edit?: string } }>;
-  };
-  assert(
-    projectConfig.agent?.tawa?.permission?.edit === "deny",
-    "the project-scope boot tightens the tawa edit permission",
-  );
   const initSource = readFileSync(join(REPO, "src", "bootstrap", "plugin-init.ts"), "utf-8");
+  assert(
+    /coexistenceScope === "project"\) \{\s*void repairProjectConfigBoot\(ctx\.directory\)/.test(initSource),
+    "the project-scope boot schedules boot repair",
+  );
   assert(
     /coexistenceScope === "project"\) \{\s*void regenerateProjectConfigPassively\(\);/.test(initSource),
     "the project-scope boot schedules the F6 passive regen",
   );
+
+  const repairRoot = mkdtempSync(join(ROOT, "boot-repair-"));
+  const repairConfigPath = join(repairRoot, "opencode.json");
+  const repairDrifted = projectConfigBytes;
+  writeFileSync(repairConfigPath, repairDrifted);
+  try {
+    const repaired = await repairProjectConfigBoot(repairRoot);
+    assert(repaired.changed, "boot repair reports the drifted project config as changed");
+    const repairedRaw = readFileSync(repairConfigPath, "utf-8");
+    assert(repairedRaw !== repairDrifted, "boot repair rewrites the drifted project config");
+    const repairedConfig = JSON.parse(repairedRaw) as {
+      agent?: Record<string, { permission?: { edit?: string } }>;
+    };
+    assert(
+      repairedConfig.agent?.tawa?.permission?.edit === "deny",
+      "boot repair tightens the tawa edit permission",
+    );
+    const secondRepair = await repairProjectConfigBoot(repairRoot);
+    assert(!secondRepair.changed, "a second boot repair leaves the repaired config unchanged");
+    assert(
+      readFileSync(repairConfigPath, "utf-8") === repairedRaw,
+      "a second boot repair keeps the repaired bytes",
+    );
+  } finally {
+    rmSync(repairRoot, { recursive: true, force: true });
+  }
+
+  const missingRepairRoot = mkdtempSync(join(ROOT, "boot-repair-missing-"));
+  try {
+    const missingRepair = await repairProjectConfigBoot(missingRepairRoot);
+    assert(
+      !missingRepair.changed && missingRepair.configPath === null,
+      "boot repair skips a workspace without a config",
+    );
+  } finally {
+    rmSync(missingRepairRoot, { recursive: true, force: true });
+  }
 
   const f6Root = mkdtempSync(join(ROOT, "f6-regen-"));
   const f6ConfigPath = join(f6Root, "opencode.json");
