@@ -8,7 +8,7 @@
 
 <p>
   <a href="https://github.com/HtoZ27/Tawassul-V2/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/HtoZ27/Tawassul-V2/ci.yml?branch=main&style=flat-square&labelColor=050510&color=2bff88" alt="ci"></a>
-  <a href="https://github.com/HtoZ27/Tawassul-V2/releases"><img src="https://img.shields.io/github/v/release/HtoZ27/Tawassul-V2?include_prereleases&style=flat-square&labelColor=050510&color=00f0ff" alt="release"></a>
+  <a href="https://github.com/HtoZ27/Tawassul-V2/releases"><img src="assets/version.svg" alt="release: v0.2.0-beta"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-7c4dff?style=flat-square&labelColor=050510" alt="license"></a>
   <a href="docs/compatibility.md"><img src="https://img.shields.io/badge/OpenCode-%E2%89%A52.3.0-ff2bd6?style=flat-square&labelColor=050510" alt="OpenCode"></a>
 </p>
